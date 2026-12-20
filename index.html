@@ -1541,7 +1541,7 @@ function clampView(){const [w,h]=dispSize(),s=fit()*S.view.zoom,hw=CW/2/s,hh=CH/
 /* ───────────── bucle de dibujo ───────────── */
 let need=false,histT=0,polyT=0,histLast=0;
 function touch(lvl){if(E&&lvl)E.dirty(lvl);if(!need){need=true;requestAnimationFrame(frame);}if(E&&needReload())reloadFrame();}
-function frame(){need=false;if(!E||!S.fr||!S.rec||S.lost||S.render||S.busy)return;
+function frame(){need=false;if(E&&!S.fr&&!S.lost&&!S.render){cv.style.visibility='hidden';return;}if(!E||!S.fr||!S.rec||S.lost||S.render||S.busy)return;if(cv.style.visibility)cv.style.visibility='';
   const sv=storyView();if(sv!==S.sv){S.sv=sv;const [w,h]=dispSize();S.view={zoom:1,cx:w/2,cy:h/2};$('#vista').hidden=sv;$('#probe').hidden=true;}
   let ch=false;try{E.setRecipe(viewRec());E.setStory(sv?storyParams():null);E.setMaskSel(S.mode===3&&!sv&&S.rec.capas[S.sel]?S.sel:-1);ch=E.render();}catch(e){console.error(e);aviso('Algo falló al dibujar',String(e.message||e));return;}
   clampView();E.blit({cx:S.view.cx,cy:S.view.cy,scl:fit()*S.view.zoom*DPR,mode:S.mode,solo:S.solo,before:S.before,story:sv,split:(!sv&&S.split!=null)?S.split*cv.width:-1});
@@ -3184,6 +3184,7 @@ new ResizeObserver(resize).observe(stage);
 
 /* ───────────── arranque ───────────── */
 async function boot(hot){hot=hot||{};try{E=makeEngine(cv);}catch(e){const m=String(e.message||e);aviso('Esta mesa no puede abrir aquí',m==='sin-webgl2'?'El navegador no tiene WebGL2. Prueba en Safari o Chrome recientes.':m==='sin-flotantes'?'El navegador no deja dibujar en texturas flotantes, que es donde vive la luz lineal.':m);return;}
+  touch();
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();S.lost=true;aviso('Se pausó la gráfica','La mesa se vuelve a montar sola en cuanto el navegador la devuelva.');});
   cv.addEventListener('webglcontextrestored',()=>{try{E=makeEngine(cv);E.setLut();if(S.fr){E.setWarp(S.fr.wk?warpAt(S.n):null);E.setFrame(S.fr);if(S.take)loadMaps(S.take).then(()=>touch('mask'));E.setRecipe(viewRec());E.dirty('all');}S.lost=false;aviso(null);resize();}catch(e){fail(e);}});
   D.addEventListener('visibilitychange',()=>{if(!D.hidden)touch();});
