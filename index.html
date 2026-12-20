@@ -3196,7 +3196,7 @@ async function boot(hot){hot=hot||{};try{E=makeEngine(cv);}catch(e){const m=Stri
     S.iaCayo=iaRevisa();if(S.iaCayo)setTimeout(()=>toast(iaCaidaTxt(S.iaCayo)),1500);
     if(ok)await arranca(hot);else{S.ready=true;pedirLut();}
   }catch(e){fail(e);}
-  if(SOLA){S.dl=dlLocal;if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));}
+  if(SOLA){S.dl=dlLocal;if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){const habia=!!navigator.serviceWorker.controller;let ya=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!habia||ya)return;ya=true;if(!S.take&&!S.render&&!S.busy)location.reload();else toast('Hay una versión nueva de Tiferet: se usa la próxima vez que la abras.');});navigator.serviceWorker.register('sw.js').then(r=>{if(navigator.onLine!==false)r.update().catch(()=>{});}).catch(e=>console.warn('sw',e));}}
   if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{S.dl=d||null;if(S.tab==='receta'||S.tab==='salida')buildPanel();}).catch(()=>{});
     window.claude.use('sample').then(async s=>{if(!s)return;const lim=await s.limits().catch(()=>null);if(lim&&lim.images){S.ia=s;if(S.tab==='zonas')buildPanel();}}).catch(()=>{});}}
 const LUT_MESA='lut/copia.png';   // el LUT de copia de la mesa: entra Apple Log / Rec.2020, sale a pantalla
