@@ -1,0 +1,39 @@
+{
+ "version": "da2s-q8-1",
+ "modelo": "Depth Anything V2 Small 8 bits",
+ "salida": "disp",
+ "pesos": [
+  {
+   "archivo": "da2.000",
+   "png": true,
+   "bytes": 30312960,
+   "pngbytes": 28567033
+  }
+ ],
+ "grafos": {
+  "504x378": {
+   "archivo": "da2s_504x378.onnx",
+   "png": true,
+   "bytes": 2136022,
+   "pngbytes": 1792224
+  },
+  "378x504": {
+   "archivo": "da2s_378x504.onnx",
+   "png": true,
+   "bytes": 2136029,
+   "pngbytes": 1792239
+  },
+  "504x280": {
+   "archivo": "da2s_504x280.onnx",
+   "png": true,
+   "bytes": 2136029,
+   "pngbytes": 1792239
+  },
+  "280x504": {
+   "archivo": "da2s_280x504.onnx",
+   "png": true,
+   "bytes": 2136029,
+   "pngbytes": 1792238
+  }
+ }
+}

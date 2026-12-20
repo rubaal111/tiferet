@@ -1,0 +1,8 @@
+Depth Anything V2 Small (Apache-2.0)
+Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng, Hengshuang Zhao.
+"Depth Anything V2", NeurIPS 2024. https://github.com/DepthAnything/Depth-Anything-V2
+Pesos: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf (Apache License 2.0).
+
+Para la mesa: exportado a ONNX en cuatro tamaños fijos (504x378, 378x504, 504x280, 280x504) que comparten los pesos;
+MatMul a 8 bits por bloques de 32 (MatMulNBits) y convoluciones a int8 por canal. Contra PyTorch fp32 en las tomas de
+prueba: error medio 0.17-0.27 %, p99 <= 1.4 % del rango del mapa. Los binarios van envueltos como PNG de 8 bits en gris.
