@@ -1,0 +1,68 @@
+{
+ "version": "cosas-q8-1",
+ "modelo": "DINOv2 ViT-S/14 + ADE20K multiescala, 8 bits",
+ "salida": "prob",
+ "pesos": [
+  {
+   "archivo": "cosas.000",
+   "png": true,
+   "bytes": 28663296,
+   "pngbytes": 27116457
+  }
+ ],
+ "grafos": {
+  "504x378": {
+   "archivo": "cosas_504x378.onnx",
+   "png": true,
+   "bytes": 1285135,
+   "pngbytes": 1097014
+  },
+  "378x504": {
+   "archivo": "cosas_378x504.onnx",
+   "png": true,
+   "bytes": 1285142,
+   "pngbytes": 1097030
+  },
+  "504x280": {
+   "archivo": "cosas_504x280.onnx",
+   "png": true,
+   "bytes": 1285142,
+   "pngbytes": 1097038
+  },
+  "280x504": {
+   "archivo": "cosas_280x504.onnx",
+   "png": true,
+   "bytes": 1285142,
+   "pngbytes": 1097037
+  }
+ },
+ "clases": [
+  "cielo",
+  "ventana",
+  "lampara",
+  "pantalla",
+  "letrero",
+  "persona",
+  "techo",
+  "piso",
+  "pared",
+  "vegetacion",
+  "exterior",
+  "otros"
+ ],
+ "nombres": [
+  "Cielo",
+  "Ventanas",
+  "L\u00e1mparas",
+  "Pantallas",
+  "Letreros y cuadros",
+  "Personas",
+  "Techo",
+  "Piso y suelo",
+  "Paredes",
+  "Vegetaci\u00f3n",
+  "Edificios y paisaje",
+  "Otros"
+ ],
+ "parche": 14
+}

@@ -1,0 +1,10 @@
+Qué es cada cosa: DINOv2 ViT-S/14 con su cabeza de segmentación ADE20K multiescala (Apache-2.0)
+Maxime Oquab, Timothée Darcet, Théo Moutakanni y otros, "DINOv2: Learning Robust Visual Features without Supervision", TMLR 2024.
+https://github.com/facebookresearch/dinov2 (código y pesos bajo Apache License 2.0): dinov2_vits14_pretrain.pth y
+dinov2_vits14_ade20k_ms_head.pth. Categorías de ADE20K (150), agrupadas para la mesa en: cielo, ventanas, lámparas,
+pantallas, letreros y cuadros, personas, techo, piso y suelo, paredes, vegetación, edificios y paisaje, y otros.
+
+Para la mesa: exportado a ONNX en cuatro tamaños fijos (504x378, 378x504, 504x280, 280x504) que comparten los pesos;
+sale la probabilidad de cada grupo por parche de 14 px (suma de la softmax de sus categorías de ADE20K). MatMul a 8 bits
+por bloques de 32 (MatMulNBits) y convoluciones a int8 por canal. Contra PyTorch fp32 en tomas de prueba: la categoría
+ganadora coincide en 98.6-99.6 % de los parches. Los binarios van envueltos como PNG de 8 bits en gris.
