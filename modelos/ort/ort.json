@@ -1,0 +1,21 @@
+{
+ "version": "ort-1.31.1-p1",
+ "gpu": {
+  "bundle": "ort.webgpu.bundle.min.js",
+  "wasm": {
+   "png": true,
+   "bytes": 32268775,
+   "pngbytes": 7260916,
+   "archivo": "ort-gpu.wasm"
+  }
+ },
+ "cpu": {
+  "bundle": "ort.wasm.bundle.min.js",
+  "wasm": {
+   "png": true,
+   "bytes": 16157056,
+   "pngbytes": 3856743,
+   "archivo": "ort-cpu.wasm"
+  }
+ }
+}

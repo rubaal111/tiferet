@@ -1,0 +1,1 @@
+YuNet (face_detection_yunet_2023mar, OpenCV Zoo; Shiqi Yu et al.), licencia MIT (LICENSE.txt). Va como PNG de 8 bits en gris (ancho 4096, filtro 0).

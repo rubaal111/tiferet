@@ -1,0 +1,7 @@
+ONNX Runtime Web 1.31.1 (MIT, ver LICENSE.txt). Dos versiones:
+- ort.webgpu.bundle.min.js + ort-gpu (ort-wasm-simd-threaded.asyncify.wasm): WebGPU, para Chrome.
+- ort.wasm.bundle.min.js + ort-cpu (ort-wasm-simd-threaded.wasm): procesador, para Safari e iPhone.
+Cambio a los .wasm: a cada función de 30 a 100 KB se le añade al principio un bloque muerto de nops hasta que mide 110000
+bytes. Así JavaScriptCore (Safari) no la compila con su optimizador OMG (límite maximumOMGCandidateCost = 100000 bytes),
+que con estas funciones dispara la memoria y hace que iOS cierre la página (WebKit 304810, onnxruntime 26827).
+El comportamiento del motor no cambia. Los binarios van envueltos como PNG de 8 bits en gris.
