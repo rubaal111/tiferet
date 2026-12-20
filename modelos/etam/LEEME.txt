@@ -1,0 +1,7 @@
+EdgeTAM (Meta, "EdgeTAM: On-Device Track Anything Model", CVPR 2025), licencia Apache-2.0: https://github.com/facebookresearch/EdgeTAM
+Grafos ONNX de jax-image-tools/edgetam-video-onnx (Apache-2.0, exportados de yonigozlan/EdgeTAM-hf). Único cambio: al codificador de
+imagen se le quitaron las salidas pos0 y pos1, que la mesa no usa; ORT las precalculaba al crear la sesión y eso costaba ~1 GB de
+memoria (las demás salidas dan exactamente lo mismo). Cada grafo va como
+PNG de 8 bits en gris (ancho 4096, filtro 0) subido como recurso del artifact (/_blob/...). etam.json da la dirección, la longitud
+real y dos parámetros del modelo que no están en los grafos (no_memory_embedding y memory_temporal_positional_encoding).
+El banco de memoria (cuadro tocado + hasta 6 seguidos + punteros de objeto) se arma en el worker como en transformers EdgeTamVideoModel.
