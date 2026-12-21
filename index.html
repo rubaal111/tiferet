@@ -142,7 +142,7 @@ button:disabled{opacity:.38;cursor:default}
 #tira:not([hidden])+#ruler{border-top:0}
 
 /* regla de zonas */
-#ruler{grid-area:ruler;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:1px;padding:var(--s2) var(--s3) var(--s1);background:var(--panel);border-top:1px solid var(--line);position:relative}
+#ruler{grid-area:ruler;display:grid;grid-template-columns:repeat(11,minmax(0,1fr)) 34px;gap:1px;padding:var(--s2) var(--s3) var(--s1);background:var(--panel);border-top:1px solid var(--line);position:relative}
 .zc{display:flex;flex-direction:column;align-items:stretch;gap:var(--s0);min-width:0;padding:0;border-radius:var(--r1)}
 .zc .bar{height:34px;display:flex;align-items:flex-end;border-bottom:1px solid var(--line)}
 .zc .bar i{display:block;width:100%;min-height:0;border:1px solid var(--line2);border-bottom:0;transition:height .18s ease-out}
@@ -151,6 +151,11 @@ button:disabled{opacity:.38;cursor:default}
 .zc .pct{font-size:var(--t-1);line-height:1;color:var(--mute);text-align:center;min-height:10px}
 .zc[aria-pressed="true"] .num{color:var(--hi)}
 .zc[aria-pressed="true"] .bar i{border-color:var(--hi)}
+#ver-onda{grid-column:12;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s0);margin-left:var(--s1);padding:0;border-radius:var(--r1);color:var(--mute);font-size:var(--t-1);line-height:1}
+#ver-onda[aria-pressed="true"]{color:var(--hi)}
+#onda-sc{grid-column:1/12;grid-row:1;display:none;width:100%;height:89px;border-radius:var(--r1);background:#0c0c0c;touch-action:none}
+#ruler.onda #onda-sc{display:block}#ruler.onda .zc{display:none}
+@media (min-width:900px){#onda-sc{height:121px}}
 #aguja{position:absolute;top:var(--s2);width:1px;height:46px;background:var(--hi);pointer-events:none}
 #aguja::after{content:"";position:absolute;left:-3px;top:-3px;border:3.5px solid transparent;border-top-color:var(--hi)}
 
@@ -312,7 +317,8 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
     </div>
   </section>
 
-  <section id="ruler" aria-label="Zonas de la copia, del 0 al X"><div id="aguja" hidden></div></section>
+  <section id="ruler" aria-label="Zonas de la copia, del 0 al X"><div id="aguja" hidden></div><canvas id="onda-sc" aria-label="Forma de onda de la copia: cada columna de la imagen y sus zonas"></canvas>
+    <button id="ver-onda" aria-pressed="false" aria-label="Ver la forma de onda"><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 9c2 0 2-6 4-6s2 9 4 9 2-7 4-7 2 3 4 3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Onda</span></button></section>
 
   <aside id="side">
     <nav id="tabs" role="tablist" aria-label="Controles">
@@ -810,6 +816,14 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const clone=o=>JSON.parse(JSON.stringify(o));
 function el(tag,at,...kids){const e=D.createElement(tag);for(const k in (at||{})){const v=at[k];if(v===false||v==null)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v);}for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:D.createTextNode(c));}return e;}
 const OPT=window.__MESA_OPTS||{};
+/* Memorias compartidas de WebAssembly en la página (las del lector de ProRes): en Safari cada una aparta de entrada TODO su máximo de
+   direcciones aunque use poco (TurboRes pide 4 GB), y en el iPhone ese espacio es el mismo del que salen los modelos. Aquí se les pone
+   tope (OPT.memtope, en páginas de 64 KB; en Safari WMEM_TOPE) y se llevan anotadas para medir. */
+const WMEM=[],WMEM_TOPE=16384;
+(()=>{const M0=WebAssembly.Memory,wk=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent),tope=OPT.memtope!=null?+OPT.memtope:(wk?WMEM_TOPE:0);
+  const W=function(d){if(d&&d.shared&&tope>0&&(d.maximum||0)>tope)d=Object.assign({},d,{maximum:Math.max(d.initial||1,tope)});const m=new M0(d);WMEM.push(new WeakRef(m));return m;};
+  W.prototype=M0.prototype;try{WebAssembly.Memory=W;}catch(_){}})();
+const wmemMB=()=>WMEM.map(r=>r.deref()).filter(Boolean).map(m=>Math.round(m.buffer.byteLength/1048576));
 /* formas y mapas por toma (cada una ocupa una capa de la textura de máscaras del motor) */
 const MAXP=12;
 
@@ -1227,7 +1241,7 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec4 a
   for(int j=-uR;j<=uR;j++) a+=texelFetch(uT,ivec2(ip.x,refl(ip.y+j,sz.y)),0); a/=float(2*uR+1);
   o=vec4(clamp(dot(a.rgb,guide3(ip))+a.a,0.,1.)); }`,
 copy:`uniform sampler2D uT; out vec4 o; void main(){ o=texelFetch(uT,ivec2(gl_FragCoord.xy),0); }`,
-grade:G_CUBIC+`uniform sampler2D uL,uSt,uAtm,uTx; uniform vec3 uGain,uAir,uAtmP; uniform float uEv,uTxA,uOff,uCal,uLimp; uniform vec2 uMsz,uFsz,uSrcF; uniform int uSame,uAtmOn,uTxOn; out vec4 o;
+grade:G_CUBIC+`uniform sampler2D uL,uSt,uAtm,uTx; uniform vec3 uGain,uAir,uAtmP; uniform float uEv,uTxA,uOff,uCal,uLimp; uniform vec2 uMsz,uFsz,uSrcF,uMirP; uniform vec4 uMir; uniform int uSame,uAtmOn,uTxOn,uMirOn; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=max(texelFetch(uL,ip,0).rgb*uGain,0.);
   /* el resplandor del sol en el lente (lo que sube el piso de los negros en este cuadro) se resta, sin bajar de 1/4 de la luz */
   if(uLimp>0.) L=max(L-vec3(uLimp),.25*L);
@@ -1239,6 +1253,10 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=max(texelFetch(uL,ip,0).rgb
   /* la luz tibia alrededor de la fuente (el sol de la tarde): más rojo y menos azul cerca, como Printer Lights que se apagan con la distancia */
   if(uCal!=0.){ float w=exp(-length(vec2(ip)-uSrcF)/max(uFsz.x,uFsz.y)/.45); c*=exp2(uCal*w*vec3(1.,.25,-1.)); }
   if(uAtmOn==1){ float d=uSame==1?texelFetch(uAtm,ip,0).r:bicubic(uAtm,vec2(ip),uMsz/uFsz).r; float f=clamp((1.-d-uAtmP.y)/max(1.-uAtmP.y,1e-3),0.,1.); float hz=uAtmP.x*pow(f,uAtmP.z); c=c*(1.-hz)+uAir*hz; }
+  /* el color sigue la mirada: fuera de la capa elegida el color se va mezclando con su propio gris (en lineal, la luz no cambia), más entre
+     más lejos, hasta perder uMirP.x a uMirP.y píxeles de su orilla (curva suave) */
+  if(uMirOn==1){ vec2 q=(vec2(ip)-uMir.xy)/uMir.zw; float e=clamp(max(length(q)-1.,0.)*sqrt(uMir.z*uMir.w)/uMirP.y,0.,1.); e=e*e*(3.-2.*e);
+    float Y=dot(c,LW); c=vec3(Y)+(c-vec3(Y))*(1.-uMirP.x*e); }
   o=vec4(max(c,0.),1.); }`,
 dain:G_YUV+G_TONE+`uniform ivec2 uSsz,uOsz; uniform int uRotD,uMode; uniform float uEv; out vec4 o;
 /* la vista de los modelos de IA (profundidad, selección, caras): fija, sin el LUT de copia, para que no cambien al cambiar de LUT y vean el
@@ -1528,9 +1546,14 @@ function makeEngine(cv){
     use(P.gfab,fb(T.mB),mw,mh);tx('uT',T.mA);f1('uEps',0.02/225);draw();
     box(T.mB,T.mA,1,0,6);
     use(P.txfin,fb(T.tx),mw,mh);guideU(g);tx('uT',T.mA);tx('uSt',T.st);f1('uEv',ev);i1('uR',6);draw();}
+  /* la capa que sigue la mirada (la primera elipse con color): centro y radios en píxeles del cuadro, cuánto color pierde lo lejano y a
+     qué distancia de su orilla lo pierde todo (una fracción de la media diagonal) */
+  function miradaU(R){const c=(R.capas||[]).find(q=>q.t==='elipse'&&q.col&&q.on!==false&&+q.col.cant>0);if(!c)return null;const kx=F.w/F.mw,ky=F.h/F.mh;
+    return [(c.c[0]+.5)*kx-.5,(c.c[1]+.5)*ky-.5,Math.max(c.r[0],1)*kx,Math.max(c.r[1],1)*ky,clamp(+c.col.cant,0,0.9),Math.max(1,(c.col.alcance==null?0.8:+c.col.alcance)*0.5*Math.hypot(F.w,F.h))];}
   function runGrade(){const {w,h,mw,mh}=F,g=totalGain(R.luz);const airC=atmosU(g),tOn=txOn();if(tOn)runTex(g);
     use(P.grade,fb(T.grade),w,h);tx('uL',T.lin);tx('uSt',T.st);f3('uGain',g);f1('uEv',+R.luz.ev||0);f2('uMsz',mw,mh);f2('uFsz',w,h);i1('uSame',F.same?1:0);
     i1('uTxOn',tOn?1:0);tx('uTx',T.tx);f1('uTxA',tOn?+R.textura.cant:0);f1('uOff',Z.OFF);
+    {const m=miradaU(R);i1('uMirOn',m?1:0);if(m){gl.uniform4f(cur.l('uMir'),m[0],m[1],m[2],m[3]);f2('uMirP',m[4],m[5]);}}
     {const a=R.aire,cal=a&&a.on?+a.calido||0:0,fu=R.luz.fuente||[mw/2,mh/2];f1('uCal',cal);f2('uSrcF',(fu[0]+.5)*w/mw-.5,(fu[1]+.5)*h/mh-.5);
       f1('uLimp',a&&a.on&&+a.limpio>0&&a.pn!=null?Math.max(+a.limpio*a.pn,0):0);}
     if(airC){i1('uAtmOn',1);tx('uAtm',T.atm);f3('uAir',airC);f3('uAtmP',[+R.atmos.cant,+R.atmos.desde||0,R.atmos.curva==null?1.5:+R.atmos.curva]);}else{i1('uAtmOn',0);tx('uAtm',T.st);}draw();}
@@ -1798,8 +1821,27 @@ function frame(){need=false;if(E&&!S.fr&&!S.lost&&!S.render){cv.style.visibility
   drawOverlay();
   if(ch){const now=performance.now();if(now-histLast>(S.play?300:90)){histLast=now;updHist(4);}clearTimeout(histT);histT=setTimeout(()=>updHist(1),260);
     clearTimeout(polyT);if(E.stalePolys())polyT=setTimeout(()=>{E.refreshPolys();touch();},320);}}
-function updHist(step){if(!E||!S.fr||S.lost||E.lost())return;const h=E.hist(step);if(!h)return;S.zh=h;const mx=Math.max(1e-6,...h);$$('.zc').forEach((c,i)=>{c.querySelector('.bar i').style.height=(h[i]/mx*100).toFixed(1)+'%';c.querySelector('.pct').textContent=h[i]>=0.05?(h[i]>=10?h[i].toFixed(0):h[i].toFixed(1)):'';});
+function updHist(step){if(!E||!S.fr||S.lost||E.lost())return;if(ondaVer){ondaScope();return;}const h=E.hist(step);if(!h)return;S.zh=h;const mx=Math.max(1e-6,...h);$$('.zc').forEach((c,i)=>{c.querySelector('.bar i').style.height=(h[i]/mx*100).toFixed(1)+'%';c.querySelector('.pct').textContent=h[i]>=0.05?(h[i]>=10?h[i].toFixed(0):h[i].toFixed(1)):'';});
   if(S.solo>=0)setModo();}
+/* la forma de onda de la copia bajo la imagen, en lugar del histograma de zonas (botón «Onda» a la derecha de la regla): cada columna de la
+   imagen derecha con sus zonas, como el waveform de Resolve pero en zonas de la copia (0 abajo, X arriba). Se recuerda en el aparato. */
+let ondaVer=(()=>{try{return localStorage.getItem('mesa.verOnda')==='1';}catch(_){return false;}})();
+function setVerOnda(v){ondaVer=!!v;try{localStorage.setItem('mesa.verOnda',ondaVer?'1':'0');}catch(_){}const b=$('#ver-onda');$('#ruler').classList.toggle('onda',ondaVer);
+  b.setAttribute('aria-pressed',ondaVer?'true':'false');b.setAttribute('aria-label',ondaVer?'Ver el histograma de zonas':'Ver la forma de onda');b.querySelector('span').textContent=ondaVer?'Zonas':'Onda';
+  if(ondaVer&&S.solo>=0){S.solo=-1;$$('.zc').forEach(q=>q.setAttribute('aria-pressed','false'));setModo();touch();}requestAnimationFrame(()=>updHist(4));}
+function ondaScope(){const cv=$('#onda-sc');if(!ondaVer||!cv||!E||!S.fr||S.lost)return;const W=Math.max(1,Math.round(cv.clientWidth*DPR)),H=Math.max(1,Math.round(cv.clientHeight*DPR));if(W<8||H<8)return;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}const f=S.fr,st=Math.max(4,Math.round(Math.max(f.w,f.h)/360)),Zr=E.zones(st);if(!Zr)return;
+  const sw=Math.floor(f.w/st),sh=Math.floor(f.h/st),vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,NB=Math.max(8,Math.min(Math.round(W/2),vert?sh:sw)),NZ=Math.max(24,Math.round(H/2)),A=new Float32Array(NB*NZ),cnt=new Float32Array(NB);
+  for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const d=s2d((i+.5)*st,(j+.5)*st),b=clamp(Math.floor(d[0]/dw*NB),0,NB-1),q=clamp(Math.floor((Zr.a[4*(j*sw+i)+3]+.5+(Math.random()-.5)*11/NZ)/11*NZ),0,NZ-1);A[q*NB+b]++;cnt[b]++;}
+  const x=cv.getContext('2d'),im=x.createImageData(W,H),px=im.data,n=sw*sh/NB,L=Math.round(6*DPR),cw=(W-L)/NB,ch=H/NZ;
+  for(let i=0;i<px.length;i+=4){px[i]=px[i+1]=px[i+2]=12;px[i+3]=255;}
+  for(let y=0;y<H;y++){const z=clamp(Math.floor(11*(1-(y+.5)/H)),0,10),c=Z.cols[z];for(let xx=0;xx<L-Math.round(DPR);xx++){const o=4*(y*W+xx);px[o]=c[0]*255;px[o+1]=c[1]*255;px[o+2]=c[2]*255;}}
+  for(let q=0;q<NZ;q++)for(let b=0;b<NB;b++){const v=A[q*NB+b];if(!v)continue;const a=Math.min(1,Math.sqrt(v/Math.max(1,cnt[b]))*2.6),x0=L+Math.floor(b*cw),x1=Math.max(x0+1,L+Math.floor((b+1)*cw)),y0=Math.max(0,Math.round(H-(q+1)*ch)),y1=Math.min(H,Math.round(H-q*ch));
+    for(let Y=y0;Y<y1;Y++)for(let X=x0;X<x1&&X<W;X++){const o=4*(Y*W+X);px[o]=Math.min(255,px[o]+238*a);px[o+1]=Math.min(255,px[o+1]+222*a);px[o+2]=Math.min(255,px[o+2]+190*a);}}
+  x.putImageData(im,0,0);x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=1;
+  for(let z=0;z<=10;z++){const y=Math.round(H*(1-(z+.5)/11))+.5;x.beginPath();x.moveTo(L,y);x.lineTo(W,y);x.stroke();}
+  const fs=Math.max(9,Math.round(H/11.5));x.font=fs+'px sans-serif';x.textBaseline='middle';
+  for(const z of [1,3,5,7,9]){const y=Math.round(H*(1-(z+.5)/11)),tw=x.measureText(ROM[z]).width;x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(L+2*DPR,y-fs*0.55,tw+4*DPR,fs*1.1);x.fillStyle='rgba(255,255,255,0.78)';x.fillText(ROM[z],L+4*DPR,y);}}
 function resize(){const r=stage.getBoundingClientRect();CW=Math.max(1,r.width);CH=Math.max(1,r.height);DPR=Math.min(window.devicePixelRatio||1,3);const w=Math.round(CW*DPR),h=Math.round(CH*DPR);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}touch();}
 
 /* ───────────── historial y guardado ───────────── */
@@ -1821,18 +1863,18 @@ function ondaEje(c,hor){const f=S.fr,k=f.mw/f.w,vert=f.rot===90||f.rot===270,dw=
 function ondaNueva(){const c={t:'onda',n:'Onda',g:new Array(ONDA_NX*ONDA_NZ).fill(0),s:1};ondaEje(c,true);return c;}
 const ondaVal=c=>{let v=0;for(const q of c.g||[])if(Math.abs(q)>Math.abs(v))v=+q;return v*(c.s==null?1:+c.s);};
 /* la forma de onda: la escena con la exposición general (lo que lee la llave, gris) y cómo queda con todo (blanca) */
-function ondaDatos(c){const hor=c.hor!==false,Rj=planRejilla(4),{Gw,Gh,D}=Rj,NB=Math.min(160,hor?Gw:Gh),NZ=101,inp=new Float32Array(NB*NZ),out=new Float32Array(NB*NZ);
-  for(let i=0;i<Gw*Gh;i++){const x=i%Gw,y=(i-x)/Gw,u=hor?(x+.5)/Gw:(y+.5)/Gh,b=Math.min(NB-1,Math.floor(u*NB)),z=Math.round(clamp(D[i],0,10)*10);inp[z*NB+b]++;}
+function ondaDatos(c){const hor=c.hor!==false,Rj=planRejilla(4),{Gw,Gh,D}=Rj,NB=Math.min(160,hor?Gw:Gh),NZ=101,inp=new Float32Array(NB*NZ),out=new Float32Array(NB*NZ),ci=new Float32Array(NB),co=new Float32Array(NB);
+  for(let i=0;i<Gw*Gh;i++){const x=i%Gw,y=(i-x)/Gw,u=hor?(x+.5)/Gw:(y+.5)/Gh,b=Math.min(NB-1,Math.floor(u*NB)),z=Math.round(clamp(D[i]+(Math.random()-.5)*.1,0,10)*10);inp[z*NB+b]++;ci[b]++;}
   if(E&&!S.lost){const f=S.fr,st=Math.max(4,Math.round(f.w/240)),Z=E.zones(st);if(Z){const sw=Math.floor(f.w/st),sh=Math.floor(f.h/st),vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,dh=vert?f.w:f.h;
-    for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const d=s2d((i+.5)*st,(j+.5)*st),u=hor?d[0]/dw:d[1]/dh,b=clamp(Math.floor(u*NB),0,NB-1),z=Math.round(clamp(Z.a[4*(j*sw+i)+3],0,10)*10);out[z*NB+b]++;}}}
-  return {NB,NZ,inp,out,n:Gw*Gh/NB};}
+    for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const d=s2d((i+.5)*st,(j+.5)*st),u=hor?d[0]/dw:d[1]/dh,b=clamp(Math.floor(u*NB),0,NB-1),z=Math.round(clamp(Z.a[4*(j*sw+i)+3]+(Math.random()-.5)*.1,0,10)*10);out[z*NB+b]++;co[b]++;}}}
+  return {NB,NZ,inp,out,ci,co,n:Gw*Gh/NB};}
 function ondaDibuja(cv,c,dat){const W=cv.width,H=cv.height,x=cv.getContext('2d'),g=c.g,k=c.s==null?1:+c.s,im=x.createImageData(W,H),px=im.data,ZT=10;
   for(let y=0;y<H;y++){const z=clamp(ZT*(1-(y+.5)/H),0,10),j0=Math.floor(z),j1=Math.min(j0+1,10),fz=z-j0;
     for(let xx=0;xx<W;xx++){const u=(xx+.5)/W*(ONDA_NX-1),i0=Math.floor(u),i1=Math.min(i0+1,ONDA_NX-1),fu=u-i0,v=k*((g[j0*ONDA_NX+i0]*(1-fu)+g[j0*ONDA_NX+i1]*fu)*(1-fz)+(g[j1*ONDA_NX+i0]*(1-fu)+g[j1*ONDA_NX+i1]*fu)*fz),
       a=Math.min(1,Math.abs(v)/1.2),o=4*(y*W+xx);px[o]=v<0?40*a:120*a;px[o+1]=v<0?70*a:70*a;px[o+2]=v<0?150*a:20*a;px[o+3]=255;}}
-  if(dat){const {NB,NZ,inp,out,n}=dat,cw=W/NB,ch=H/(NZ-1),pinta=(A,col,k)=>{for(let z=0;z<NZ;z++)for(let b=0;b<NB;b++){const q=A[z*NB+b];if(!q)continue;const a=Math.min(1,Math.sqrt(q/n)*k),o0=Math.floor(b*cw),o1=Math.max(o0+1,Math.floor((b+1)*cw)),y0=Math.max(0,Math.floor(H-(z+0.5)*ch)),y1=Math.min(H,Math.ceil(H-(z-0.5)*ch));
+  if(dat){const {NB,NZ,inp,out,ci,co}=dat,cw=W/NB,ch=H/(NZ-1),pinta=(A,C,col,k)=>{for(let z=0;z<NZ;z++)for(let b=0;b<NB;b++){const q=A[z*NB+b];if(!q)continue;const a=Math.min(1,Math.sqrt(q/Math.max(1,C[b]))*k),o0=Math.floor(b*cw),o1=Math.max(o0+1,Math.floor((b+1)*cw)),y0=Math.max(0,Math.round(H-(z+0.5)*ch)),y1=Math.min(H,Math.round(H-(z-0.5)*ch));
       for(let Y=y0;Y<y1;Y++)for(let xx=o0;xx<o1&&xx<W;xx++){const o=4*(Y*W+xx);px[o]=Math.min(255,px[o]+col[0]*a);px[o+1]=Math.min(255,px[o+1]+col[1]*a);px[o+2]=Math.min(255,px[o+2]+col[2]*a);}}};
-    pinta(inp,[60,70,90],1.1);pinta(out,[255,232,190],1.6);}
+    pinta(inp,ci,[60,70,90],1.1);pinta(out,co,[255,232,190],1.6);}
   x.putImageData(im,0,0);const fs=Math.round(H/15);x.font=fs+'px sans-serif';x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=1;
   for(let z=0;z<=10;z++){const y=Math.round(H*(1-z/ZT))+.5;x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();}
   for(let z=1;z<=9;z+=2){const y=Math.round(H*(1-z/ZT)),tw=x.measureText(ROM[z]).width;x.fillStyle='rgba(0,0,0,0.65)';x.fillRect(2,y-fs*0.5-3,tw+8,fs+4);x.fillStyle='rgba(255,255,255,0.8)';x.fillText(ROM[z],6,y+fs*0.35);}}
@@ -1923,7 +1965,7 @@ function closeSheet(){const h=$('#hoja');if(h.hidden)return;h.hidden=true;$('#pi
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.1',VERSION_FECHA='20 de diciembre de 2026';
+const VERSION='1.2',VERSION_FECHA='21 de diciembre de 2026';
 function ayudaTxt(){return [
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: se reconocen por el nombre. El sol de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
@@ -2043,12 +2085,20 @@ async function loadFile(file){closeSheet();closeProys();asegurarProyecto();aviso
 let TR=null;
 async function tomaDe(file){const mov=await openMov(file);if(!/^ap(ch|cn|cs|co|4h|4x)$/.test(mov.codec))throw new Error('no-prores:'+mov.codec);
     if(!TR)TR=await import(new URL('modelos/turbores/turbores.js',location.href).href);   // TurboRes 1.2.6 (MPL-2.0), dentro de la mesa: no hace falta internet
-    const dec=await TR.Decoder.create({proresFourCc:mov.codec,useSharedMemory:false,concurrency:0,allowedOutputFormats:['I422P10']});if(dec instanceof Error)throw dec;
-    const frm=new TR.Frame();
-    const t={id:'toma:'+file.name,nombre:file.name.replace(/\.[^.]+$/,''),toma:file.name,mapas:(S.manifest&&S.manifest.mapas_toma&&S.manifest.mapas_toma[file.name])||null,rot:mov.rot,codif:'applelog2020',N:mov.n,fps:mov.fps,W:mov.w,H:mov.h,times:mov.times,durMs:mov.durMs,lista:null,src:'prores',gf:null,
-      get:async n=>{const r=await dec.decode(await mov.sample(n),frm);if(r instanceof Error)throw r;return yuvToImg(r);},
-      raw:async n=>{const r=await dec.decode(await mov.sample(n),frm);if(r instanceof Error)throw r;return r;}};
-    t.gf=gfLoad(t);return t;}
+    const t={id:'toma:'+file.name,nombre:file.name.replace(/\.[^.]+$/,''),toma:file.name,mapas:(S.manifest&&S.manifest.mapas_toma&&S.manifest.mapas_toma[file.name])||null,rot:mov.rot,codif:'applelog2020',N:mov.n,fps:mov.fps,W:mov.w,H:mov.h,times:mov.times,durMs:mov.durMs,lista:null,src:'prores',gf:null,_codec:mov.codec,_uso:0,
+      get:async n=>yuvToImg(await decCuadro(t,mov,n)),raw:async n=>decCuadro(t,mov,n)};
+    await decDe(t);t.gf=gfLoad(t);return t;}
+/* Lectores de ProRes vivos: solo los de las DEC_MAX tomas usadas al último. Cada lector aparta ~18 MB en la memoria del lector y su cuadro
+   ~11 MB más; con un proyecto de muchas tomas eso se juntaba (en el iPhone, la memoria que luego les falta a los modelos). Al volver a una
+   toma, su lector se crea otra vez (es rápido). */
+const DEC_VIVOS=[],DEC_MAX=2;
+async function decDe(t){if(t._dec){const i=DEC_VIVOS.indexOf(t);if(i>0){DEC_VIVOS.splice(i,1);DEC_VIVOS.unshift(t);}return t._dec;}
+  if(!t._decP)t._decP=TR.Decoder.create({proresFourCc:t._codec,useSharedMemory:false,concurrency:0,allowedOutputFormats:['I422P10']});
+  let d;try{d=await t._decP;}finally{t._decP=null;}if(d instanceof Error)throw d;if(t._dec){try{d.close();}catch(_){}return t._dec;}
+  t._dec=d;t._frm=t._frm||new TR.Frame();DEC_VIVOS.unshift(t);
+  for(let i=DEC_VIVOS.length-1;i>=DEC_MAX;i--){const q=DEC_VIVOS[i];if(q._uso>0)continue;DEC_VIVOS.splice(i,1);const v=q._dec;q._dec=null;q._frm=null;try{v.close();}catch(_){}}
+  return d;}
+async function decCuadro(t,mov,n){t._uso++;try{const d=await decDe(t),r=await d.decode(await mov.sample(n),t._frm);if(r instanceof Error)throw r;return r;}finally{t._uso--;}}
 function avisoToma(e){const m=String(e&&e.message||e);
     if(/import|module|fetch|Failed to fetch|dynamically/i.test(m)&&!TR)aviso('No se pudo cargar el lector de ProRes','El lector viene con la mesa; si la página no terminó de cargar, vuelve a abrirla con conexión y prueba de nuevo.');
     else if(m.startsWith('no-prores'))aviso('Esta toma no viene en ProRes','Viene como '+m.slice(10)+'. Si la elegiste desde Fotos, iOS pudo convertirla: elígela desde Archivos.');
@@ -2119,9 +2169,12 @@ function capaDeMapa(id,nombre,tipo){const R=S.rec;if(!R||!(S.mapas||[]).some(q=>
     R.capas.push(tipo==='prof'?{t:'mapa',mapa:id,n:'Lejos',desde:0.6,hasta:0.2,s:0}:{t:'mapa',mapa:id,n:nombre,desde:0.3,hasta:0.7,s:0});i=R.capas.length-1;}
   S.sel=i;$('#app').classList.remove('plegado');if(S.tab!=='zonas')setTab('zonas');touch('mask');commit();buildPanel();setVista(3);setTimeout(resize,0);
   const r=$$('.capa')[i];if(r)$('#panel').scrollTop=Math.max(0,r.offsetTop-8);}
+/* lleva la capa elegida y su editor a la vista del panel (en el teléfono «+ Onda» está hasta abajo y su editor aparece arriba, en la lista) */
+function aLaVista(){setTimeout(()=>{const cv=$('#panel canvas.onda-cv'),c=S.rec&&S.rec.capas[S.sel];if(cv&&c&&c.t==='onda'){cv.scrollIntoView({block:'center',behavior:'smooth'});return;}
+  const r=$$('#panel .capa')[S.sel];if(r)r.scrollIntoView({block:'start',behavior:'smooth'});},60);}
 function addMapa(id){const R=S.rec,m=(S.mapas||[]).find(q=>q.id===id);if(!m)return;if(R.capas.filter(q=>q.t==='forma'||q.t==='mapa').length>=MAXP){toast('Caben hasta '+MAXP+' formas y mapas por toma');return;}
   const c=id==='profundidad'?{t:'mapa',mapa:id,n:'Cerca',desde:0.35,hasta:0.75,s:0.3}:{t:'mapa',mapa:id,n:m.nombre,desde:0.3,hasta:0.7,s:0.3};
-  R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();}
+  R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();aLaVista();}
 function addLayer(t){const R=S.rec,f=S.fr,[cx,cy]=c2m(CW/2,CH/2),x=clamp(Math.round(cx),0,f.mw),y=clamp(Math.round(cy),0,f.mh);let c;const vert=swap();
   if(R.capas.filter(q=>q.t==='forma'||q.t==='mapa').length>=MAXP&&t==='forma'){toast('Caben hasta '+MAXP+' formas y mapas por toma');return;}
   if(R.capas.filter(q=>q.t!=='forma').length>=24&&t!=='forma'){toast('Caben hasta 24 capas por cuadro');return;}
@@ -2132,7 +2185,7 @@ function addLayer(t){const R=S.rec,f=S.fr,[cx,cy]=c2m(CW/2,CH/2),x=clamp(Math.ro
   else if(t==='onda'){if(R.capas.filter(q=>q.t==='onda').length>=ONDA_MAX){toast('Caben hasta '+ONDA_MAX+' capas de onda por cuadro');return;}c=ondaNueva();}
   else if(t==='forma')c={t,pts:[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]],s:0.3};
   else if(t==='vineta')c={t,s:-0.3};else if(t==='bordes')c={t,s:-0.2};else if(t==='campo')c={t,s:0.3};else if(t==='clave')c={t,desde:6.5,hasta:7.5,s:-0.5};else c={t,s:-0.2};
-  R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();}
+  R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();aLaVista();}
 function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas'})),pr=!!(t&&t.src==='prores'),run=S.track&&(S.track.kind==='prof'||S.track.kind==='cosas');
   if(S.mapas&&S.mapas.length){const no=S.mapas.filter(m=>!esCosa(m)),co=S.mapas.filter(esCosa),bt=m=>el('button',{class:'btn',disabled:!!run,onclick:()=>addMapa(m.id)},'+ '+m.nombre);
     if(no.length){const mm=el('div',{class:'mas'});for(const m of no)mm.append(bt(m));g.append(mm);}
@@ -2155,6 +2208,7 @@ function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas
     trimTxt=rq.n<t.N?'el trim':'toda la toma (marca el trim en la tira para calcular menos)';
   let avC=false;for(const q of t.mapas||[]){if(!q.data)continue;const c=esCosa(q);if(c&&avC)continue;const [ca,cb]=mapaCubre(q);if(rq.ini<ca-(q.paso||1)||rq.fin>cb+(q.paso||1)){if(c)avC=true;g.append(el('p',{class:'nota aviso-ia',text:'«'+(c?'Qué es cada cosa':q.nombre)+'» cubre los cuadros '+ca+'–'+cb+' y el trim va de '+rq.ini+' a '+rq.fin+': fuera de ahí se queda con el último cuadro que tiene. '+(q.da3?'Calcula la profundidad de nuevo.':c?'Vuélvelo a calcular.':'Haz la selección de nuevo si la necesitas ahí.')}));}}
   if(cae&&cae.que!=='caras')g.append(el('p',{class:'nota aviso-ia',text:iaCaidaTxt(cae)}));
+  {const er=S.iaError;if(er&&Date.now()-er.t<36e5)g.append(el('p',{class:'nota aviso-ia',text:'Lo último que falló ('+({prof:'profundidad',cosas:'qué es cada cosa'}[er.que]||er.que)+'): «'+er.msg+'»'+(er.fase?', '+er.fase:'')+(er.nw?', worker '+er.worker+' de '+er.nw:'')+(er.intento?', intento '+er.intento:'')+(er.pagina&&er.pagina.length?'; memoria del lector de ProRes: '+er.pagina.join(' + ')+' MB':'')+'. Si se repite, mándale este texto a Claude.'}));}
   const sgp=el('div',{class:'seg',role:'radiogroup','aria-label':'Dónde calcular la profundidad'});
   for(const [k,l] of [['cpu','Procesador'],['gpu','GPU']])sgp.append(el('button',{role:'radio','aria-checked':eng===k?'true':'false',disabled:ocupado,onclick:()=>{iaSetPref('prof',k);S.iaSobra=undefined;buildPanel();}},l));
   g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>calcularProfundidad()},d3?'Calcular la profundidad de nuevo':'Calcular la profundidad aquí')),SOLA?null:sgp);
@@ -2195,7 +2249,10 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     const amt=(lab,k)=>slider({label:lab,min:-lim,max:lim,step:0.01,def:0,ticks:8,tone:true,get:()=>+c[k]||0,set:v=>c[k]=v,lvl:'mask',after});
     if(c.t==='rampa'){ed.append(amt('Donde empieza','s0'),amt('Donde termina','s1'),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.u0=Math.round(c.u0*n1/n0);c.u1=Math.round(c.u1*n1/n0);touch('mask');commit();}},'Girar la rampa')));}
     else{if(c.t==='onda')ed.append(ondaEditor(c));else ed.append(amt('Exposición de esta capa','s'));
-      if(c.t==='elipse')ed.append(slider({label:'Pluma',min:0.1,max:2,step:0.01,def:0.8,fmt:fX,get:()=>c.pluma==null?0.8:c.pluma,set:v=>c.pluma=v,lvl:'mask'}));
+      if(c.t==='elipse'){ed.append(slider({label:'Pluma',min:0.1,max:2,step:0.01,def:0.8,fmt:fX,get:()=>c.pluma==null?0.8:c.pluma,set:v=>c.pluma=v,lvl:'mask'}),
+        sw('El color sigue esta capa',()=>!!(c.col&&+c.col.cant>0),v=>{if(v){for(const q of S.rec.capas)if(q!==c)delete q.col;c.col={cant:0.3,alcance:MIRA_AL};}else delete c.col;},'grade'));
+        if(c.col&&+c.col.cant>0)ed.append(slider({label:'Color que pierde lo de lejos',min:0.05,max:0.6,step:0.01,def:0.3,fmt:v=>Math.round(v*100)+' %',get:()=>+c.col.cant,set:v=>c.col.cant=v,lvl:'grade'}),
+          slider({label:'Suavidad (hasta dónde llega)',min:0.3,max:2,step:0.05,def:MIRA_AL,fmt:fX,get:()=>c.col.alcance==null?MIRA_AL:+c.col.alcance,set:v=>c.col.alcance=v,lvl:'grade'}));}
       if(c.t==='banda')ed.append(slider({label:'Ancho',min:8,max:400,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>c.sig,set:v=>c.sig=v,lvl:'mask'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.c=Math.round(c.c*n1/n0);touch('mask');commit();}},'Girar la banda')));
       if(c.t==='clave')ed.append(slider({label:'Desde la zona',min:0,max:10,step:0.1,def:6.5,ticks:10,fmt:zRom,get:()=>+c.desde,set:v=>c.desde=v,lvl:'mask'}),
         slider({label:'Hasta la zona',min:0,max:10,step:0.1,def:7.5,ticks:10,fmt:zRom,get:()=>+c.hasta,set:v=>c.hasta=v,lvl:'mask'}),
@@ -2424,7 +2481,7 @@ function setModo(){const m=$('#modo');let t='';if(S.sel3)t='Toca lo que quieres 
 let probeT=0;
 function showProbe(cx,cy){if(S.lost||S.render||storyView())return;const [dx,dy]=c2d(cx,cy),[w,h]=dispSize();if(dx<0||dy<0||dx>=w||dy>=h)return;const [sx,sy]=d2s(dx,dy),pr=E.probe(sx,sy);if(!pr)return;const z=clamp(pr.zone,0,10),p=$('#probe');
   p.replaceChildren('Zona ',el('b',{text:ROM[clamp(Math.round(z),0,10)]}),' ('+z.toFixed(1)+')');p.style.left=cx+'px';p.style.top=cy+'px';p.hidden=false;
-  const ag=$('#aguja'),cells=$$('.zc'),r0=cells[0].getBoundingClientRect(),r1=cells[10].getBoundingClientRect(),rr=$('#ruler').getBoundingClientRect(),x0=r0.left+r0.width/2,x1=r1.left+r1.width/2;ag.style.left=(x0+(x1-x0)*z/10-rr.left)+'px';ag.hidden=false;
+  const ag=$('#aguja');if(ondaVer){ag.hidden=true;clearTimeout(probeT);probeT=setTimeout(()=>{p.hidden=true;},2600);return;}const cells=$$('.zc'),r0=cells[0].getBoundingClientRect(),r1=cells[10].getBoundingClientRect(),rr=$('#ruler').getBoundingClientRect(),x0=r0.left+r0.width/2,x1=r1.left+r1.width/2;ag.style.left=(x0+(x1-x0)*z/10-rr.left)+'px';ag.hidden=false;
   clearTimeout(probeT);probeT=setTimeout(()=>{p.hidden=true;ag.hidden=true;},2600);}
 function pickNeutral(cx,cy){if(storyView())return;const [dx,dy]=c2d(cx,cy),[w,h]=dispSize();if(dx<0||dy<0||dx>=w||dy>=h)return;const f=S.fr,[sx,sy]=d2s(dx,dy).map(Math.floor);let a=[0,0,0],n=0;
   if(f.lin){for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const x=clamp(sx+i,0,f.w-1),y=clamp(sy+j,0,f.h-1),o=4*(y*f.w+x);a[0]+=f.lin[o];a[1]+=f.lin[o+1];a[2]+=f.lin[o+2];n++;}}
@@ -2606,18 +2663,21 @@ const IA_FALTA=/falta:|indexeddb|idb|securityerror|invalidstate/i;
 async function iaBytes(rs){for(const r of rs)if(r&&r.k&&!r.b){const v=await IDB.get('pesos',r.k);if(v)r.b=v;}}
 async function iaInit(w,msg,rs){let r=await w.call(msg);if(r&&r.error&&IA_FALTA.test(r.error)){await iaBytes(rs);r=await w.call(msg);}return r;}
 /* lo que comparten los workers: leer un archivo de IndexedDB (o de los bytes que llegaron) y cargar el motor */
-const IAWLIB=`let __db=null,__sinIDB=false;
+const IAWLIB=`let __db=null,__sinIDB=false,__mem=null;
+/* la memoria del motor (compartida, máx. 4 GB): en Safari se aparta entera de entrada; con tope aparta menos. Se guarda para medirla */
+function __memTope(p){const M0=WebAssembly.Memory;if(M0.__t!=null)return;const W=function(d){if(d&&d.shared&&p>0&&(d.maximum||0)>p)d=Object.assign({},d,{maximum:Math.max(d.initial||1,p)});const m=new M0(d);__mem=m;return m;};W.prototype=M0.prototype;W.__t=p;WebAssembly.Memory=W;}
+const __mb=()=>__mem?Math.round(__mem.buffer.byteLength/1048576):0;
 async function idbGet(k){if(!__db)__db=await new Promise((ok,ko)=>{const r=indexedDB.open('mesa-da3',1);r.onupgradeneeded=()=>{const d=r.result;for(const n of ['pesos','mapas'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n);};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});
   return await new Promise((ok,ko)=>{const q=__db.transaction('pesos').objectStore('pesos').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error);});}
 async function trae(f){if(f.b)return new Uint8Array(f.b);if(__sinIDB)throw new Error('falta:'+f.k);const v=await idbGet(f.k);if(!v)throw new Error('falta:'+f.k);return new Uint8Array(v);}
-async function ortCarga(m){__sinIDB=!!(m.so&&m.so.sinIDB);const o=await import(m.ortUrl);o.env.wasm.wasmBinary=await trae(m.wasm);o.env.wasm.numThreads=1;o.env.logLevel='error';return o;}
+async function ortCarga(m){__sinIDB=!!(m.so&&m.so.sinIDB);__memTope(+m.memTope||0);const o=await import(m.ortUrl);o.env.wasm.wasmBinary=await trae(m.wasm);o.env.wasm.numThreads=1;o.env.logLevel='error';return o;}
 function sesOpt(m,o){return Object.assign(m.ep==='wasm'||!m.ep?{enableCpuMemArena:!!(m.so&&m.so.arena),enableMemPattern:!(m.so&&m.so.sinPatron)}:{},o);}
 `;
 /* qué usar en este aparato (se puede cambiar en Zonas → Mapas; se recuerda) */
 function iaPref(k){try{return localStorage.getItem('mesa.ia.'+k);}catch(_){return null;}}
 function iaSetPref(k,v){try{localStorage.setItem('mesa.ia.'+k,v);}catch(_){}}
 function profEng(){if(OPT.profeng)return OPT.profeng;if(SOLA)return 'cpu';const v=iaPref('prof');if(v==='cpu'||v==='gpu')return v;return WEBKIT||!navigator.gpu?'cpu':'gpu';}
-function profWorkers(){if(OPT.profw)return OPT.profw;const v=+iaPref('profw');return v>=1&&v<=4?v:2;}
+function profWorkers(){if(OPT.profw)return OPT.profw;const v=+iaPref('profw');return v>=1&&v<=4?v:(WEBKIT?1:2);}
 function selEng(){if(OPT.etamep)return OPT.etamep==='wasm'?'cpu':'gpu';const v=iaPref('sel');if(v==='cpu'||v==='gpu')return v;return WEBKIT||!navigator.gpu?'cpu':'gpu';}
 /* Si iOS mata la página (memoria) a media corrida de un modelo, la marca se queda en localStorage: al volver se avisa y esa forma de
    correrlo ya no se elige sola en este aparato. Al salir de la página o mandarla al fondo, la marca se quita. */
@@ -2664,25 +2724,45 @@ const PROFW=IAWLIB+`let ort=null,s=null,out=null;
 onmessage=async e=>{const m=e.data;try{
   if(m.cmd==='probe'){let g=false;try{g=!!(self.navigator.gpu&&await self.navigator.gpu.requestAdapter());}catch(_){}postMessage({gpu:g});return;}
   if(m.cmd==='init'){ort=await ortCarga(m);const g=await trae(m.graph),ext=[];for(const q of m.ext)ext.push({path:q.path,data:await trae(q)});
-    s=await ort.InferenceSession.create(g,sesOpt(m,{executionProviders:[m.ep],externalData:ext,graphOptimizationLevel:'all'}));out=m.out;postMessage({ok:true});return;}
-  if(m.cmd==='run'){const r=await s.run({image:new ort.Tensor('float32',new Float32Array(m.x),[1,3,m.H,m.W])}),o={},tr=[];for(const k of out){const d=r[k].data.slice();o[k]=d.buffer;tr.push(d.buffer);}postMessage(o,tr);}
+    s=await ort.InferenceSession.create(g,sesOpt(m,{executionProviders:[m.ep],externalData:ext,graphOptimizationLevel:'all'}));out=m.out;postMessage({ok:true,mb:__mb()});return;}
+  if(m.cmd==='run'){const r=await s.run({image:new ort.Tensor('float32',new Float32Array(m.x),[1,3,m.H,m.W])}),o={mb:0},tr=[];for(const k of out){const d=r[k].data.slice();o[k]=d.buffer;tr.push(d.buffer);}o.mb=__mb();postMessage(o,tr);}
 }catch(err){postMessage({error:String(err&&err.message||err)});}};`;
 /* nw workers con el mismo modelo (en el procesador cada uno corre un cuadro distinto a la vez); al terminar se cierran y el aparato
    recupera toda la memoria */
-async function profRunner(eng,key,nw,onp){return iaRunner(await profM(eng),PROF[eng],eng,key,nw,onp);}
-async function iaRunner(M,P,eng,key,nw,onp){
+async function profRunner(eng,key,nw,onp,cfg){return iaRunner(await profM(eng),PROF[eng],eng,key,nw,onp,cfg);}
+async function iaRunner(M,P,eng,key,nw,onp,cfg){cfg=cfg||{};
   const O=await ortM(),OE=O[eng],base=P.json.replace(/[^/]*$/,''),ver=M.version||eng;
   const G0=M.grafos[key];if(!G0)throw new Error('sin-tamano:'+key);const G=typeof G0==='string'?{archivo:G0}:G0;
   const fs=[[OE.wasm,urlDe(ORT.dir,OE.wasm),O.version||'ort'],[G,urlDe(base,G),ver],...M.pesos.map(q=>[q,urlDe(base,q),ver,q.archivo])];
   const total=fs.reduce((a,f)=>a+(f[0].pngbytes||f[0].bytes),0);let got=0;const ref=[];
   for(const [e,u,v,path] of fs){const r=await iaGuarda(e,u,v,n=>{got+=n;onp&&onp(got,total);});if(path)r.path=path;ref.push(r);}
   onp&&onp(-1,total);
-  const init={cmd:'init',ortUrl:new URL(ORT.dir+OE.bundle,location.href).href,wasm:ref[0],graph:ref[1],ext:ref.slice(2),ep:eng==='gpu'?'webgpu':'wasm',out:P.out,so:OPT.so},ws=[];
+  const init={cmd:'init',ortUrl:new URL(ORT.dir+OE.bundle,location.href).href,wasm:ref[0],graph:ref[1],ext:ref.slice(2),ep:eng==='gpu'?'webgpu':'wasm',out:P.out,
+    so:Object.assign({},OPT.so||{},cfg.so||{}),memTope:eng==='cpu'?(cfg.tope||0):0},ws=[],R={n:0,eng,mb:0,cfg};
   try{for(let i=0;i<nw;i++){const w=mkWorker(PROFW);ws.push(w);
       if(eng==='gpu'){const pr=await w.call({cmd:'probe'});if(!(pr&&pr.gpu))throw new Error('sin-webgpu');}
-      const r=await iaInit(w,init,[init.wasm,init.graph,...init.ext]);if(!r||r.error)throw new Error((r&&r.error)||'worker');}}
+      const r=await iaInit(w,init,[init.wasm,init.graph,...init.ext]);if(!r||r.error)throw iaErr((r&&r.error)||'worker','al preparar el modelo',i,nw);R.mb=Math.max(R.mb,r.mb||0);}}
   catch(e){for(const w of ws)w.close();throw e;}
-  return {n:ws.length,eng,async run(i,x,H,W){const o=await ws[i].call({cmd:'run',x:x.buffer,H,W},[x.buffer]);if(!o||o.error)throw new Error((o&&o.error)||'worker');const r={};for(const k of P.out)r[k]=new Float32Array(o[k]);return r;},close(){for(const w of ws)w.close();}};}
+  return Object.assign(R,{n:ws.length,async run(i,x,H,W){const o=await ws[i].call({cmd:'run',x:x.buffer,H,W},[x.buffer]);if(!o||o.error)throw iaErr((o&&o.error)||'worker','calculando',i,ws.length);R.mb=Math.max(R.mb,o.mb||0);
+      const r={};for(const k of P.out)r[k]=new Float32Array(o[k]);return r;},close(){for(const w of ws)w.close();}});}
+/* un error del modelo con su lugar (para el aviso y para decidir si se reintenta con menos memoria) */
+function iaErr(msg,fase,i,n){const e=new Error(String(msg));e.fase=fase;e.worker=i+1;e.nw=n;return e;}
+/* ¿se acabó la memoria? (Safari: «Out of memory» al apartar la memoria del motor; ORT: bad_alloc / no pudo apartar; un worker que se cae) */
+const IA_MEM=/out of memory|memoria|alloc|\boom\b|abort|could not allocate|resize|grow|^worker$/i;
+/* Cómo correr un modelo en el procesador, de más a menos memoria: si se acaba, se reintenta solo con un worker, con menos memoria
+   apartada para el motor (en Safari) y sin el plan de memoria de ORT (pide menos, va un poco más lento). Lo ya calculado se queda. */
+const IA_TOPE=OPT.iatope||[16384,8192];
+function iaPasos(eng,nw){if(eng!=='cpu')return [{nw:1}];const t=WEBKIT?IA_TOPE:[0,0],p=[{nw,tope:t[0]}];if(nw>1)p.push({nw:1,tope:t[0]});p.push({nw:1,tope:t[1],so:{sinPatron:true}});return p;}
+async function iaCorrer(o){const pasos=iaPasos(o.eng,o.nw);
+  for(let a=0;;a++){const cfg=pasos[a];let ses=null;
+    try{ses=await o.crear(cfg);let next=0,fallo=null;
+      const carril=async j=>{for(;;){if(S.track.stop||fallo)return;const k=next++;if(k>=o.K)return;if(o.listo(k))continue;try{await o.cuadro(ses,j,k);}catch(e){fallo=fallo||e;return;}}};
+      await Promise.all(Array.from({length:ses.n},(_,j)=>carril(j)));if(fallo)throw fallo;
+      S.iaMem={que:o.que,mb:ses.mb,nw:ses.n,tope:cfg.tope||0,intento:a+1,pagina:wmemMB()};return ses;}
+    catch(e){if(ses)ses.close();const msg=String(e&&e.message||e);if(S.track.stop||!IA_MEM.test(msg)||a+1>=pasos.length){e.intento=a+1;throw e;}
+      console.warn('modelo sin memoria, otro intento',a+2,pasos[a+1],msg);o.txt('Se acabó la memoria: lo intento otra vez, con menos'+(pasos[a+1].nw<cfg.nw?' (un worker)':''));await sleep(700);}}}
+/* lo que se ve cuando un modelo falla: qué pasó, en qué paso y con cuántos workers (para poder decirlo) */
+function iaFallo(que,e){const msg=String(e&&e.message||e).replace(/\s+/g,' ').trim();S.iaError={que,msg:msg.slice(0,180),fase:e&&e.fase||'',worker:e&&e.worker||0,nw:e&&e.nw||0,intento:e&&e.intento||0,pagina:wmemMB(),t:Date.now()};return msg;}
 /* tamaño del modelo según la toma derecha: 4:3 o 16:9, horizontal o vertical (los cuatro grafos comparten los pesos) */
 function da3Size(t){if(OPT.da3size)return OPT.da3size;const r=t.rot||0,up=r===90||r===270,Wu=up?t.H:t.W,Hu=up?t.W:t.H,a=Wu/Hu;return a>=1?(a>=1.6?[280,504]:[378,504]):(a<=0.625?[504,280]:[504,378]);}
 function da3Tile(inv,W,H,rot,tw,th){const o=new Float32Array(tw*th),S3=[1/6,.5,5/6];
@@ -2703,10 +2783,8 @@ async function calcularProfundidad(o){o=o||{};await stopPlay();const t=S.take;if
   let ses=null,eng=profEng();
   try{if(eng==='gpu'&&!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null))){eng='cpu';toast('Aquí no hay WebGPU: la calculo en el procesador');}
     const P=PROF[eng],nw=eng==='cpu'?Math.max(1,Math.min(profWorkers(),K)):1;
-    iaMarca({que:'prof',eng,nw,fase:'bajando el modelo'});
-    ses=await profRunner(eng,H+'x'+W,nw,(g,tot)=>{if(g<0){iaFase('preparando el modelo');txt(eng==='gpu'?'Preparando la GPU…':'Preparando el modelo…');bar(0);return;}txt('Bajando el modelo: '+Math.round(g/1e6)+' de '+Math.round(tot/1e6)+' MB');bar(g/tot);});
-    iaFase('calculando');txt('Profundidad: empezando…');
-    const mean=[0.485,0.456,0.406],sd=[0.229,0.224,0.225],tiles=new Array(K),st=new Array(K),t0=performance.now();let next=0,done=0,lock=Promise.resolve();
+    const onp=(g,tot)=>{if(g<0){iaFase('preparando el modelo');txt(eng==='gpu'?'Preparando la GPU…':'Preparando el modelo…');bar(done/K);return;}txt('Bajando el modelo: '+Math.round(g/1e6)+' de '+Math.round(tot/1e6)+' MB');bar(g/tot);};
+    const mean=[0.485,0.456,0.406],sd=[0.229,0.224,0.225],tiles=new Array(K),st=new Array(K);let t0=0,done=0,lock=Promise.resolve();
     /* la entrada se arma en la página, de una en una (el lector de ProRes y la GPU de la mesa); cada worker corre su cuadro */
     const prep=async k=>{const p=planesOf(await t.raw(frames[k])),{rgba}=E.depthInput(p,rot,W,H),x=new Float32Array(3*H*W);
       for(let y=0;y<H;y++){for(let i=0;i<W;i++){const d=y*W+i,s4=4*d;x[d]=(rgba[s4]-mean[0])/sd[0];x[H*W+d]=(rgba[s4+1]-mean[1])/sd[1];x[2*H*W+d]=(rgba[s4+2]-mean[2])/sd[2];}}return x;};
@@ -2714,12 +2792,13 @@ async function calcularProfundidad(o){o=o||{};await stopPlay();const t=S.take;if
     /* inversa de la profundidad, lejos = 0: DA3 da profundidad y cielo; DA2 ya da disparidad (el cielo en 0) */
     const inv=r=>{const o=new Float32Array(H*W);if(r.disp){const d=r.disp;for(let i=0;i<o.length;i++)o[i]=Math.max(d[i],0);}
       else{const dep=r.depth,sky=r.sky;for(let i=0;i<o.length;i++){const s=Math.min(Math.max(sky[i],0),1);o[i]=(1-s)/Math.max(dep[i],1e-6);}}return o;};
-    const carril=async j=>{for(;;){if(S.track.stop)return;const k=next++;if(k>=K)return;const x=await una(k),x0=OPT.da3debug&&k===0?x.slice():null;
+    const cuadro=async(ses,j,k)=>{const x=await una(k),x0=OPT.da3debug&&k===0?x.slice():null;
       const iv=inv(await ses.run(j,x,H,W));if(x0)window.__da3dbg={x0,inv0:iv.slice(),W,H,rot,tw,th,worker:true,eng,nw:ses.n};
       const tl=da3Tile(iv,W,H,rot,tw,th);tiles[k]=tl;const v=Array.from(tl).sort((a,b)=>a-b);st[k]=[v[Math.floor(v.length*.1)],v[v.length>>1],v[Math.floor(v.length*.9)]];
       done++;S.track.i=done;const sec=(performance.now()-t0)/1000/done,min=(K-done)*sec/60;
-      txt('Profundidad: '+done+' de '+K+' cuadros · '+sec.toFixed(1)+' s por cuadro'+(min>=1?' · faltan unos '+Math.round(min)+' min':''));bar(done/K);await sleep(0);}};
-    await Promise.all(Array.from({length:ses.n},(_,j)=>carril(j)));
+      txt('Profundidad: '+done+' de '+K+' cuadros · '+sec.toFixed(1)+' s por cuadro'+(min>=1?' · faltan unos '+Math.round(min)+' min':''));bar(done/K);await sleep(0);};
+    ses=await iaCorrer({que:'prof',eng,nw,K,txt,listo:k=>!!tiles[k],cuadro,
+      crear:async cfg=>{iaMarca({que:'prof',eng,nw:cfg.nw,fase:'bajando el modelo'});const r=await profRunner(eng,H+'x'+W,cfg.nw,onp,cfg);iaFase('calculando');if(!t0){t0=performance.now();txt('Profundidad: empezando…');}return r;}});
     if(S.track.stop||done<K){toast('Profundidad detenida');return;}
     ses.close();ses=null;iaMarca(null);txt('Armando el mapa…');await sleep(20);
     /* la escala relativa de cada cuadro se alinea con la de sus vecinos (mediana de ±4): sin parpadeo de escala */
@@ -2736,8 +2815,8 @@ async function calcularProfundidad(o){o=o||{};await stopPlay();const t=S.take;if
     await IDB.put('mapas',da3Key(t),m);await da3Restore(t);if(!(t.mapas||[]).some(q=>q.da3))t.mapas=(t.mapas||[]).filter(q=>q.id!=='profundidad').concat([Object.assign({id:'profundidad',nombre:'Profundidad',da3:true},m)]);
     if(S.iaCayo&&S.iaCayo.que==='prof')S.iaCayo=null;
     await loadMaps(t);E.dirty('all');S.track=null;if(!o.callado){capaDeMapa('profundidad','Lejos','prof');toast('Mapa de profundidad listo: '+K+' cuadros en '+m.s+' s');}return true;
-  }catch(e){console.error(e);const msg=String(e&&e.message||e);
-    toast(msg==='sin-webgpu'?'Este navegador no tiene WebGPU: cambia a Procesador en Mapas':/modelo-http/.test(msg)?'No se pudo bajar el modelo; revisa la conexión':/memory|memoria|allocation|OOM|out of/i.test(msg)?'El aparato se quedó sin memoria para el modelo':'No se pudo calcular la profundidad: '+msg.slice(0,80));}
+  }catch(e){console.error(e);const msg=iaFallo('prof',e);
+    toast(msg==='sin-webgpu'?'Este navegador no tiene WebGPU: cambia a Procesador en Mapas':/modelo-http/.test(msg)?'No se pudo bajar el modelo; revisa la conexión':IA_MEM.test(msg)?'El aparato se quedó sin memoria para el modelo, aun con lo mínimo. El detalle quedó en Zonas → Mapas':'No se pudo calcular la profundidad: '+msg.slice(0,80));}
   finally{if(ses)ses.close();iaMarca(null);S.track=null;buildPanel();touch();}}
 /* ── Qué es cada cosa: DINOv2 ViT-S/14 con su cabeza de segmentación ADE20K multiescala (Meta, Apache-2.0), en el procesador. Las 150
    categorías de ADE20K salen agrupadas en las que usa el plan de zonas; cada grupo queda como un mapa (1 = es eso) que sigue la toma
@@ -2761,19 +2840,18 @@ async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||t
   const txt=m=>{S.track.fase=m;const e=$('#pf-txt');if(e)e.textContent=m;},bar=f=>{const b=$('#pf-bar');if(b)b.style.width=(f*100).toFixed(1)+'%';};
   let ses=null;
   try{const M=await cosasM(),C=M.clases.length-1,nw=Math.max(1,Math.min(profWorkers(),K));
-    iaMarca({que:'cosas',eng:'cpu',nw,fase:'bajando el modelo'});
-    ses=await iaRunner(M,COSAS,'cpu',H+'x'+W,nw,(g,tot)=>{if(g<0){iaFase('preparando el modelo');txt('Preparando el modelo…');bar(0);return;}txt('Bajando el modelo: '+Math.round(g/1e6)+' de '+Math.round(tot/1e6)+' MB');bar(g/tot);});
-    iaFase('calculando');txt('Qué es cada cosa: empezando…');
-    const mean=[0.485,0.456,0.406],sd=[0.229,0.224,0.225],tiles=new Array(K),t0=performance.now();let next=0,done=0,lock=Promise.resolve();
+    const onp=(g,tot)=>{if(g<0){iaFase('preparando el modelo');txt('Preparando el modelo…');bar(done/K);return;}txt('Bajando el modelo: '+Math.round(g/1e6)+' de '+Math.round(tot/1e6)+' MB');bar(g/tot);};
+    const mean=[0.485,0.456,0.406],sd=[0.229,0.224,0.225],tiles=new Array(K);let t0=0,done=0,lock=Promise.resolve();
     const prep=async k=>{const p=planesOf(await t.raw(frames[k])),{rgba}=E.depthInput(p,rot,W,H),x=new Float32Array(3*H*W);
       for(let y=0;y<H;y++){for(let i=0;i<W;i++){const d=y*W+i,s4=4*d;x[d]=(rgba[s4]-mean[0])/sd[0];x[H*W+d]=(rgba[s4+1]-mean[1])/sd[1];x[2*H*W+d]=(rgba[s4+2]-mean[2])/sd[2];}}return x;};
     const una=k=>{const q=lock.then(()=>prep(k));lock=q.catch(()=>{});return q;};
-    const carril=async j=>{for(;;){if(S.track.stop)return;const k=next++;if(k>=K)return;const x=await una(k),xd=OPT.cosasdebug&&k===0?x.slice():null,pr=(await ses.run(j,x,H,W)).prob,n2=gh*gw,tl=[];
+    const cuadro=async(ses,j,k)=>{const x=await una(k),xd=OPT.cosasdebug&&k===0?x.slice():null,pr=(await ses.run(j,x,H,W)).prob,n2=gh*gw,tl=[];
         for(let c=0;c<C;c++)tl.push(da3Tile(pr.subarray(c*n2,(c+1)*n2),gw,gh,rot,tw,th));
         if(xd)window.__cosasdbg={x0:xd,p0:pr.slice(),W,H,gw,gh,rot,tw,th,frames};
         tiles[k]=tl;done++;S.track.i=done;const sec=(performance.now()-t0)/1000/done,min=(K-done)*sec/60;
-        txt('Qué es cada cosa: '+done+' de '+K+' cuadros · '+sec.toFixed(1)+' s por cuadro'+(min>=1?' · faltan unos '+Math.round(min)+' min':''));bar(done/K);await sleep(0);}};
-    await Promise.all(Array.from({length:ses.n},(_,j)=>carril(j)));
+        txt('Qué es cada cosa: '+done+' de '+K+' cuadros · '+sec.toFixed(1)+' s por cuadro'+(min>=1?' · faltan unos '+Math.round(min)+' min':''));bar(done/K);await sleep(0);};
+    ses=await iaCorrer({que:'cosas',eng:'cpu',nw,K,txt,listo:k=>!!tiles[k],cuadro,
+      crear:async cfg=>{iaMarca({que:'cosas',eng:'cpu',nw:cfg.nw,fase:'bajando el modelo'});const r=await iaRunner(M,COSAS,'cpu',H+'x'+W,cfg.nw,onp,cfg);iaFase('calculando');if(!t0){t0=performance.now();txt('Qué es cada cosa: empezando…');}return r;}});
     if(S.track.stop||done<K){toast('Detenido');return false;}
     ses.close();ses=null;iaMarca(null);txt('Armando los mapas…');await sleep(20);
     /* cada grupo que aparece en la toma (más de 0.4 % del cuadro en algún cuadro; personas, vehículos, animales y objetos desde 0.1 %: lo chico también cuenta) queda como atlas de 8 bits, suavizado en el tiempo (1, 2, 1) */
@@ -2789,8 +2867,8 @@ async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||t
     await loadMaps(t);E.dirty('all');S.track=null;
     if(!o.callado)toast(clases.length?'Ya sé qué es cada cosa: '+clases.map(c=>(COSA_N[c]||c).toLowerCase()).join(', ')+' ('+K+' cuadros en '+m.s+' s)':'No reconocí nada en esta toma');
     return true;
-  }catch(e){console.error(e);const msg=String(e&&e.message||e);
-    toast(/modelo-http/.test(msg)?'No se pudo bajar el modelo; revisa la conexión':/memory|memoria|allocation|OOM|out of/i.test(msg)?'El aparato se quedó sin memoria para el modelo':'No se pudo ver qué es cada cosa: '+msg.slice(0,80));return false;}
+  }catch(e){console.error(e);const msg=iaFallo('cosas',e);
+    toast(/modelo-http/.test(msg)?'No se pudo bajar el modelo; revisa la conexión':IA_MEM.test(msg)?'El aparato se quedó sin memoria para el modelo, aun con lo mínimo. El detalle quedó en Zonas → Mapas':'No se pudo ver qué es cada cosa: '+msg.slice(0,80));return false;}
   finally{if(ses)ses.close();iaMarca(null);if(S.track&&S.track.kind==='cosas')S.track=null;buildPanel();touch();}}
 /* ── Selección con toques: EdgeTAM (Meta, Apache-2.0; grafos ONNX de jax-image-tools/edgetam-video-onnx) en un worker con WebGPU.
    Tocas lo que quieres en un cuadro, EdgeTAM lo recorta y lo sigue con su banco de memoria (el cuadro tocado + hasta 6 seguidos
@@ -2801,7 +2879,7 @@ const ETAMW="// EdgeTAM en un worker: los 4 grafos (vision_encoder, mask_decoder
 let etM=null;
 function mkWorker(code){const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),w=new Worker(u,{type:'module'});let pend=null;
   w.onmessage=e=>{const p=pend;pend=null;p&&p(e.data);};w.onerror=e=>{const p=pend;pend=null;p&&p({error:(e&&e.message)||'worker'});};
-  return {call:(m,tr)=>new Promise(r=>{pend=r;w.postMessage(m,tr||[]);}),close(){try{w.terminate();}catch(_){}URL.revokeObjectURL(u);}};}
+  return {call:(m,tr)=>new Promise(r=>{pend=r;w.postMessage(m,tr||[]);}),close(){try{w.terminate();}catch(_){}const p=pend;pend=null;p&&p({error:'cerrado'});URL.revokeObjectURL(u);}};}
 async function etamRunner(onp){const eng=selEng(),ep=eng==='gpu'?'webgpu':'wasm';
   if(eng==='gpu'&&!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null)))throw new Error('sin-webgpu');
   if(!etM)etM=await getJSON(ETAM.json);const O=await ortM(),OE=O[eng],K=['venc','dec','matt','menc'],base=ETAM.json.replace(/[^/]*$/,''),ver=etM.version||'etam-1';
@@ -3164,6 +3242,17 @@ function yPct(st,p,k){const t=p/100*st.n;let a=0;for(let i=0;i<st.NB;i++){a+=st.
 function yE(st,k,thr){let e=0;for(let i=0;i<st.NB;i++)if(st.c[i])e+=Math.max(st.sm[i]*k-thr*st.c[i],0);return e/st.n;}
 /* lo que va con las capas (como plan_py.receta_extras): textura, aire de la fuente con el bloom de las luces, el color y el fondo de la historia */
 const TETRA_PINTURA={green_hue:-5,yellow_hue:-3,cyan_sat:0.88,cyan_hue:6},TETRA_ROSTRO={green_sat:1.05,green_hue:-4,cyan_sat:0.90,cyan_hue:6},TONOS=['red','yellow','green','cyan','blue','magenta'];
+/* El color sigue la mirada (lo que dicen las pinturas: el color se junta en el protagonista, 1.9 a 2.7 veces el del resto; en las tomas
+   ~1.25). La capa del protagonista (o el rostro, la gente o la luz en claroscuro) conserva su color y lo de lejos lo pierde poco a poco: lo justo
+   para que el protagonista quede con MIRA_R veces el color del resto (croma por celda como se ve por la copia, con la caída del motor),
+   hasta MIRA_MAX. Espejo: plan_py.mirada. */
+const MIRA_R=1.9,MIRA_MAX=0.45,MIRA_AL=0.8;
+function planMirada(J,Rj,dEv){const qs=J.faces.concat(J.elipses),q=qs.find(e=>e.n==='Protagonista')||qs.find(e=>/^Rostro/.test(e.n||''))||qs.find(e=>e.n==='La gente')||qs.find(e=>e.n==='Luz');if(!q)return null;
+  const {N,C,Gw,cs,dw,dh}=Rj,k=Math.pow(2,dEv),al=MIRA_AL*0.5*Math.hypot(dw,dh),sr=Math.sqrt(q.rx*q.ry);let ch=0,nh=0,cr=0,ce=0,nr=0;
+  for(let i=0;i<N;i++){const x=((i%Gw)+.5)*cs,y=(((i/Gw)|0)+.5)*cs,rho=Math.hypot((x-q.cx)/q.rx,(y-q.cy)/q.ry),v=viewRGB(C[3*i]*k,C[3*i+1]*k,C[3*i+2]*k),c=Math.hypot(v[0]-0.5*(v[1]+v[2]),Math.sqrt(3)/2*(v[1]-v[2]));
+    if(rho<=1){ch+=c;nh++;continue;}let e=clamp((rho-1)*sr/al,0,1);e=e*e*(3-2*e);cr+=c;ce+=c*e;nr++;}
+  if(nh<3||!nr)return null;ch/=nh;cr/=nr;ce/=nr;if(cr<0.02||ce<1e-4)return null;const cant=clamp((cr-ch/MIRA_R)/ce,0,MIRA_MAX);
+  return cant>=0.08?{n:q.n,cant:roundH(cant,2),alcance:MIRA_AL,r0:roundH(ch/cr,2)}:null;}
 function planExtras(st,ev,tipo,P,sol,X){const k=Math.pow(2,ev),out={textura:{on:true,cant:tipo==='rostro'?0.15:tipo==='personas'?0.22:0.28}};
   /* el aire solo con una fuente a la vista: el sol, o cielo, ventanas, lámparas o pantallas en lo más claro del cuadro */
   let vis=!!sol;if(!vis&&X&&X.esluz){const D=X.D,p99=npPct(D,99);let a=0,n=0;for(let i=0;i<D.length;i++)if(D[i]>=p99){n++;if(X.esluz[i])a++;}vis=n>0&&a/n>=0.3;}
@@ -3276,6 +3365,7 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     let nuevas=capasDe({capas},40);const poly=c=>c.t==='forma'||c.t==='mapa',keep=R.capas.filter(c=>!c.ia);let lib=MAXP-keep.filter(poly).length;nuevas=nuevas.filter(c=>!poly(c)||lib-->0);
     for(const q of J.elipses){if(!q.kf||!t.lista)continue;const c=nuevas.find(z=>z.t==='elipse'&&z.n===q.n);if(!c)continue;c.kf=q.kf.map(z=>Object.assign({n:z.n},elipseM(z)));Object.assign(c,pickG(c,kfAt(c.kf,n0)));}
     nuevas.unshift({t:'campo',s:J.CAMPO,n:'Luz de la fuente',ia:true});
+    {const mi=keep.some(c=>c.col)?null:planMirada(J,L[iR].Rj,dEv),c=mi&&nuevas.find(z=>z.t==='elipse'&&z.n===mi.n);if(c)c.col={cant:mi.cant,alcance:mi.alcance};S.mira=mi;}
     R.luz.ev=+(ev0+dEv).toFixed(1);R.capas=keep.concat(nuevas);S.sel=-1;
     /* textura, aire, bloom, color y fondo: solo si están como venían o como los dejó la propuesta anterior */
     const puso={};
@@ -3362,6 +3452,7 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
       if(puso.aire&&R.aire.on)ex.push('aire de la fuente: resplandor '+(R.aire.cant*100).toFixed(1)+' %'+(+R.aire.rayos>0?', rayos hacia el sol':'')+(+R.aire.calido>0?' y luz tibia a su alrededor':'')+(sigF&&sigF.sol?' (el sol sigue la toma)':'')+(sigF&&sigF.k?'; el resplandor no bombea cuando algo lo tapa':'')+(sigF&&sigF.piso?'; el resplandor del sol en el lente se quita cuadro por cuadro y los negros vuelven':''));
       if(puso.tetra){const nT={red:'rojos',yellow:'amarillos',green:'verdes',blue:'azules',magenta:'magentas'},up=Object.keys(nT).filter(h=>+R.tetra[h+'_sat']>1),dn=Object.keys(nT).filter(h=>+R.tetra[h+'_sat']<1);
         ex.push(J.tipo==='rostro'?'color: verdes un poco hacia el amarillo y cianes más quietos (la piel no se toca)':'color: cianes quietos y hacia el azul'+(up.length?', con más cuerpo los '+up.map(h=>nT[h]).join(' y ')+' del protagonista':'')+(dn.length?', más quietos los '+dn.map(h=>nT[h]).join(' y ')+' que compiten':''));}
+      {const cm=R.capas.find(c=>c.ia&&c.col);if(cm)ex.push('el color sigue '+(cm.n==='Protagonista'?'al protagonista':/^Rostro/.test(cm.n||'')?'al rostro':cm.n==='La gente'?'a la gente':'a la luz')+': lo de lejos pierde hasta '+Math.round(cm.col.cant*100)+' % de su color, poco a poco (en las pinturas el color se junta donde va la mirada)');}
       if(puso.fondo)ex.push('fondo de la historia a '+fStop(R.historia.oscuro));
       if(ex.length)lee.push('Además: '+ex.join('; ')+'.');
       const no=['textura','aire','tetra','fondo'].filter(k=>puso[k]===false);if(no.length)lee.push('Lo que ya habías movido ('+no.map(k=>({textura:'textura',aire:'aire',tetra:'color',fondo:'fondo'})[k]).join(', ')+') lo dejé como estaba.');}
@@ -3692,6 +3783,7 @@ $('#pj-crear').addEventListener('click',crearProyecto);$('#pj-nom').addEventList
 $('#pj-importar').addEventListener('click',()=>$('#filep').click());$('#filep').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importarProyecto(f);});$('#cerrar').addEventListener('click',closeSheet);$('#hoja').addEventListener('click',e=>{if(e.target.id==='hoja')closeSheet();});
 $('#cargar').addEventListener('click',()=>$('#file').click());$('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)loadFile(f);});
 $('#vid-x').addEventListener('click',closeVideo);
+$('#ver-onda').addEventListener('click',()=>setVerOnda(!ondaVer));setVerOnda(ondaVer);
 $('#dividir').addEventListener('click',()=>{S.split=S.split==null?0.5:null;$('#dividir').setAttribute('aria-pressed',S.split==null?'false':'true');touch();buildPanel();});
 function guardarTxt(){return S.split!=null&&!storyView()?'Guardar antes y después':'Guardar este cuadro';}
 {const h=$('#corte i');let dg=false;h.addEventListener('pointerdown',e=>{dg=true;try{h.setPointerCapture(e.pointerId);}catch(_){}e.stopPropagation();});
@@ -3751,7 +3843,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(e&&e.name==='NotAllowedError'){S.pend=file;const b=$('#pend');b.textContent='Guardar '+filename;b.hidden=false;const x=new Error('pendiente');x.code='pendiente';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={S,fxListo,cargarFx,ondaNueva,ondaEje,ondaPinta,ondaDatos,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
+window.__mesa={S,wmemMB,iaPasos,DEC_VIVOS,fxListo,cargarFx,ondaNueva,ondaEje,ondaPinta,ondaDatos,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
