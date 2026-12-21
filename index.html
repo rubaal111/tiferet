@@ -1617,7 +1617,7 @@ async function openTake(t,n,rec){aviso('Montando el cuadro',t.nombre||'');await 
   let base=null;if(t.receta){try{base=JSON.parse(new TextDecoder().decode(await getBuf(t.receta)));}catch(e){}}
   const ln=store.lastN(t.id),n0=allowed(t,n!=null?n:(ln!=null?ln:(t.lista?t.lista[t.lista.length>>1]:((t.N||1)-1)>>1))),fr=await loadFrame(t,n0);
   S.take=t;S.fr=fr;S.n=n0;S.sel=-1;S.solo=-1;estabCache=null;E.setWarp(null);E.setFrame(fr);if(S.sel3)etamClose();try{await da3Restore(t);await cosasRestore(t);await selRestore(t);}catch(_){}await loadMaps(t);S.view={zoom:1,cx:dispSize()[0]/2,cy:dispSize()[1]/2};S.base=base?norm(base):null;
-  applyRec(rec||store.get(t.id)||S.base||BLANK());headTxt();store.last(t.id);aviso(null);setModo();resize();
+  applyRec(rec||store.get(t.id)||S.base||BLANK());headTxt();store.last(t.id);sesionTomas();aviso(null);setModo();resize();
   if(!S.hinted){S.hinted=true;let seen=false;try{seen=!!localStorage.getItem('mesa.v1.pista');localStorage.setItem('mesa.v1.pista','1');}catch(e){}if(!seen)setTimeout(()=>toast('Toca la imagen para leer su zona. Mantén Antes para comparar.'),900);}}
 function buildSheet(){const box=$('#cuadros');box.replaceChildren();for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
     box.append(el('button',{class:'cu','aria-current':S.take&&S.take.id===m.id?'true':null,onclick:()=>{closeSheet();openTake(m).catch(fail);}},th,el('b',{text:m.nombre}),
@@ -1625,6 +1625,43 @@ function buildSheet(){const box=$('#cuadros');box.replaceChildren();for(const m 
 function openSheet(){if(S.play)stopPlay();if(S.render||S.track){toast('Espera a que termine el render');return;}buildSheet();$('#hoja').hidden=false;$('#cerrar').focus();}
 function closeSheet(){$('#hoja').hidden=true;$('#pick').focus();}
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);}
+/* ───────────── seguir donde te quedaste ─────────────
+   iOS cierra las apps web que se quedan atrás, y un archivo elegido en Archivos ya no se puede volver a leer al reabrir. Por eso la mesa
+   guarda una copia de cada toma ProRes que abres (IndexedDB aparte; hasta 6 GB y lo que deje el aparato: si no cabe, se borran primero
+   las copias que llevan más tiempo sin abrirse) y una nota de la sesión: qué tomas, cuál estaba en la mesa, la pestaña y si «Hacer todo»
+   iba a medias. La receta (con el trim), el cuadro y los mapas ya se guardaban por toma. */
+const SES_KEY='mesa.v1.sesion',COP_KEY='mesa.v1.copias',COPIA_TOPE=6e9;
+const sesion={get(){try{return JSON.parse(localStorage.getItem(SES_KEY)||'null')||{};}catch(_){return {};}},set(o){try{localStorage.setItem(SES_KEY,JSON.stringify(Object.assign(this.get(),o)));}catch(_){}}};
+const copias={all(){try{return JSON.parse(localStorage.getItem(COP_KEY)||'{}');}catch(_){return {};}},save(m){try{localStorage.setItem(COP_KEY,JSON.stringify(m));}catch(_){}},total(){return Object.values(this.all()).reduce((a,v)=>a+(v.size||0),0);}};
+const TDB={db:null,async open(){if(this.db)return this.db;this.db=await new Promise((ok,ko)=>{const r=indexedDB.open('tiferet-tomas',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('tomas'))r.result.createObjectStore('tomas');};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});return this.db;},
+  async op(modo,fn){try{const d=await this.open();return await new Promise((ok,ko)=>{const tr=d.transaction('tomas',modo),st=tr.objectStore('tomas');let v;const q=fn(st);if(q)q.onsuccess=()=>{v=q.result;};tr.oncomplete=()=>ok(modo==='readonly'?v:true);tr.onerror=()=>ko(tr.error);tr.onabort=()=>ko(tr.error);});}catch(e){console.warn('copias',e);return modo==='readonly'?undefined:false;}},
+  get(k){return this.op('readonly',st=>st.get(k));},put(k,v){return this.op('readwrite',st=>st.put(v,k));},del(k){return this.op('readwrite',st=>st.delete(k));}};
+const fBytes=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':Math.max(1,Math.round(b/1e6))+' MB';
+function sesionTomas(){sesion.set({ids:tomasPR().map(q=>q.id),act:S.take?S.take.id:null,tab:S.tab});}
+let copiaCola=Promise.resolve();
+function copiar(file,t){copiaCola=copiaCola.then(()=>guardarCopia(file,t)).catch(e=>console.warn('copia',e));return copiaCola;}
+async function guardarCopia(file,t){if(!file||!t||t.src!=='prores'||!window.indexedDB)return;const meta=copias.all(),m=meta[t.id],pinta=()=>{if(S.tab==='receta'&&S.take===t)buildPanel();};
+  if(m&&m.size===file.size&&m.lm===file.lastModified&&await TDB.get(t.id)){m.t=Date.now();copias.save(meta);t.copia=true;pinta();return;}
+  let libre=Infinity;try{const e=await navigator.storage.estimate();if(e&&e.quota)libre=e.quota-(e.usage||0);}catch(_){}
+  let tot=0;for(const [k,v] of Object.entries(meta))if(k!==t.id)tot+=v.size||0;const cabe=()=>tot+file.size<=COPIA_TOPE&&file.size*1.05+2e8<=libre;
+  for(const [k,v] of Object.entries(meta).filter(([k])=>k!==t.id).sort((a,b)=>(a[1].t||0)-(b[1].t||0))){if(cabe())break;await TDB.del(k);delete meta[k];tot-=v.size||0;libre+=v.size||0;for(const q of S.takes)if(q.id===k)q.copia=false;}
+  copias.save(meta);if(!cabe()){t.copia=false;pinta();return;}
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(_){}
+  t.copia='guardando';pinta();const ok=await TDB.put(t.id,{nombre:file.name,lm:file.lastModified,file}),m2=copias.all();
+  if(ok){m2[t.id]={size:file.size,lm:file.lastModified,t:Date.now(),nombre:t.nombre};t.copia=true;}else{delete m2[t.id];t.copia=false;}copias.save(m2);pinta();}
+async function borrarCopias(){const meta=copias.all(),act=S.take&&S.take.id;let b=0;for(const [k,v] of Object.entries(meta)){if(k===act)continue;if(await TDB.del(k)){b+=v.size||0;delete meta[k];for(const q of S.takes)if(q.id===k)q.copia=false;}}
+  copias.save(meta);buildPanel();toast('Se liberaron '+fBytes(b));}
+/* al abrir la mesa: vuelve a montar las tomas que tienen copia, en el orden en que estaban */
+async function restaurarSesion(){const se=sesion.get(),ids=Array.isArray(se.ids)?se.ids:[],meta=copias.all();if(!ids.length)return se;
+  for(const id of ids){if(S.takes.some(q=>q.id===id))continue;const c=meta[id]?await TDB.get(id):null;if(!c||!c.file){if(meta[id]){delete meta[id];copias.save(meta);}continue;}
+    try{aviso('Siguiendo donde te quedaste',c.nombre||'');const f=c.file instanceof File?c.file:new File([c.file],c.nombre||id.replace(/^toma:/,''),{lastModified:c.lm||0});const t=await tomaDe(f);t.copia=true;addTake(t);meta[id].t=Date.now();}catch(e){console.warn('restaurar',id,e);}}
+  copias.save(meta);return se;}
+function seguiasCon(id){const nm=id.replace(/^toma:/,'').replace(/\.[^.]+$/,'');
+  aviso('Seguías con «'+nm+'»',el('span',{},'Ábrela otra vez desde Archivos y sigue donde te quedaste: la receta, el trim y los mapas siguen aquí.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},'Abrirla otra vez'),el('button',{class:'btn',onclick:()=>{sesion.set({act:null,todo:null});if(S.takes.length)openTake(S.takes[0]).catch(fail);else vacio();}},S.takes.length?'Seguir con otra':'Abrir otra')),true);}
+/* «Hacer todo» que iba a medias: sigue solo una vez (se salta lo que ya estaba hecho); si la mesa se vuelve a cerrar a medias, solo avisa */
+function reanudarTodo(se){const T=se&&se.todo;if(!T)return;const puede=T.cola?tomasPR().length>=2:!!(S.take&&S.take.id===T.tid);if(!puede)return;
+  if(T.re){sesion.set({todo:null});toast('«Hacer todo» se quedó a medias otra vez: dale de nuevo en Zonas cuando quieras');return;}
+  sesion.set({todo:Object.assign({},T,{re:1})});setTimeout(()=>{toast('Sigo con «Hacer todo» donde se quedó');if(T.cola)hacerTodoVarias();else hacerTodo();},900);}
 async function loadFile(file){closeSheet();aviso('Leyendo la foto',file.name);try{let img=null;const buf=await file.arrayBuffer();let codif='srgb';
     try{img=await decodePNG(buf);if(img.depth===16)codif='applelog2020';}catch(e){img=null;}
     if(!img){const bmp=await createImageBitmap(file),k=Math.min(1,1920/Math.max(bmp.width,bmp.height)),w=Math.max(4,Math.round(bmp.width*k)),h=Math.max(4,Math.round(bmp.height*k)),c=el('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0,w,h);
@@ -1648,9 +1685,9 @@ function avisoToma(e){const m=String(e&&e.message||e);
     else aviso('No se pudo abrir la toma','Detalle: '+m);
     if(S.take)setTimeout(()=>{if(S.fr)aviso(null);},3500);}
 async function openProres(file){closeSheet();aviso('Abriendo la toma',file.name);
-  try{const t=await tomaDe(file);addTake(t);await openTake(t);toast('Toma abierta: '+t.N+' cuadros');}catch(e){console.error(e);avisoToma(e);}}
+  try{const t=await tomaDe(file);addTake(t);copiar(file,t);await openTake(t);toast('Toma abierta: '+t.N+' cuadros');reanudarTodo(sesion.get());}catch(e){console.error(e);avisoToma(e);}}
 async function abrirVarias(files){closeSheet();const ok=[],mal=[];
-  for(const f of files){aviso('Abriendo las tomas',(ok.length+mal.length+1)+' de '+files.length+': '+f.name);try{const t=await tomaDe(f);addTake(t);ok.push(t);}catch(e){console.error(e);mal.push(f.name);}}
+  for(const f of files){aviso('Abriendo las tomas',(ok.length+mal.length+1)+' de '+files.length+': '+f.name);try{const t=await tomaDe(f);addTake(t);copiar(f,t);ok.push(t);}catch(e){console.error(e);mal.push(f.name);}}
   if(!ok.length){aviso('No se pudo abrir ninguna toma',mal.join(', '));if(S.take)setTimeout(()=>{if(S.fr)aviso(null);},3500);return;}
   await openTake(ok[0]);toast(ok.length+' tomas abiertas'+(mal.length?'; no se pudieron abrir: '+mal.join(', '):'')+'. «Hacer todo en las '+ok.length+' tomas» está en Zonas.');}
 function fail(e){console.error(e);const m=String(e&&e.message||e);aviso('No se pudo montar el cuadro',m.includes('png-no-soportado')?'Este navegador no puede leer los cuadros de 16 bits. Hace falta Safari 16.4 o un Chrome reciente.':'Revisa la conexión y vuelve a abrir la mesa. Detalle: '+m);}
@@ -1901,6 +1938,10 @@ function panelReceta(){const p=el('div',{class:'pane'}),f=S.fr,t=S.take,ta=el('t
     el('button',{class:'btn',onclick:()=>{applyRec(BLANK());toast('Receta en blanco');}},'En blanco')),
     el('p',{text:(t.toma?('Toma '+t.toma+', cuadro '+S.n+'. '):'')+'Trabajas a '+f.w+' × '+f.h+' px'+(E.F32?'':', en modo aproximado (este navegador no da flotantes de 32 bits)')+'. '+(store.ok?'Lo que cambias se guarda en este navegador.':'Este navegador no deja guardar: copia la receta antes de salir.')}),
     el('p',{text:'Las tomas ProRes se leen con TurboRes, de Vanilagy (licencia MPL 2.0).'})));
+  {const meta=copias.all(),otras=Object.entries(meta).filter(([k])=>k!==t.id),bo=otras.reduce((a,[,v])=>a+(v.size||0),0),c=t.src==='prores'?t.copia:null;
+    if(t.src==='prores'||otras.length)p.append(el('div',{class:'grp'},el('h3',{text:'Seguir donde te quedaste'}),
+      el('p',{text:(c===true?'Esta toma tiene una copia dentro de la mesa: si la cierras, o iOS la cierra, vuelve sola a donde estabas.':c==='guardando'?'Guardando una copia de esta toma dentro de la mesa…':t.src==='prores'?'Esta toma no cupo dentro de la mesa: si la cierras, ábrela otra vez desde Archivos y sigue donde te quedaste.':'')+(otras.length?' Copias de otras tomas: '+otras.length+' ('+fBytes(bo)+').':'')}),
+      otras.length?el('div',{class:'fila'},el('button',{class:'btn',onclick:borrarCopias},'Borrar las copias de las otras tomas')):null));}
   p.append(el('div',{class:'grp'},el('h3',{text:'LUT de copia'}),el('p',{text:(S.lut?S.lut.nombre:'')+'. La imagen siempre se ve a través de él, con interpolación tetraédrica. Todo se trabaja en lineal Rec.2020 y al LUT entra Apple Log, como sale de la cámara.'}),
     el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filel').click()},'Cargar otro LUT (.cube)'),S.lut&&S.lut.propio&&!SOLA?el('button',{class:'btn',onclick:()=>lutDeLaMesa()},'Volver al de la mesa'):null)));
   return p;}
@@ -2008,7 +2049,7 @@ async function saveImage(){if(!S.dl||S.render||S.busy)return;try{const sv=storyV
     const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));await S.dl.save({filename:(S.take.id.replace(/^(toma|foto):/,'').replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_'))+(sv?'_historia':spl!=null?'_antes_despues':'_mesa')+'.jpg',data:blob});toast('Imagen guardada');}catch(e){if(e&&e.code==='pendiente')toast('Lista: toca «Guardar» arriba de la imagen');else if(!e||e.code!=='declined')toast('No se pudo guardar la imagen');}touch();}
 function buildPanel(){const pn=$('#panel'),st=pn.scrollTop;if(!S.rec||!S.fr||!S.take){pn.replaceChildren();return;}
   const p=S.tab==='luz'?panelLuz():S.tab==='zonas'?panelZonas():S.tab==='tonos'?panelTonos():S.tab==='bloom'?panelBloom():S.tab==='salida'?panelSalida():panelReceta();pn.replaceChildren(p);pn.scrollTop=st;drawTira();}
-function setTab(t){if(S.tab===t&&window.innerWidth<900){$('#app').classList.toggle('plegado');setTimeout(resize,0);return;}$('#app').classList.remove('plegado');S.tab=t;S.pickWB=false;$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));$('#panel').scrollTop=0;buildPanel();setModo();setTimeout(resize,0);}
+function setTab(t){if(S.tab===t&&window.innerWidth<900){$('#app').classList.toggle('plegado');setTimeout(resize,0);return;}$('#app').classList.remove('plegado');S.tab=t;sesion.set({tab:t});S.pickWB=false;$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));$('#panel').scrollTop=0;buildPanel();setModo();setTimeout(resize,0);}
 
 /* ───────────── regla de zonas ───────────── */
 function buildRuler(){const r=$('#ruler');$$('.zc',r).forEach(n=>n.remove());const c8=c=>'rgb('+c.map(v=>Math.round(clamp(v,0,1)*255)).join(',')+')';
@@ -2867,6 +2908,7 @@ function pararTodo(){for(const k of ['todo','cola','lote','igualar'])if(S[k])S[k
 function verAntesDespues(){S.split=0.5;const b=$('#dividir');if(b)b.setAttribute('aria-pressed','true');touch();}
 async function hacerTodo(o){o=o||{};const t=S.take;if(!t||t.src!=='prores'||S.todo||S.render||S.busy||S.track||S.propBusy)return false;await stopPlay();
   const est=o.estab!=null?!!o.estab:todoEstab(),T=S.todo={tid:t.id,paso:null,hecho:{},nota:{},stop:false,t0:performance.now()},wl=o.cola?null:await pantallaEncendida();
+  if(!o.cola){const p=sesion.get().todo;sesion.set({todo:{tid:t.id,re:p&&!p.cola&&p.tid===t.id&&p.re||0}});}
   const ir=k=>{T.paso=k;buildPanel();},fin=(k,v,n)=>{T.hecho[k]=v;if(n)T.nota[k]=n;};let ok=false;
   try{ir('estab');
     if(!est)fin('estab','no','apagado');
@@ -2879,16 +2921,17 @@ async function hacerTodo(o){o=o||{};const t=S.take;if(!t||t.src!=='prores'||S.to
     ir('plan');const r=await proponerAqui({callado:true});if(T.stop||!r)return false;fin('plan','si');
     ir('ver');if(!o.cola)verAntesDespues();fin('ver','si');ok=true;
   }catch(e){console.error(e);}
-  finally{try{if(wl)wl.release();}catch(_){}T.secs=(performance.now()-T.t0)/1000;T.ok=ok;S.todo=null;S.todoUlt=T;buildPanel();touch();
+  finally{try{if(wl)wl.release();}catch(_){}T.secs=(performance.now()-T.t0)/1000;T.ok=ok;S.todo=null;S.todoUlt=T;if(!o.cola)sesion.set({todo:null});buildPanel();touch();
     if(!o.cola)toast(ok?'Listo en '+fmtT(T.secs)+': revisa el antes y después':T.stop?'Detenido':'No se pudo terminar: revisa el paso que quedó marcado');}
   return ok;}
 /* varias tomas: una tras otra, con lo que cada una tenga de trim */
 async function hacerTodoVarias(){const ts=tomasPR();if(ts.length<2||todoActivo()||S.render||S.busy||S.track||S.propBusy)return;await stopPlay();
   const C=S.cola={activa:true,i:0,n:ts.length,res:{},stop:false,t0:performance.now()},wl=await pantallaEncendida();buildPanel();
+  {const p=sesion.get().todo;sesion.set({todo:{cola:true,re:p&&p.cola&&p.re||0}});}
   try{for(const t of ts){if(C.stop)break;C.i++;C.nom=t.nombre;C.res[t.id]='trabajando';if(S.take!==t){await openTake(t);await asentar();}
       const ok=await hacerTodo({cola:true});const U=S.todoUlt;C.res[t.id]=ok?'lista':(C.stop||(U&&U.stop))?'detenida':'no se pudo';if(U&&U.stop)C.stop=true;}}
   catch(e){console.error(e);}
-  finally{try{if(wl)wl.release();}catch(_){}C.secs=(performance.now()-C.t0)/1000;
+  finally{try{if(wl)wl.release();}catch(_){}C.secs=(performance.now()-C.t0)/1000;sesion.set({todo:null});
     try{if(!C.stop&&S.take!==ts[0])await openTake(ts[0]);if(!C.stop)verAntesDespues();}catch(e){console.error(e);}
     C.activa=false;buildPanel();touch();const n=Object.values(C.res).filter(v=>v==='lista').length;
     toast(C.stop?'Detenido: '+n+' de '+C.n+' tomas listas':n+' de '+C.n+' tomas listas en '+fmtT(C.secs)+'. Revisa cada una; luego iguálalas y saca las historias.');}}
@@ -3204,9 +3247,11 @@ async function lutDePng(buf){const png=await decodePNG(buf);if(png.w*png.h!==65*
 /* con el LUT listo: zonas, regla y la última toma de muestra; la mesa sola no trae tomas y espera a que abras una */
 async function arranca(hot){hot=hot||{};S.arrancado=true;buildZones();E.setLut();buildRuler();
   let man=null;if(!SOLA)man=JSON.parse(new TextDecoder().decode(await getBuf('cuadros/manifest.json')));S.manifest=man||{};S.takes=((man&&man.tomas)||[]).map(pngTake);
-  const last=hot.id||store.last(),m=S.takes.find(q=>q.id===last)||S.takes[0];
+  const se=hot.id?null:await restaurarSesion(),act=se&&se.act;
+  if(act&&/^toma:/.test(act)&&!S.takes.some(q=>q.id===act)){S.ready=true;seguiasCon(act);return;}
+  const last=hot.id||act||store.last(),m=S.takes.find(q=>q.id===last)||S.takes[0];
   if(!m){if(!SOLA)throw new Error('sin cuadros');S.ready=true;vacio();return;}
-  await openTake(m,hot.id===m.id?hot.n:null,hot.rec&&hot.id===m.id?hot.rec:null);if(hot.tab&&hot.tab!==S.tab)setTab(hot.tab);S.ready=true;}
+  await openTake(m,hot.id===m.id?hot.n:null,hot.rec&&hot.id===m.id?hot.rec:null);const tab=hot.tab||(se&&se.tab);if(tab&&tab!==S.tab)setTab(tab);S.ready=true;reanudarTodo(se);}
 function vacio(){aviso('Tiferet',el('span',{},'Abre una toma ProRes o una foto para empezar. Todo se queda en este aparato. En el iPhone elige la toma desde Archivos: desde Fotos, iOS puede convertirla.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},'Abrir una toma ProRes'),el('button',{class:'btn',onclick:()=>$('#file').click()},'Cargar una foto')),true);}
 function pedirLut(){aviso('Falta el LUT de copia',el('span',{},'La mesa enseña la imagen a través de tu LUT de copia: un .cube 3D que espera Apple Log (Rec.2020). Cárgalo una vez y se queda guardado en este aparato.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filel').click()},'Cargar el LUT (.cube)')),true);}
 async function cargarLut(file){try{const buf=await file.arrayBuffer(),u=new Uint8Array(buf),L=(u[0]===0x89&&u[1]===0x50)?await lutDePng(buf):parseCube(new TextDecoder().decode(buf));
@@ -3222,7 +3267,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(e&&e.name==='NotAllowedError'){S.pend=file;const b=$('#pend');b.textContent='Guardar '+filename;b.hidden=false;const x=new Error('pendiente');x.code='pendiente';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={S,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,ready:()=>S.ready};
+window.__mesa={S,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,sesion,copias,TDB,copiaCola:()=>copiaCola,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
