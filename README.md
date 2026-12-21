@@ -8,11 +8,12 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Todo en lineal de escena: exposición, Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, aire de la fuente, tonos (Smooth Tetra) y bloom.
 - Enseña la imagen a través de tu LUT de copia, con el mapa y el histograma de zonas de la 0 a la X.
 - Propone las zonas sola y saca historias 9:16 y la toma completa en MP4.
+- Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`.
 
 ## Instalar en el iPhone
 
 1. Abre **https://rubaal111.github.io/tiferet/** en Safari.
-2. Toca Compartir y luego **Agregar a inicio**.
+2. Toca Compartir y luego **Agregar a inicio**, con **Abrir como app web** activado (si no, salen las barras de Safari).
 3. Ábrela desde su ícono. La primera vez pide tu LUT de copia (`.cube`): elígelo desde Archivos. Se queda guardado en el aparato.
 4. La primera vez que uses profundidad, caras o selección, con Wi‑Fi, baja los modelos (unos 120 MB) y los guarda. Después ya no necesita internet.
 

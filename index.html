@@ -63,7 +63,26 @@ button:disabled{opacity:.38;cursor:default}
 .pick b{font:400 var(--t1)/var(--l0) var(--f-num);color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pick small{font-size:var(--t-1);line-height:13px;color:var(--mute);white-space:nowrap}
 .pick svg{flex:none;opacity:.7}
-.pick .marca{width:25.74px;height:21px;opacity:1}
+.marca-b{width:auto;padding:0 var(--s1)}
+.marca-b .marca{display:block;width:25.74px;height:21px}
+/* proyectos: 8 dentro de una fila, 13 entre la lista y lo demás; miniatura 89 × 55 */
+.pj-nuevo input,.pj-acc input{flex:1;min-width:0;height:34px;padding:0 var(--s3);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--r3);font:400 var(--t1) var(--f-ui);-webkit-user-select:text;user-select:text}
+.pj-nuevo input::placeholder{color:var(--mute)}
+.pj-lista{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s3) 0 var(--s4)}
+.pj{display:flex;align-items:center;gap:var(--s1);padding:var(--s1);border:1px solid var(--line);border-radius:var(--r3)}
+.pj[aria-current="true"]{border-color:var(--hi)}
+.pj-a{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s3);text-align:left}
+.pj .th{flex:none;width:89px;height:55px;border-radius:var(--r1);background:var(--surround) center/cover no-repeat}
+.pj-t{display:flex;flex-direction:column;min-width:0}
+.pj-t b{font:400 var(--t1)/var(--l0) var(--f-num);color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj-t small{font-size:var(--t-1);line-height:13px;color:var(--mute)}
+.pj-acc{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:0 0 var(--s2) var(--s1)}
+.pj-q{color:var(--text)}
+/* ayuda */
+.ayuda h3{margin:var(--s4) 0 var(--s2);font:400 var(--t1)/var(--l0) var(--f-num);color:var(--hi)}
+.ayuda h3:first-child{margin-top:0}
+.ayuda p{margin:0 0 var(--s2);max-width:36em;color:var(--text);font-size:var(--t0);line-height:var(--l0)}
+.ayuda .ver{margin-top:var(--s4);color:var(--mute)}
 .grow{flex:1}
 .ib{width:34px;height:34px;display:grid;place-items:center;border-radius:var(--r3);color:var(--text)}
 .ib:hover:not(:disabled){background:var(--raise)}
@@ -136,9 +155,11 @@ button:disabled{opacity:.38;cursor:default}
 /* lado: pestañas y controles (8 dentro de un grupo, 21 entre grupos: φ²) */
 #side{grid-area:side;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-top:1px solid var(--line)}
 @media (min-width:900px){#side{border-top:0;border-left:1px solid var(--line)}}
-#tabs{display:flex;flex:none;border-bottom:1px solid var(--line)}
-#tabs button{flex:1;height:var(--b4);font-weight:500;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
-#tabs button[aria-selected="true"]{color:var(--hi);border-bottom-color:var(--hi)}
+#tabs{display:flex;flex:none;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1 1 auto;height:var(--b4);padding:0 var(--s2);white-space:nowrap;font-weight:500;color:var(--mute)}
+#tabs button[aria-selected="true"]{color:var(--hi);box-shadow:inset 0 -2px 0 var(--hi)}
+@media (max-width:389px){#tabs button{padding:0 var(--s1)}}
 #panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--s3) var(--s3) var(--s5)}
 .pane{display:flex;flex-direction:column;gap:var(--s4)}
 .grp{display:flex;flex-direction:column;gap:var(--s2)}
@@ -210,11 +231,11 @@ button:disabled{opacity:.38;cursor:default}
 textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--r3);padding:var(--s2);font:12px/var(--l0) ui-monospace,Menlo,monospace;resize:vertical;-webkit-user-select:text;user-select:text}
 
 /* hoja de cuadros */
-#hoja{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
-@media (min-width:900px){#hoja{align-items:center}}
-#hoja .caja{width:min(100%,610px);max-height:86%;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r4) var(--r4) 0 0;padding:var(--s4) var(--s3) var(--s4)}
-@media (min-width:900px){#hoja .caja{border-radius:var(--r4)}}
-#hoja h2{margin:0 0 var(--s3);font:400 var(--t2)/var(--t3) var(--f-num);color:var(--hi)}
+#hoja,#proys,#ayuda{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+@media (min-width:900px){#hoja,#proys,#ayuda{align-items:center}}
+#hoja .caja,#proys .caja,#ayuda .caja{width:min(100%,610px);max-height:86%;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r4) var(--r4) 0 0;padding:var(--s4) var(--s3) var(--s4)}
+@media (min-width:900px){#hoja .caja,#proys .caja,#ayuda .caja{border-radius:var(--r4)}}
+#hoja h2,#proys h2,#ayuda h2{margin:0 0 var(--s3);font:400 var(--t2)/var(--t3) var(--f-num);color:var(--hi)}
 .cuadros{display:grid;grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:var(--s2)}
 .cu{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s1);border:1px solid var(--line);border-radius:var(--r3);text-align:left}
 .cu[aria-current="true"]{border-color:var(--hi)}
@@ -236,12 +257,17 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
 <body>
 <div id="app">
   <claude-header id="bar">
-    <button class="pick" id="pick" aria-haspopup="dialog" aria-label="Cambiar de cuadro">
+    <button class="ib marca-b" id="proyectos" aria-haspopup="dialog" aria-label="Proyectos">
       <svg class="marca" viewBox="0 0 256.231 209.017" aria-hidden="true"><circle cx="128.115" cy="104.508" r="100" fill="none" stroke="#f0a53c" stroke-width="9.017"/><circle cx="128.115" cy="104.508" r="23.607" fill="#f0a53c"/><rect x="0" y="0" width="9.017" height="209.017" fill="#b7b7b7"/><rect x="247.214" y="0" width="9.017" height="209.017" fill="#b7b7b7"/></svg>
+    </button>
+    <button class="pick" id="pick" aria-haspopup="dialog" aria-label="Cambiar de toma">
       <span><b id="pick-n">Tiferet</b><small id="pick-s"></small></span>
       <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
     <span class="grow"></span>
+    <button class="ib" id="ayuda-b" aria-haspopup="dialog" aria-label="Ayuda">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.9 7.1a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.8-.9 1.4v.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="12.9" r=".95" fill="currentColor"/></svg>
+    </button>
     <button class="ib" id="undo" aria-label="Deshacer el último cambio" disabled>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 4L3 7.5 6.5 11M3.2 7.5h7.3a4 4 0 010 8H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
@@ -288,6 +314,7 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
 
   <aside id="side">
     <nav id="tabs" role="tablist" aria-label="Controles">
+      <button role="tab" data-t="estab" aria-selected="false">Estabilizar</button>
       <button role="tab" data-t="luz" aria-selected="true">Luz</button>
       <button role="tab" data-t="zonas" aria-selected="false">Zonas</button>
       <button role="tab" data-t="tonos" aria-selected="false">Tonos</button>
@@ -301,15 +328,31 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
 
 <div id="hoja" hidden role="dialog" aria-modal="true" aria-labelledby="hoja-t">
   <div class="caja">
-    <h2 id="hoja-t">Cuadros en la mesa</h2>
+    <h2 id="hoja-t">Tomas</h2>
     <div class="cuadros" id="cuadros"></div>
     <div class="grp" style="margin-top:21px">
       <div class="fila"><button class="btn pri" id="abrir">Abrir una toma ProRes</button><button class="btn" id="cargar">Cargar una foto</button><button class="btn" id="cerrar">Cerrar</button></div>
-      <p class="nota">Una toma .mov en ProRes se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla. Una foto se interpreta como sRGB y sirve para jugar con las zonas.</p>
+      
     </div>
   </div>
 </div>
+<div id="proys" hidden role="dialog" aria-modal="true" aria-labelledby="pj-t">
+  <div class="caja">
+    <h2 id="pj-t">Proyectos</h2>
+    <div class="fila pj-nuevo"><input id="pj-nom" type="text" autocomplete="off" placeholder="Nombre del proyecto nuevo" aria-label="Nombre del proyecto nuevo"><button class="btn pri" id="pj-crear">Crear</button></div>
+    <div class="pj-lista" id="pj-lista"></div>
+    <div class="fila"><button class="btn" id="pj-importar">Abrir un archivo de proyecto</button><button class="btn" id="pj-cerrar">Cerrar</button></div>
+  </div>
+</div>
+<div id="ayuda" hidden role="dialog" aria-modal="true" aria-labelledby="ay-t">
+  <div class="caja">
+    <h2 id="ay-t">Ayuda</h2>
+    <div class="ayuda" id="ay-cont"></div>
+    <div class="fila"><button class="btn" id="ay-cerrar">Cerrar</button></div>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="filep" hidden>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="filel" hidden>
 <input type="file" id="filev" accept=".mov,video/quicktime,video/*" multiple hidden>
@@ -1480,6 +1523,7 @@ function makeEngine(cv){
   function readF(w,h,x,y){const a=new Float32Array(w*h*4);if(!halfRead){while(gl.getError()!==gl.NO_ERROR){}gl.readPixels(x||0,y||0,w,h,gl.RGBA,gl.FLOAT,a);if(gl.getError()===gl.NO_ERROR)return a;halfRead=true;}
     const u=new Uint16Array(w*h*4);gl.readPixels(x||0,y||0,w,h,gl.RGBA,gl.HALF_FLOAT,u);for(let i=0;i<u.length;i++)a[i]=h2f(u[i]);return a;}
   function readOut(x,y,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.out));return readF(w,h,x,y);}
+  function readLin(x,y,w,h){if(!F)return null;x=clamp(Math.floor(x),0,F.w-w);y=clamp(Math.floor(y),0,F.h-h);gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.lin));return readF(w,h,x,y);}
   function zones(step){if(!F)return null;if(step<=1)return {a:readOut(0,0,F.w,F.h),n:F.w*F.h};
     const sw=Math.floor(F.w/step),sh=Math.floor(F.h/step);use(P.sub,fb(T.sub),sw,sh);tx('uT',T.out);i1('uStep',step);draw();return {a:readF(sw,sh),n:sw*sh};}
   function hist(step){const z=zones(step);if(!z)return null;const hgt=new Float64Array(11);for(let i=0;i<z.n;i++){const v=z.a[4*i+3];hgt[clamp(Math.round(v),0,10)]++;}for(let k=0;k<11;k++)hgt[k]=hgt[k]/z.n*100;return hgt;}
@@ -1491,18 +1535,41 @@ function makeEngine(cv){
   function debug(name){const t=T[name];gl.bindFramebuffer(gl.FRAMEBUFFER,fb(t));return {w:t.w,h:t.h,a:readF(t.w,t.h)};}
   function debugPoly(k){gl.bindFramebuffer(gl.FRAMEBUFFER,polyFb[k]);const a=new Float32Array(F.mw*F.mh*4);gl.readPixels(0,0,F.mw,F.mh,gl.RGBA,gl.FLOAT,a);return {w:F.mw,h:F.mh,a};}
   const zonesRaw=()=>({a:readOut(0,0,F.w,F.h),w:F.w,h:F.h});
-  return {gl,F32,HI,NP,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,zonesRaw,setMaps,hasMap:id=>!!MAPS[id],mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu)fillPlanes();},readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp(w){const k=JSON.stringify(w||null);if(k!==wkey){wkey=k;const h=w&&w.h;WARP=h?{h:h.slice(),cm:new Float32Array([h[0],h[3],h[6],h[1],h[4],h[7],h[2],h[5],h[8]])}:null;dirty.mask=true;}},get warp(){return WARP;},setStory,beginExport,exportFrame,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,get frame(){return F;},lost:()=>gl.isContextLost()};
+  return {gl,F32,HI,NP,readLin,zones,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,zonesRaw,setMaps,hasMap:id=>!!MAPS[id],mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu)fillPlanes();},readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp(w){const k=JSON.stringify(w||null);if(k!==wkey){wkey=k;const h=w&&w.h;WARP=h?{h:h.slice(),cm:new Float32Array([h[0],h[3],h[6],h[1],h[4],h[7],h[2],h[5],h[8]])}:null;dirty.mask=true;}},get warp(){return WARP;},setStory,beginExport,exportFrame,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,get frame(){return F;},lost:()=>gl.isContextLost()};
 }
 
 /* ───────────── estado de la mesa ───────────── */
 const S={takes:[],take:null,n:0,fr:null,fut:[],split:null,busy:false,rec:null,base:null,sel:-1,tab:'luz',mode:0,solo:-1,before:false,view:{zoom:1,cx:0,cy:0},hue:0,pickWB:false,dl:null,hist:[],ready:false};
 let E=null;
 const stage=$('#stage'),cv=$('#gl'),ov=$('#ov');
-const LS_KEY='mesa.v1.recetas',LS_LAST='mesa.v1.ultimo';
-const store={ok:(()=>{try{localStorage.setItem('mesa.v1.p','1');localStorage.removeItem('mesa.v1.p');return true;}catch(e){return false;}})(),all(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'{}');}catch(e){return {};}},get(id){return this.all()[id]||null;},
-  set(id,r){try{const a=this.all();a[id]=r;localStorage.setItem(LS_KEY,JSON.stringify(a));}catch(e){}},del(id){try{const a=this.all();delete a[id];localStorage.setItem(LS_KEY,JSON.stringify(a));}catch(e){}},
-  lastN(id,n){try{const a=JSON.parse(localStorage.getItem('mesa.v1.n')||'{}');if(n===undefined)return a[id]==null?null:a[id];a[id]=n;localStorage.setItem('mesa.v1.n',JSON.stringify(a));}catch(e){return null;}},
-  last(v){try{if(v===undefined)return localStorage.getItem(LS_LAST);localStorage.setItem(LS_LAST,v);}catch(e){return null;}}};
+/* ───────────── proyectos ─────────────
+   Como en DaVinci: la mesa guarda el proyecto (qué tomas lleva, sus recetas con el trim, el cuadro y la pestaña donde ibas) y las tomas se quedan
+   en tu almacenamiento, sin copiarse. Al abrir un proyecto se enlazan otra vez desde Archivos (iOS no deja que una app web reabra un archivo por su
+   cuenta) y se reconocen por el nombre. Las recetas son de cada proyecto; los mapas y el análisis de Gyroflow son de la toma y sirven en todos. */
+const PJ_KEY='mesa.v1.proyectos',pjKey=id=>'mesa.v1.p.'+id;
+const proys={all(){try{const o=JSON.parse(localStorage.getItem(PJ_KEY)||'null');if(o&&Array.isArray(o.lista))return o;}catch(_){}return {v:1,lista:[],abierto:null};},
+  save(o){try{localStorage.setItem(PJ_KEY,JSON.stringify(o));return true;}catch(_){return false;}},
+  get(id){return this.all().lista.find(p=>p.id===id)||null;},
+  put(p){const o=this.all(),i=o.lista.findIndex(q=>q.id===p.id);if(i>=0)o.lista[i]=p;else o.lista.unshift(p);if(S.proy)o.abierto=S.proy.id;this.save(o);},
+  set(c){if(!S.proy)return;Object.assign(S.proy,c,{mod:Date.now()});this.put(S.proy);},
+  del(id){const o=this.all();o.lista=o.lista.filter(p=>p.id!==id);if(o.abierto===id)o.abierto=null;this.save(o);try{localStorage.removeItem(pjKey(id));}catch(_){}}};
+const pjData=id=>{try{const d=JSON.parse(localStorage.getItem(pjKey(id||(S.proy&&S.proy.id)))||'null');if(d&&d.rec)return Object.assign({n:{},mini:{}},d);}catch(_){}return {rec:{},n:{},mini:{}};};
+let pjAviso=0;
+const pjSave=d=>{if(!S.proy)return;try{localStorage.setItem(pjKey(S.proy.id),JSON.stringify(d));}catch(e){if(Date.now()-pjAviso>60000){pjAviso=Date.now();toast('No se pudo guardar: el aparato no le deja más espacio a la mesa');}}};
+const store={ok:(()=>{try{localStorage.setItem('mesa.v1.p','1');localStorage.removeItem('mesa.v1.p');return true;}catch(e){return false;}})(),
+  all(){return S.proy?pjData().rec:{};},get(id){return S.proy?pjData().rec[id]||null:null;},
+  set(id,r){if(!S.proy)nuevoProyecto();const d=pjData();d.rec[id]=r;pjSave(d);},
+  del(id){if(!S.proy)return;const d=pjData();delete d.rec[id];pjSave(d);},
+  lastN(id,n){if(!S.proy)return null;const d=pjData();if(n===undefined)return d.n[id]==null?null:d.n[id];d.n[id]=n;pjSave(d);},
+  last(v){if(v===undefined)return S.proy?S.proy.act:null;proys.set({act:v});}};
+/* de la versión anterior: las recetas eran de cada toma, sin proyecto, y pasan a «Mis tomas»; las copias de las tomas ya no se guardan */
+(function migrar(){try{localStorage.removeItem('mesa.v1.copias');if(window.indexedDB)indexedDB.deleteDatabase('tiferet-tomas');
+  const o=proys.all();if(o.lista.length)return;const rec=JSON.parse(localStorage.getItem('mesa.v1.recetas')||'{}'),ids=Object.keys(rec);
+  if(ids.length){const se=JSON.parse(localStorage.getItem('mesa.v1.sesion')||'null')||{},n=JSON.parse(localStorage.getItem('mesa.v1.n')||'{}'),t=Date.now(),
+      tomas=ids.filter(id=>/^toma:/.test(id)).map(id=>({id,nombre:id.replace(/^toma:/,'').replace(/\.[^.]+$/,'')}));
+    const p={id:'p'+t.toString(36),nombre:'Mis tomas',creado:t,mod:t,tomas,act:se.act||localStorage.getItem('mesa.v1.ultimo')||(tomas[0]&&tomas[0].id)||null,tab:se.tab||'luz',todo:null};
+    localStorage.setItem(pjKey(p.id),JSON.stringify({rec,n,mini:{}}));o.lista=[p];o.abierto=p.id;proys.save(o);}
+  for(const k of ['mesa.v1.recetas','mesa.v1.n','mesa.v1.sesion','mesa.v1.ultimo'])localStorage.removeItem(k);}catch(e){console.warn('migrar',e);}})();
 const BLANK=()=>({v:3,luz:{ev:0,wb:[1,1,1],pl:{red:25,green:25,blue:25},fuente:null},capas:[],geps:3e-4,
   atmos:{on:false,cant:0.04,desde:0.3,curva:1.5,aire:null,brillo:1},bloom:{on:false,modo:'velo',eta:0.03,alcance:1,thr:3,amt:0.022,boost:4,knee:0.25},tetra:{},subsat:{on:false,gamma_all:1.1,floor:0.08,max_gain:2},
   textura:{on:false,cant:0.25},aire:{on:false,cant:0.025,umbral:2.5,rayos:0,tibio:1,calido:0,limpio:0}});
@@ -1555,7 +1622,7 @@ function resize(){const r=stage.getBoundingClientRect();CW=Math.max(1,r.width);C
 
 /* ───────────── historial y guardado ───────────── */
 function histBtns(){$('#undo').disabled=S.hist.length<2;$('#redo').disabled=!S.fut.length;}
-function commit(){if(!S.rec||!S.take)return;const j=JSON.stringify(S.rec);if(S.hist[S.hist.length-1]===j)return;S.hist.push(j);if(S.hist.length>60)S.hist.shift();S.fut=[];histBtns();store.set(S.take.id,S.rec);}
+function commit(){if(!S.rec||!S.take)return;const j=JSON.stringify(S.rec);if(S.hist[S.hist.length-1]===j)return;S.hist.push(j);if(S.hist.length>60)S.hist.shift();S.fut=[];histBtns();store.set(S.take.id,S.rec);programarMini();}
 function undo(){if(S.hist.length<2||S.render)return;S.fut.push(S.hist.pop());const r=JSON.parse(S.hist[S.hist.length-1]);applyRec(r,true);histBtns();store.set(S.take.id,S.rec);}
 function redo(){if(!S.fut.length||S.render)return;const j=S.fut.pop();S.hist.push(j);applyRec(JSON.parse(j),true);histBtns();store.set(S.take.id,S.rec);}
 function applyRec(r,keepHist){S.rec=norm(r);if(!S.rec.luz.fuente&&S.fr)S.rec.luz.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));
@@ -1613,56 +1680,130 @@ async function loadMaps(t){S.mapas=[];const out=[];
       else if(!img){const b=await (await fetch(m.archivo)).blob();img=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'});mapCache.set(m.archivo,img);}
       out.push(Object.assign({},m,{img}));S.mapas.push(m);}catch(e){console.warn('mapa',m.archivo||m.id,e);}}
   E.setMaps(out);}
-async function openTake(t,n,rec){aviso('Montando el cuadro',t.nombre||'');await new Promise(r=>setTimeout(r,20));
+async function openTake(t,n,rec){if(t.offline){$('#filev').click();return;}aviso('Montando el cuadro',t.nombre||'');await new Promise(r=>setTimeout(r,20));
   let base=null;if(t.receta){try{base=JSON.parse(new TextDecoder().decode(await getBuf(t.receta)));}catch(e){}}
   const ln=store.lastN(t.id),n0=allowed(t,n!=null?n:(ln!=null?ln:(t.lista?t.lista[t.lista.length>>1]:((t.N||1)-1)>>1))),fr=await loadFrame(t,n0);
   S.take=t;S.fr=fr;S.n=n0;S.sel=-1;S.solo=-1;estabCache=null;E.setWarp(null);E.setFrame(fr);if(S.sel3)etamClose();try{await da3Restore(t);await cosasRestore(t);await selRestore(t);}catch(_){}await loadMaps(t);S.view={zoom:1,cx:dispSize()[0]/2,cy:dispSize()[1]/2};S.base=base?norm(base):null;
-  applyRec(rec||store.get(t.id)||S.base||BLANK());headTxt();store.last(t.id);sesionTomas();aviso(null);setModo();resize();
-  if(!S.hinted){S.hinted=true;let seen=false;try{seen=!!localStorage.getItem('mesa.v1.pista');localStorage.setItem('mesa.v1.pista','1');}catch(e){}if(!seen)setTimeout(()=>toast('Toca la imagen para leer su zona. Mantén Antes para comparar.'),900);}}
-function buildSheet(){const box=$('#cuadros');box.replaceChildren();for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
+  applyRec(rec||store.get(t.id)||S.base||BLANK());headTxt();pjSync();aviso(null);setModo();resize();programarMini();
+}
+function buildSheet(){const box=$('#cuadros');box.replaceChildren();$('#hoja-t').textContent=S.proy?S.proy.nombre:'Tomas';for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
     box.append(el('button',{class:'cu','aria-current':S.take&&S.take.id===m.id?'true':null,onclick:()=>{closeSheet();openTake(m).catch(fail);}},th,el('b',{text:m.nombre}),
-      el('small',{text:m.src==='prores'?('Toma ProRes, '+m.N+' cuadros'):m.src==='foto'?'Foto':m.exacta?'Receta final, verificada':'Receta base'})));}}
+      el('small',{text:m.offline?'Sin enlazar':m.src==='prores'?('Toma ProRes, '+m.N+' cuadros'):m.src==='foto'?'Foto':m.exacta?'Receta final, verificada':'Receta base'})));}}
 function openSheet(){if(S.play)stopPlay();if(S.render||S.track){toast('Espera a que termine el render');return;}buildSheet();$('#hoja').hidden=false;$('#cerrar').focus();}
-function closeSheet(){$('#hoja').hidden=true;$('#pick').focus();}
-function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);}
-/* ───────────── seguir donde te quedaste ─────────────
-   iOS cierra las apps web que se quedan atrás, y un archivo elegido en Archivos ya no se puede volver a leer al reabrir. Por eso la mesa
-   guarda una copia de cada toma ProRes que abres (IndexedDB aparte; hasta 6 GB y lo que deje el aparato: si no cabe, se borran primero
-   las copias que llevan más tiempo sin abrirse) y una nota de la sesión: qué tomas, cuál estaba en la mesa, la pestaña y si «Hacer todo»
-   iba a medias. La receta (con el trim), el cuadro y los mapas ya se guardaban por toma. */
-const SES_KEY='mesa.v1.sesion',COP_KEY='mesa.v1.copias',COPIA_TOPE=6e9;
-const sesion={get(){try{return JSON.parse(localStorage.getItem(SES_KEY)||'null')||{};}catch(_){return {};}},set(o){try{localStorage.setItem(SES_KEY,JSON.stringify(Object.assign(this.get(),o)));}catch(_){}}};
-const copias={all(){try{return JSON.parse(localStorage.getItem(COP_KEY)||'{}');}catch(_){return {};}},save(m){try{localStorage.setItem(COP_KEY,JSON.stringify(m));}catch(_){}},total(){return Object.values(this.all()).reduce((a,v)=>a+(v.size||0),0);}};
-const TDB={db:null,async open(){if(this.db)return this.db;this.db=await new Promise((ok,ko)=>{const r=indexedDB.open('tiferet-tomas',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('tomas'))r.result.createObjectStore('tomas');};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});return this.db;},
-  async op(modo,fn){try{const d=await this.open();return await new Promise((ok,ko)=>{const tr=d.transaction('tomas',modo),st=tr.objectStore('tomas');let v;const q=fn(st);if(q)q.onsuccess=()=>{v=q.result;};tr.oncomplete=()=>ok(modo==='readonly'?v:true);tr.onerror=()=>ko(tr.error);tr.onabort=()=>ko(tr.error);});}catch(e){console.warn('copias',e);return modo==='readonly'?undefined:false;}},
-  get(k){return this.op('readonly',st=>st.get(k));},put(k,v){return this.op('readwrite',st=>st.put(v,k));},del(k){return this.op('readwrite',st=>st.delete(k));}};
-const fBytes=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':Math.max(1,Math.round(b/1e6))+' MB';
-function sesionTomas(){sesion.set({ids:tomasPR().map(q=>q.id),act:S.take?S.take.id:null,tab:S.tab});}
-let copiaCola=Promise.resolve();
-function copiar(file,t){copiaCola=copiaCola.then(()=>guardarCopia(file,t)).catch(e=>console.warn('copia',e));return copiaCola;}
-async function guardarCopia(file,t){if(!file||!t||t.src!=='prores'||!window.indexedDB)return;const meta=copias.all(),m=meta[t.id],pinta=()=>{if(S.tab==='receta'&&S.take===t)buildPanel();};
-  if(m&&m.size===file.size&&m.lm===file.lastModified&&await TDB.get(t.id)){m.t=Date.now();copias.save(meta);t.copia=true;pinta();return;}
-  let libre=Infinity;try{const e=await navigator.storage.estimate();if(e&&e.quota)libre=e.quota-(e.usage||0);}catch(_){}
-  let tot=0;for(const [k,v] of Object.entries(meta))if(k!==t.id)tot+=v.size||0;const cabe=()=>tot+file.size<=COPIA_TOPE&&file.size*1.05+2e8<=libre;
-  for(const [k,v] of Object.entries(meta).filter(([k])=>k!==t.id).sort((a,b)=>(a[1].t||0)-(b[1].t||0))){if(cabe())break;await TDB.del(k);delete meta[k];tot-=v.size||0;libre+=v.size||0;for(const q of S.takes)if(q.id===k)q.copia=false;}
-  copias.save(meta);if(!cabe()){t.copia=false;pinta();return;}
-  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(_){}
-  t.copia='guardando';pinta();const ok=await TDB.put(t.id,{nombre:file.name,lm:file.lastModified,file}),m2=copias.all();
-  if(ok){m2[t.id]={size:file.size,lm:file.lastModified,t:Date.now(),nombre:t.nombre};t.copia=true;}else{delete m2[t.id];t.copia=false;}copias.save(m2);pinta();}
-async function borrarCopias(){const meta=copias.all(),act=S.take&&S.take.id;let b=0;for(const [k,v] of Object.entries(meta)){if(k===act)continue;if(await TDB.del(k)){b+=v.size||0;delete meta[k];for(const q of S.takes)if(q.id===k)q.copia=false;}}
-  copias.save(meta);buildPanel();toast('Se liberaron '+fBytes(b));}
-/* al abrir la mesa: vuelve a montar las tomas que tienen copia, en el orden en que estaban */
-async function restaurarSesion(){const se=sesion.get(),ids=Array.isArray(se.ids)?se.ids:[],meta=copias.all();if(!ids.length)return se;
-  for(const id of ids){if(S.takes.some(q=>q.id===id))continue;const c=meta[id]?await TDB.get(id):null;if(!c||!c.file){if(meta[id]){delete meta[id];copias.save(meta);}continue;}
-    try{aviso('Siguiendo donde te quedaste',c.nombre||'');const f=c.file instanceof File?c.file:new File([c.file],c.nombre||id.replace(/^toma:/,''),{lastModified:c.lm||0});const t=await tomaDe(f);t.copia=true;addTake(t);meta[id].t=Date.now();}catch(e){console.warn('restaurar',id,e);}}
-  copias.save(meta);return se;}
-function seguiasCon(id){const nm=id.replace(/^toma:/,'').replace(/\.[^.]+$/,'');
-  aviso('Seguías con «'+nm+'»',el('span',{},'Ábrela otra vez desde Archivos y sigue donde te quedaste: la receta, el trim y los mapas siguen aquí.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},'Abrirla otra vez'),el('button',{class:'btn',onclick:()=>{sesion.set({act:null,todo:null});if(S.takes.length)openTake(S.takes[0]).catch(fail);else vacio();}},S.takes.length?'Seguir con otra':'Abrir otra')),true);}
-/* «Hacer todo» que iba a medias: sigue solo una vez (se salta lo que ya estaba hecho); si la mesa se vuelve a cerrar a medias, solo avisa */
-function reanudarTodo(se){const T=se&&se.todo;if(!T)return;const puede=T.cola?tomasPR().length>=2:!!(S.take&&S.take.id===T.tid);if(!puede)return;
-  if(T.re){sesion.set({todo:null});toast('«Hacer todo» se quedó a medias otra vez: dale de nuevo en Zonas cuando quieras');return;}
-  sesion.set({todo:Object.assign({},T,{re:1})});setTimeout(()=>{toast('Sigo con «Hacer todo» donde se quedó');if(T.cola)hacerTodoVarias();else hacerTodo();},900);}
-async function loadFile(file){closeSheet();aviso('Leyendo la foto',file.name);try{let img=null;const buf=await file.arrayBuffer();let codif='srgb';
+function closeSheet(){const h=$('#hoja');if(h.hidden)return;h.hidden=true;$('#pick').focus({preventScroll:true});}
+const enlazadas=new Map();
+function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
+/* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
+const VERSION='1.0',VERSION_FECHA='20 de diciembre de 2026';
+function ayudaTxt(){return [
+  ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: se reconocen por el nombre. El sol de arriba abre tus proyectos.',
+    'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
+    'Toca la imagen para leer su zona. Mantén «Antes» para ver la toma solo con el LUT.',
+    'La imagen siempre se ve a través de tu LUT de copia, un .cube 3D que espera Apple Log (Rec.2020), con interpolación tetraédrica. Todo se trabaja en lineal Rec.2020. El LUT se carga una vez y se queda guardado en este aparato.',
+    'Si cierras la mesa, o iOS la cierra, al volver abre el proyecto y enlaza la toma: la receta, el trim, el cuadro, la pestaña y los mapas siguen donde estaban. Si «Hacer todo» iba a medias, sigue solo y se salta lo que ya estaba hecho.']],
+  ['estab','Estabilizar',['Usa el análisis óptico de Gyroflow 1.7.1, sin giroscopio: sigue cerca de 1500 puntos de la imagen cuadro a cuadro y de ahí saca cómo giró la cámara. Analiza solo el trim, con '+GF_COLA+' cuadros de cola: márcalo antes en la tira para analizar menos.',
+    'Son los valores por defecto de Gyroflow: suavidad 50 %, zoom dinámico de 4 s y límite de 130 %. Como Gyroflow sin perfil de lente, supone un lente sin distorsión y no corrige el rolling shutter. Necesita la toma completa en ProRes.',
+    '«Fija, como en tripié» deja toda la toma quieta respecto a un cuadro. Las capas se quedan donde las pusiste sobre la imagen estabilizada.']],
+  ['luz','Luz',['Exposición sube o baja toda la luz de la escena, en lineal. No hay curva: la curva la da el LUT de copia.',
+    'Textura es el contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.',
+    'Printer Lights: 25 es neutro y un punto es un sexto de stop por canal. «Medir un neutro»: toca algo que deba ser gris y queda neutro.']],
+  ['zonas','Zonas',['«Proponer zonas» lee la toma con el método de zonas, en el aparato y sin internet: qué es cada cosa (si falta, lo calcula), el protagonista (el rostro va a la zona V), de dónde entra la luz, lo que compite con él y las orillas que jalan la mirada. Propone capas con su plan de zonas; todo se puede mover o quitar.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':''),
+    '«Hacer todo» estabiliza, calcula la profundidad y qué es cada cosa, propone las zonas en toda la toma, las revisa con el motor y te deja el antes y después para tu visto bueno. Lo que ya está hecho para el trim se salta. Con varias tomas va una tras otra; «Igualar las tomas» lleva el rostro de cada una a la V y, sin rostro, la clave de la escena a la de las demás, con la exposición general (hasta ±0.4 stops). Las historias salen en 9:16, cada una con su trim.',
+    'Todas las capas se suman en un solo mapa de stops que se pega a los bordes reales de la imagen. No hay curva: solo se sube o se baja la luz.',
+    'Formas: arrastra los puntos; toca un + para añadir uno en ese lado y doble toque en un punto para quitarlo. «Seguir el movimiento solo» busca la zona en cada cuadro, hacia adelante y hacia atrás, y deja la capa pegada a ella; con varias capas, las lee todas de una vez y no toca las que ya tienen claves. Si acomodas una capa en otro cuadro, ahí queda una clave y entre claves se mueve sola.',
+    'La luz desde la fuente y la sombra siguen al sol: muévelo sobre la imagen o vuelve a «Fuente automática».',
+    '«Lo claro» toma lo claro de la escena (en zonas, antes de la exposición) y lo sube o lo baja como región, pegado a los bordes: el cielo entre las ramas, la nieve, una pared blanca. Pesa 0 en «Desde» y 1 en «Hasta».',
+    'Mapas: toca uno para añadirlo como capa; sigue solo el movimiento y se pega a los bordes reales. La capa toma lo que la vista Máscara deja a color. Profundidad pesa 0 en «Desde» y 1 en «Hasta»: con Desde menor que Hasta toma lo cercano; invertida, lo lejano. Personas, qué es cada cosa y la selección pesan 1 donde está eso, cuadro por cuadro; invertidas, todo menos eso.',
+    (SOLA?'Profundidad: Depth Anything V2 Small, en el procesador; casi tan fino como el grande, y deja el cielo y las ventanas al fondo.':'Profundidad: Depth Anything V2 Small en el procesador (casi tan fino como el grande; deja el cielo y las ventanas al fondo) o Depth Anything 3 Mono-Large en la GPU (el más fino; necesita WebGPU).')+' Qué es cada cosa: DINOv2 con ADE20K separa cielo, ventanas, lámparas, pantallas, letreros, personas, techo, piso, paredes y vegetación. Selección: EdgeTAM recorta lo que toques y lo sigue en el trim. Cada uno calcula un cuadro de cada pocos del trim y al terminar deja una capa lista.',
+    'Los modelos bajan la primera vez que se usan; «Bajar todo para trabajar sin conexión» los baja de una vez y después ya no hace falta internet. Si iOS cierra la página mientras corre un modelo en la GPU, la mesa regresa sola al procesador.']],
+  ['tonos','Tonos',['Toca un tono de la rueda y muévelo: alrededor cambia el matiz, hacia afuera sube la saturación. Es Smooth Tetra, en lineal.',
+    'Subtractive Saturation viene apagada: el LUT de copia ya les da la densidad a los colores. Prendida, satura como la película: los colores ganan densidad en vez de brillo.']],
+  ['bloom','Bloom',['Velo del lente: toda la luz se abre un poco, como en un lente; lo que se va al halo sale de la fuente y conserva su color, así que no inventa luz. Con 3 % y alcance ×1 da el velo medido en Digger: cerca de 0.4 % del brillo de una ventana a 128 px y 0.15 % a 360 px (en 1920). «Solo las luces» abre solo lo que pasa del umbral.',
+    '«Solo de un lado de la línea»: arrastra la línea sobre la imagen; solo se abre la luz del lado de la línea punteada.',
+    'Es dispersión de luz en lineal, antes de la copia. No lleva halación ni grano: eso lo pones tú.',
+    'Atmósfera: con el mapa de profundidad, el aire se espesa con la distancia; a lo lejos sube el negro y baja el contraste, en el color promedio de la luz de la toma, como la perspectiva aérea medida en Digger (1–6 % de la luz media al fondo).',
+    'Aire de la fuente: la luz que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia. Con el sol en cuadro, el resplandor del lente sube los negros: se mide cuadro por cuadro y se quita.']],
+  ['salida','Salida',['Historia 9:16: tu toma en 4:3 dentro de 9:16, con el marco blanco detrás y el fondo desenfocado. Toma completa: la toma etalonada con su encuadre original, a resolución completa.',
+    'Sale el trim, que se marca en la tira de cuadros con Entrada y Salida. Se lee a resolución original y se codifica en H.264 aquí mismo; deja la pantalla encendida mientras termina.']],
+  ['receta','Receta',['La receta son los números de la mesa para esta toma. Cópiala para guardarla o pegarla en otra toma.'+(SOLA?'':' En la mesa de Claude también la puedes pegar en el chat para renderizar la toma completa con las mismas operaciones.'),
+    '«Usar el color de otra toma» copia la luz, los tonos, el bloom y el fondo de la historia; tus capas de esta toma se quedan.',
+    '«Exportar», en Proyectos, guarda un archivo .tiferet con las recetas y los trims del proyecto, sin las tomas: sirve de respaldo o para abrirlo en otro aparato.']],
+  [null,'Créditos',['Tiferet es de Ivan Rubal y lleva licencia GPL‑3.0 por la estabilización, que es un port de Gyroflow. Lee ProRes con TurboRes, de Vanilagy (MPL 2.0). Profundidad: Depth Anything V2 Small (Apache 2.0). Qué es cada cosa: DINOv2 (Apache 2.0). Selección: EdgeTAM (Apache 2.0). Caras: YuNet (MIT). Motor de los modelos: ONNX Runtime Web (MIT). Letra: Hanken Grotesk y Newsreader (OFL).']]];}
+function openAyuda(){const c=$('#ay-cont');c.replaceChildren();for(const [id,tit,ps] of ayudaTxt()){c.append(el('h3',{id:id?'ay-'+id:null,text:tit}));for(const x of ps)c.append(el('p',{text:x}));}
+  c.append(el('p',{class:'ver',text:'Tiferet '+VERSION+', del '+VERSION_FECHA+'.'}));$('#ayuda').hidden=false;
+  const box=$('#ayuda .caja'),sec=S.take?$('#ay-'+S.tab):null;box.scrollTop=sec?Math.max(0,sec.offsetTop-box.offsetTop-8):0;$('#ay-cerrar').focus({preventScroll:true});}
+function closeAyuda(){$('#ayuda').hidden=true;}
+/* ───────────── abrir, crear y enlazar proyectos ───────────── */
+const fechaCorta=t=>new Date(t).toLocaleDateString('es-MX',{day:'numeric',month:'short'}).replace('.','');
+function nuevoProyecto(nombre){const t=Date.now(),p={id:'p'+t.toString(36)+Math.random().toString(36).slice(2,5),nombre:String(nombre||'').trim()||('Proyecto del '+fechaCorta(t)),creado:t,mod:t,tomas:[],act:null,tab:S.tab||'luz',todo:null};
+  S.proy=p;proys.put(p);return p;}
+function asegurarProyecto(){if(!S.proy)nuevoProyecto();}
+const offlineDe=(q,mini)=>({id:q.id,nombre:q.nombre,toma:q.id.replace(/^toma:/,''),src:'prores',N:q.N||0,fps:q.fps||0,mini:mini||null,offline:true});
+/* el proyecto recuerda sus tomas ProRes (en el orden en que están), cuál está en la mesa y la pestaña */
+function pjSync(){if(!S.proy)return;const t=S.take,d=pjData(),act=t&&t.src==='prores'?t.id:S.proy.act;
+  proys.set({tomas:S.takes.filter(q=>q.src==='prores').map(q=>({id:q.id,nombre:q.nombre,N:q.N||0,fps:q.fps||0})),act,tab:S.tab,mini:(act&&d.mini[act])||S.proy.mini||null});}
+function headVacio(){$('#pick-n').textContent=S.proy?S.proy.nombre:'Tiferet';$('#pick-s').textContent='';}
+function cerrarToma(){stopPlay();S.take=null;S.fr=null;S.rec=null;S.sel=-1;S.solo=-1;S.hist=[];S.fut=[];S.split=null;histBtns();ov.innerHTML='';$('#tira').hidden=true;headVacio();buildPanel();touch();setTimeout(resize,0);}
+const ocupadaMesa=()=>!!(S.render||S.track||S.busy||S.propBusy||todoActivo());
+async function abrirProyecto(id){if(ocupadaMesa()){toast('Espera a que termine lo que está trabajando');return;}const p=proys.get(id);if(!p)return;
+  closeProys();cerrarToma();S.proy=p;proys.put(p);const d=pjData(p.id);
+  S.takes=S.takes.filter(q=>q.src==='png').concat((p.tomas||[]).map(q=>enlazadas.get(q.id)||offlineDe(q,d.mini[q.id])));S.pendTab=p.tab;S.pendTodo=p.todo;headVacio();
+  const act=S.takes.find(q=>q.id===p.act&&!q.offline);
+  if(act){await openTake(act);alEnlazar();}
+  else if(S.takes.some(q=>q.offline))pedirEnlace();
+  else if(S.takes.length){await openTake(S.takes[0]);alEnlazar();}
+  else vacio();}
+/* las tomas del proyecto se vuelven a elegir en Archivos; se reconocen por el nombre */
+function pedirEnlace(){const p=S.proy,fl=S.takes.filter(q=>q.offline),a=fl.find(q=>q.id===p.act)||fl[0];if(!a){vacio();return;}const ls=[a].concat(fl.filter(q=>q!==a));
+  aviso(p.nombre,el('span',{},ls.map(q=>q.nombre).join(', '),el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},ls.length>1?'Enlazar las tomas':'Enlazar la toma'),
+    el('button',{class:'btn',onclick:openProys},'Proyectos')));}
+/* al enlazar: la pestaña donde ibas y, si «Hacer todo» iba a medias, sigue (una sola vez; si se vuelve a cortar, solo avisa) */
+function alEnlazar(){const tb=S.pendTab,td=S.pendTodo;S.pendTab=S.pendTodo=null;if(tb&&tb!==S.tab&&S.take)setTab(tb);if(td)reanudarTodo(td);}
+function reanudarTodo(T){const puede=T.cola?tomasPR().length>=2:!!(S.take&&S.take.id===T.tid);
+  if(!puede||T.re){proys.set({todo:null});if(puede)toast('«Hacer todo» se quedó a medias otra vez: dale de nuevo en Zonas cuando quieras');return;}
+  proys.set({todo:Object.assign({},T,{re:1})});setTimeout(()=>{toast('Sigo con «Hacer todo» donde se quedó');if(T.cola)hacerTodoVarias();else hacerTodo();},900);}
+/* miniatura de la toma (después del LUT, ya etalonada) para los proyectos y la hoja de tomas */
+function miniDe(){try{if(!E||!S.fr||S.render||S.lost)return null;const f=S.fr,st=Math.max(1,Math.round(Math.max(f.w,f.h)/178)),z=E.zones(st);if(!z)return null;
+    const w=Math.floor(f.w/st),h=Math.floor(f.h/st),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h);
+    for(let i=0;i<w*h;i++){for(let k=0;k<3;k++)im.data[4*i+k]=Math.round(clamp(z.a[4*i+k],0,1)*255);im.data[4*i+3]=255;}x.putImageData(im,0,0);
+    const r=f.rot||0;if(!r)return c.toDataURL('image/jpeg',0.72);const sw=r===90||r===270,dd=document.createElement('canvas');dd.width=sw?h:w;dd.height=sw?w:h;
+    const y=dd.getContext('2d');y.translate(dd.width/2,dd.height/2);y.rotate(r*Math.PI/180);y.drawImage(c,-w/2,-h/2);return dd.toDataURL('image/jpeg',0.72);}catch(e){return null;}}
+let miniT=0;
+function programarMini(){clearTimeout(miniT);miniT=setTimeout(()=>{const t=S.take;if(!t||!S.proy||S.play||S.render||S.track)return;const m=miniDe();if(!m)return;t.mini=m;
+  const d=pjData();d.mini[t.id]=m;pjSave(d);if(t.src==='prores')proys.set({mini:m});},2500);}
+/* la hoja de proyectos: es lo primero que se ve al abrir la mesa */
+const svgPuntos=()=>{const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width','18');v.setAttribute('height','18');v.setAttribute('viewBox','0 0 18 18');v.setAttribute('aria-hidden','true');v.innerHTML='<circle cx="4" cy="9" r="1.5" fill="currentColor"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/><circle cx="14" cy="9" r="1.5" fill="currentColor"/>';return v;};
+function openProys(){if(S.play)stopPlay();S.pjMas=S.pjRen=S.pjBorrar=null;buildProys();$('#proys').hidden=false;$('#pj-cerrar').hidden=!S.proy;}
+function closeProys(){$('#proys').hidden=true;}
+function buildProys(){const box=$('#pj-lista'),o=proys.all();box.replaceChildren();
+  for(const p of o.lista.slice().sort((a,b)=>(b.mod||0)-(a.mod||0))){const th=el('span',{class:'th'});if(p.mini)th.style.backgroundImage='url("'+p.mini+'")';
+    const n=(p.tomas||[]).length,meta=(n===1?'1 toma':n+' tomas')+', '+fechaCorta(p.mod||p.creado);
+    box.append(el('div',{class:'pj','aria-current':S.proy&&S.proy.id===p.id?'true':null},
+      el('button',{class:'pj-a',onclick:()=>abrirProyecto(p.id)},th,el('span',{class:'pj-t'},el('b',{text:p.nombre}),el('small',{text:meta}))),
+      el('button',{class:'ib','aria-label':'Más opciones de '+p.nombre,'aria-expanded':S.pjMas===p.id?'true':'false',onclick:()=>{S.pjMas=S.pjMas===p.id?null:p.id;S.pjRen=S.pjBorrar=null;buildProys();}},svgPuntos())));
+    if(S.pjMas!==p.id)continue;const acc=el('div',{class:'pj-acc'});
+    if(S.pjBorrar===p.id)acc.append(el('span',{class:'pj-q',text:'¿Borrar «'+p.nombre+'»?'}),el('button',{class:'btn',onclick:()=>borrarProyecto(p.id)},'Borrar'),el('button',{class:'btn',onclick:()=>{S.pjBorrar=null;buildProys();}},'Cancelar'));
+    else if(S.pjRen===p.id){const inp=el('input',{type:'text',value:p.nombre,'aria-label':'Nombre del proyecto',autocomplete:'off'});
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter')renombrarProyecto(p.id,inp.value);});acc.append(inp,el('button',{class:'btn pri',onclick:()=>renombrarProyecto(p.id,inp.value)},'Guardar'));setTimeout(()=>inp.focus(),0);}
+    else acc.append(el('button',{class:'btn',onclick:()=>{S.pjRen=p.id;buildProys();}},'Renombrar'),el('button',{class:'btn',onclick:()=>exportarProyecto(p.id)},'Exportar'),el('button',{class:'btn',onclick:()=>{S.pjBorrar=p.id;buildProys();}},'Borrar'));
+    box.append(acc);}}
+function crearProyecto(){if(ocupadaMesa()){toast('Espera a que termine lo que está trabajando');return;}const i=$('#pj-nom'),nom=i.value;i.value='';i.blur();
+  closeProys();cerrarToma();nuevoProyecto(nom);S.takes=S.takes.filter(q=>q.src==='png');headVacio();vacio();}
+function renombrarProyecto(id,nom){nom=String(nom||'').trim();const p=proys.get(id);if(p&&nom){p.nombre=nom;if(S.proy&&S.proy.id===id){S.proy.nombre=nom;if(!S.take)headVacio();}proys.put(p);}S.pjRen=S.pjMas=null;buildProys();}
+function borrarProyecto(id){if(S.proy&&S.proy.id===id){if(ocupadaMesa()){toast('Espera a que termine lo que está trabajando');return;}cerrarToma();S.proy=null;S.takes=S.takes.filter(q=>q.src==='png');headVacio();vacio();}
+  proys.del(id);S.pjMas=S.pjBorrar=null;buildProys();$('#pj-cerrar').hidden=!S.proy;}
+/* el archivo del proyecto (.tiferet): las recetas, los trims y cuadros, sin las tomas; sirve de respaldo o para llevarlo a otro aparato */
+async function exportarProyecto(id){const p=proys.get(id);if(!p)return;if(!S.dl){toast('Esta vista no deja guardar archivos');return;}const d=pjData(id);
+  const j={formato:'tiferet',v:1,proyecto:{nombre:p.nombre,creado:p.creado,tomas:(p.tomas||[]).map(q=>({id:q.id,nombre:q.nombre,N:q.N,fps:q.fps})),act:p.act,tab:p.tab},recetas:d.rec,cuadros:d.n};
+  const nom=p.nombre.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim()||'proyecto';
+  try{await S.dl.save({filename:nom+'.tiferet',data:new Blob([JSON.stringify(j)],{type:'application/json'})});toast('Proyecto exportado');}
+  catch(e){if(e&&e.code==='pendiente')toast('Listo: toca «Guardar» arriba de la imagen');else if(!e||(e.code!=='declined'&&e.name!=='AbortError'))toast('No se pudo exportar el proyecto');}}
+async function importarProyecto(file){if(ocupadaMesa()){toast('Espera a que termine lo que está trabajando');return;}
+  try{const j=JSON.parse(await file.text());if(!j||j.formato!=='tiferet'||!j.proyecto)throw new Error('no');
+    closeProys();cerrarToma();const p=nuevoProyecto(j.proyecto.nombre);Object.assign(p,{tomas:(j.proyecto.tomas||[]).filter(q=>q&&/^toma:/.test(q.id)),act:j.proyecto.act||null,tab:j.proyecto.tab||'luz'});proys.put(p);
+    localStorage.setItem(pjKey(p.id),JSON.stringify({rec:j.recetas||{},n:j.cuadros||{},mini:{}}));await abrirProyecto(p.id);toast('Proyecto abierto: '+p.nombre);}
+  catch(e){console.error(e);toast('Ese archivo no es un proyecto de Tiferet');}}
+async function loadFile(file){closeSheet();closeProys();asegurarProyecto();aviso('Leyendo la foto',file.name);try{let img=null;const buf=await file.arrayBuffer();let codif='srgb';
     try{img=await decodePNG(buf);if(img.depth===16)codif='applelog2020';}catch(e){img=null;}
     if(!img){const bmp=await createImageBitmap(file),k=Math.min(1,1920/Math.max(bmp.width,bmp.height)),w=Math.max(4,Math.round(bmp.width*k)),h=Math.max(4,Math.round(bmp.height*k)),c=el('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0,w,h);
       const d=x.getImageData(0,0,w,h).data,data=new Float32Array(w*h*3);for(let i=0;i<w*h;i++){data[3*i]=d[4*i]/255;data[3*i+1]=d[4*i+1]/255;data[3*i+2]=d[4*i+2]/255;}img={w,h,depth:8,data};}
@@ -1684,12 +1825,12 @@ function avisoToma(e){const m=String(e&&e.message||e);
     else if(m.startsWith('mov-'))aviso('No se pudo leer ese archivo','La mesa abre tomas .mov de cámara en ProRes.');
     else aviso('No se pudo abrir la toma','Detalle: '+m);
     if(S.take)setTimeout(()=>{if(S.fr)aviso(null);},3500);}
-async function openProres(file){closeSheet();aviso('Abriendo la toma',file.name);
-  try{const t=await tomaDe(file);addTake(t);copiar(file,t);await openTake(t);toast('Toma abierta: '+t.N+' cuadros');reanudarTodo(sesion.get());}catch(e){console.error(e);avisoToma(e);}}
-async function abrirVarias(files){closeSheet();const ok=[],mal=[];
-  for(const f of files){aviso('Abriendo las tomas',(ok.length+mal.length+1)+' de '+files.length+': '+f.name);try{const t=await tomaDe(f);addTake(t);copiar(f,t);ok.push(t);}catch(e){console.error(e);mal.push(f.name);}}
+async function openProres(file){closeSheet();closeProys();aviso('Abriendo la toma',file.name);
+  try{asegurarProyecto();const t=await tomaDe(file);addTake(t);await openTake(t);toast('Toma abierta: '+t.N+' cuadros');alEnlazar();}catch(e){console.error(e);avisoToma(e);}}
+async function abrirVarias(files){closeSheet();closeProys();asegurarProyecto();const ok=[],mal=[];
+  for(const f of files){aviso('Abriendo las tomas',(ok.length+mal.length+1)+' de '+files.length+': '+f.name);try{const t=await tomaDe(f);addTake(t);ok.push(t);}catch(e){console.error(e);mal.push(f.name);}}
   if(!ok.length){aviso('No se pudo abrir ninguna toma',mal.join(', '));if(S.take)setTimeout(()=>{if(S.fr)aviso(null);},3500);return;}
-  await openTake(ok[0]);toast(ok.length+' tomas abiertas'+(mal.length?'; no se pudieron abrir: '+mal.join(', '):'')+'. «Hacer todo en las '+ok.length+' tomas» está en Zonas.');}
+  const pref=S.proy&&ok.find(q=>q.id===S.proy.act);await openTake(pref||ok[0]);alEnlazar();toast(ok.length+' tomas abiertas'+(mal.length?'; no se pudieron abrir: '+mal.join(', '):'')+'. «Hacer todo en las '+ok.length+' tomas» está en Zonas.');}
 function fail(e){console.error(e);const m=String(e&&e.message||e);aviso('No se pudo montar el cuadro',m.includes('png-no-soportado')?'Este navegador no puede leer los cuadros de 16 bits. Hace falta Safari 16.4 o un Chrome reciente.':'Revisa la conexión y vuelve a abrir la mesa. Detalle: '+m);}
 
 /* ───────────── deslizador ───────────── */
@@ -1727,19 +1868,17 @@ const NOMBRE={mapa:'Mapa',elipse:'Elipse',rampa:'Rampa',banda:'Banda',forma:'For
 function limArriba(c,y0,y1){const f=S.fr,k=f.mw/f.w,vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,dh=vert?f.w:f.h,a=d2s(dw/2,y0*dh),b=d2s(dw/2,y1*dh),eje=swap()?'x':'y',i=eje==='x'?0:1;
   c.eje=eje;c.u0=Math.round(a[i]*k-0.5);c.u1=Math.round(b[i]*k-0.5);}
 const capaVal=c=>c.t==='rampa'?(Math.abs(c.s1)>=Math.abs(c.s0)?c.s1:c.s0):(+c.s||0);
+function panelEstab(){const p=el('div',{class:'pane'}),t=S.take;
+  p.append(t&&t.src==='prores'?grpEstab():el('div',{class:'grp'},el('h3',{text:'Gyroflow'}),el('p',{class:'nota',text:'Solo para tomas ProRes.'})));return p;}
 function panelLuz(){const L=S.rec.luz,p=el('div',{class:'pane'}),t=S.take;
-  /* Gyroflow va primero: en el orden de trabajo se estabiliza antes del color */
-  if(t&&t.src==='prores')p.append(grpEstab());
-  else if(t&&(t.N||1)>1)p.append(el('div',{class:'grp'},el('h3',{text:'Estabilizar con Gyroflow'}),el('p',{class:'nota',text:'Gyroflow necesita la toma completa en ProRes. Ábrela con “Abrir una toma ProRes” (desde Archivos, no desde Fotos) y aquí aparece “Analizar el movimiento”.'})));
   p.append(el('div',{class:'grp'},slider({label:'Exposición',min:-2,max:2,step:0.01,def:0,ticks:12,tone:true,get:()=>L.ev,set:v=>L.ev=v,lvl:'grade'})));
   {const X=S.rec.textura;p.append(el('div',{class:'grp'},sw('Textura',()=>!!X.on,v=>{X.on=v;if(v&&!(+X.cant>0))X.cant=0.25;},'grade'),
-    X.on?slider({label:'Cantidad',min:0,max:0.6,step:0.01,def:0.25,ticks:6,fmt:v=>Math.round(v*100)+' %',get:()=>+X.cant||0,set:v=>X.cant=v,lvl:'grade'}):null,
-    el('p',{text:'El contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.'})));}
+    X.on?slider({label:'Cantidad',min:0,max:0.6,step:0.01,def:0.25,ticks:6,fmt:v=>Math.round(v*100)+' %',get:()=>+X.cant||0,set:v=>X.cant=v,lvl:'grade'}):null));}
   const pl=(k,lab,cls)=>slider({label:lab,cls,min:22,max:28,step:0.01,def:25,zero:25,ticks:6,fmt:fPt,get:()=>L.pl[k],set:v=>L.pl[k]=v,lvl:'mask'});
-  p.append(el('div',{class:'grp'},el('h3',{text:'Balance con Printer Lights'}),el('p',{text:'25 es neutro. Un punto es un sexto de stop por canal.'}),pl('red','Rojo','cr'),pl('green','Verde','cg'),pl('blue','Azul','cb'),
+  p.append(el('div',{class:'grp'},el('h3',{text:'Balance con Printer Lights'}),pl('red','Rojo','cr'),pl('green','Verde','cg'),pl('blue','Azul','cb'),
     el('div',{class:'fila'},el('button',{class:'btn'+(S.pickWB?' sel':''),onclick:()=>{S.pickWB=!S.pickWB;buildPanel();setModo();}},S.pickWB?'Toca algo neutro en la imagen':'Medir un neutro'),
       el('button',{class:'btn',disabled:L.wb.every(v=>Math.abs(v-1)<1e-4),onclick:()=>{L.wb=[1,1,1];touch('mask');commit();buildPanel();}},'Quitar medición')),
-    el('p',{text:'Medición guardada: R '+L.wb[0].toFixed(3)+', G '+L.wb[1].toFixed(3)+', B '+L.wb[2].toFixed(3)})));
+    L.wb.some(v=>Math.abs(v-1)>1e-4)?el('p',{class:'nota',text:'Neutro medido: R '+L.wb[0].toFixed(3)+', G '+L.wb[1].toFixed(3)+', B '+L.wb[2].toFixed(3)}):null));
   return p;}
 /* al terminar un mapa (profundidad o selección) queda una capa lista para subir o bajar la luz solo ahí, y la mesa enseña su máscara */
 const notaMapa=id=>id==='profundidad'?'La capa pesa 0 en “Desde” y 1 en “Hasta”. Con Desde menor que Hasta toma lo cercano; invertida, lo lejano.':id==='personas'?'Silueta de las personas, cuadro por cuadro. Invertida, todo menos las personas.'
@@ -1766,7 +1905,7 @@ function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas
   if(S.mapas&&S.mapas.length){const no=S.mapas.filter(m=>!esCosa(m)),co=S.mapas.filter(esCosa),bt=m=>el('button',{class:'btn',disabled:!!run,onclick:()=>addMapa(m.id)},'+ '+m.nombre);
     if(no.length){const mm=el('div',{class:'mas'});for(const m of no)mm.append(bt(m));g.append(mm);}
     if(co.length){const mm=el('div',{class:'mas'});for(const m of co)mm.append(bt(m));g.append(el('p',{class:'nota',text:'Qué es cada cosa:'}),mm);}
-    const d3=(t&&t.mapas||[]).find(q=>q.da3);const deClaude=S.mapas.some(q=>q.archivo);g.append(el('p',{text:(d3?'La profundidad la calculó este aparato con '+(d3.modelo||'Depth Anything 3')+'. ':'')+(deClaude?'Los que venían con la toma los preparó Claude. ':'')+'Toca uno para añadirlo como capa: sigue sola el movimiento y se pega a los bordes reales.'}));}
+    const d3=(t&&t.mapas||[]).find(q=>q.da3);const deClaude=S.mapas.some(q=>q.archivo);const tx=(d3?'Profundidad: '+(d3.modelo||'Depth Anything 3')+'.':'')+(deClaude?' Los que venían con la toma los preparó Claude.':'');if(tx)g.append(el('p',{class:'nota',text:tx.trim()}));}
   if(!pr){if(!(S.mapas&&S.mapas.length))return el('div');return g;}
   if(run){if(S.propBusy||todoActivo())return g;g.append(el('div',{class:'prog'},el('i',{id:'pf-bar',style:'width:'+(S.track.i/Math.max(S.track.n,1)*100).toFixed(1)+'%'})),el('p',{id:'pf-txt',text:S.track.fase||'Preparando'}),
       el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener')));return g;}
@@ -1775,7 +1914,7 @@ function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas
       el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener')));return g;}
   if(s3){const sg=el('div',{class:'seg',role:'radiogroup','aria-label':'Tipo de toque'});
     for(const [k,l] of [[false,'Sumar'],[true,'Restar']])sg.append(el('button',{role:'radio','aria-checked':s3.neg===k?'true':'false',onclick:()=>{s3.neg=k;buildPanel();}},l));
-    g.append(el('h3',{text:'Seleccionar con toques'}),el('p',{id:'sl-txt',text:s3.busy?'Recortando…':s3.pts.length?(s3.prev?'Así queda en el cuadro '+s3.n0+'. Otro toque suma o resta; luego síguela en toda la toma.':'Calculando…'):'Toca en la imagen lo que quieres seleccionar: una persona, una cara, un objeto.'}),sg,
+    g.append(el('h3',{text:'Seleccionar con toques'}),el('p',{id:'sl-txt',text:s3.busy?'Recortando…':s3.pts.length?(s3.prev?'Así queda en el cuadro '+s3.n0+'. Otro toque suma o resta; luego síguela en toda la toma.':'Calculando…'):'Toca lo que quieres seleccionar.'}),sg,
       el('div',{class:'fila'},el('button',{class:'btn',disabled:!s3.prev||s3.busy,onclick:()=>etamSeguir()},rango().n<t.N?'Seguir en el trim':'Seguir en toda la toma'),
         el('button',{class:'btn',disabled:!s3.pts.length||s3.busy,onclick:()=>{s3.pts=[];s3.prev=null;s3.url=null;buildPanel();drawOverlay();}},'Borrar toques'),
         el('button',{class:'btn',disabled:s3.busy,onclick:()=>etamClose()},'Cancelar')));
@@ -1786,18 +1925,14 @@ function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas
   if(cae&&cae.que!=='caras')g.append(el('p',{class:'nota aviso-ia',text:iaCaidaTxt(cae)}));
   const sgp=el('div',{class:'seg',role:'radiogroup','aria-label':'Dónde calcular la profundidad'});
   for(const [k,l] of [['cpu','Procesador'],['gpu','GPU']])sgp.append(el('button',{role:'radio','aria-checked':eng===k?'true':'false',disabled:ocupado,onclick:()=>{iaSetPref('prof',k);S.iaSobra=undefined;buildPanel();}},l));
-  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>calcularProfundidad()},d3?'Calcular la profundidad de nuevo':'Calcular la profundidad aquí')),SOLA?null:sgp,
-    el('p',{class:'nota',text:(eng==='cpu'?'Depth Anything V2 Small en el procesador de este aparato: casi tan fino como el grande, y deja el cielo y las ventanas al fondo.'
-      :'Depth Anything 3 Mono-Large en la GPU: el más fino. Necesita WebGPU.')+' Calcula '+trimTxt+', un cuadro de cada '+pp+': '+kp+' cuadros. Al terminar deja una capa lista y te enseña su máscara. La primera vez baja unos '+PROF[eng].mb+' MB y los guarda aquí.'+(WEBKIT?' En iPhone y en Safari, un error de Safari con este motor puede cerrar la página; si pasa, la app regresa sola al procesador.':'')}));
+  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>calcularProfundidad()},d3?'Calcular la profundidad de nuevo':'Calcular la profundidad aquí')),SOLA?null:sgp);
   {const tc=tieneCosas(t),pc=cosasPaso(t),kc=Math.ceil(rq.n/pc);
-    g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>calcularCosas()},tc?'Ver qué es cada cosa de nuevo':'Ver qué es cada cosa')),
-      el('p',{class:'nota',text:'DINOv2 con ADE20K en el procesador: separa cielo, ventanas, lámparas, pantallas, letreros, personas, techo, piso, paredes y vegetación. Calcula '+trimTxt+', un cuadro de cada '+pc+': '+kc+' cuadros. «Proponer zonas» lo usa para decidir qué subir y qué bajar. La primera vez baja unos '+COSAS.mb+' MB y los guarda aquí.'}));}
-  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>etamStart()},'Seleccionar con toques')),
-    el('p',{class:'nota',text:'EdgeTAM recorta lo que toques y lo sigue en '+trimTxt+(ps>1?', un cuadro de cada '+ps:'')+': '+ks+' cuadros. Al terminar deja una capa lista para subir o bajar su exposición. La primera vez baja 54 MB'+(selEng()==='cpu'?'. Corre en el procesador.':'. Corre en la GPU.')}));
+    g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>calcularCosas()},tc?'Ver qué es cada cosa de nuevo':'Ver qué es cada cosa')));}
+  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>etamStart()},'Seleccionar con toques')));
   if(S.iaFalta===undefined){S.iaFalta=null;iaLista().then(L=>{const f=L.filter(q=>!q.ok);S.iaFalta={n:f.length,mb:f.reduce((a,q)=>a+(q.e.pngbytes||q.e.bytes||0),0)/1e6};if(S.tab==='zonas'&&!S.track&&!S.sel3)buildPanel();}).catch(()=>{S.iaFalta={n:0,mb:0,err:true};});}
   if(S.bajando)g.append(el('p',{class:'nota',id:'bj-txt',text:'Bajando los modelos…'}));
-  else if(S.iaFalta&&S.iaFalta.n)g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>iaBajarTodo()},'Bajar todo para trabajar sin conexión ('+Math.max(1,Math.round(S.iaFalta.mb))+' MB)')),el('p',{class:'nota',text:'Profundidad, qué es cada cosa, selección y caras bajan su modelo la primera vez que se usan. Con este botón se bajan de una vez y después ya no hace falta internet para usarlos.'}));
-  else if(S.iaFalta&&!S.iaFalta.err)g.append(el('p',{class:'nota',text:'Los modelos ya están guardados en este aparato: profundidad, qué es cada cosa, selección y caras funcionan sin conexión.'}));
+  else if(S.iaFalta&&S.iaFalta.n)g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:ocupado,onclick:()=>iaBajarTodo()},'Bajar todo para trabajar sin conexión ('+Math.max(1,Math.round(S.iaFalta.mb))+' MB)')));
+  else if(S.iaFalta&&!S.iaFalta.err)g.append(el('p',{class:'nota',text:'Los modelos ya están guardados en este aparato.'}));
   if(S.iaSobra===undefined){S.iaSobra=null;iaSobra().then(o=>{S.iaSobra=o;if(o.length&&S.tab==='zonas'&&!S.track)buildPanel();}).catch(()=>{S.iaSobra=[];});}
   if(S.iaSobra&&S.iaSobra.length){const mb=S.iaSobra.reduce((a,q)=>a+q.mb,0);
     g.append(el('p',{class:'nota',text:'Guardado en este aparato y sin usar: '+S.iaSobra.map(q=>q.nombre+(q.mb>=1?' ('+Math.round(q.mb)+' MB)':'')).join(', ')+'.'}),
@@ -1811,7 +1946,7 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     if(S.propBusy&&S.propFase&&!(S.track&&S.track.kind==='cosas'))g.append(el('p',{id:'pp-txt',class:'nota',text:S.propFase}));
     if(S.propBusy&&S.track&&!S.track.kind)g.append(barra('tk-bar',S.track.i/Math.max(S.track.n,1)),el('p',{id:'tk-txt',class:'nota',text:'Siguiendo las capas: '+S.track.i+' de '+S.track.n+' cuadros'}));
     if(S.propBusy&&S.track&&S.track.kind==='cosas')g.append(el('div',{class:'prog'},el('i',{id:'pf-bar',style:'width:'+(S.track.i/Math.max(S.track.n,1)*100).toFixed(1)+'%'})),el('p',{id:'pf-txt',class:'nota',text:S.track.fase||'Preparando'}));
-    g.append(el('p',{class:'nota'+(R.lectura?' lectura':''),text:R.lectura||'Lee la toma con el método de zonas, en el aparato y sin internet: qué es cada cosa (si falta, lo calcula), el protagonista (el rostro va a la zona V), de dónde entra la luz, lo que compite con él y las orillas que jalan la mirada. Propone capas con su plan de zonas; todo se puede mover o quitar.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':'')}));
+    g.append(R.lectura?el('p',{class:'nota lectura',text:R.lectura}):null);
     if(R.lectura&&R.plan&&R.plan.length){const tb=el('div',{class:'plan',role:'table','aria-label':'Plan de zonas'});
       for(const r of R.plan)tb.append(el('div',{class:'pl-r',role:'row'},el('span',{role:'cell',class:'pl-n',text:r.n}),el('span',{role:'cell',class:'pl-z',text:r.tipo==='ev'?fStop(r.a)+' → '+fStop(r.b):zRom(r.z0)+' → '+zRom(r.z1)}),el('span',{role:'cell',class:'pl-s',text:r.tipo==='ev'?'stops':fStop(r.s)})));
       g.append(tb);}
@@ -1827,42 +1962,38 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     const lim=(c.t==='vineta'||c.t==='bordes'||c.t==='sombra')?0.8:c.t==='campo'?1:1.6;
     const amt=(lab,k)=>slider({label:lab,min:-lim,max:lim,step:0.01,def:0,ticks:8,tone:true,get:()=>+c[k]||0,set:v=>c[k]=v,lvl:'mask',after});
     if(c.t==='rampa'){ed.append(amt('Donde empieza','s0'),amt('Donde termina','s1'),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.u0=Math.round(c.u0*n1/n0);c.u1=Math.round(c.u1*n1/n0);touch('mask');commit();}},'Girar la rampa')));}
-    else{if(c.t==='mapa'&&!(+c.s))ed.append(el('p',{class:'nota aviso-ia',text:'Esta capa toma lo que la vista Máscara deja a color. Mueve Exposición para subir o bajar la luz solo ahí.'}));
-      ed.append(amt('Exposición de esta capa','s'));
+    else{ed.append(amt('Exposición de esta capa','s'));
       if(c.t==='elipse')ed.append(slider({label:'Pluma',min:0.1,max:2,step:0.01,def:0.8,fmt:fX,get:()=>c.pluma==null?0.8:c.pluma,set:v=>c.pluma=v,lvl:'mask'}));
       if(c.t==='banda')ed.append(slider({label:'Ancho',min:8,max:400,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>c.sig,set:v=>c.sig=v,lvl:'mask'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.c=Math.round(c.c*n1/n0);touch('mask');commit();}},'Girar la banda')));
-      if(c.t==='forma')ed.append(el('p',{class:'nota',text:'Arrastra los puntos. Toca un + para añadir uno en ese lado; doble toque en un punto lo quita.'}));
       if(c.t==='clave')ed.append(slider({label:'Desde la zona',min:0,max:10,step:0.1,def:6.5,ticks:10,fmt:zRom,get:()=>+c.desde,set:v=>c.desde=v,lvl:'mask'}),
         slider({label:'Hasta la zona',min:0,max:10,step:0.1,def:7.5,ticks:10,fmt:zRom,get:()=>+c.hasta,set:v=>c.hasta=v,lvl:'mask'}),
         sw('Solo en la parte de arriba',()=>c.u0!=null&&c.u1!=null,v=>{if(v)limArriba(c,0.85,0.55);else{delete c.u0;delete c.u1;delete c.eje;}},'mask'),
-        el('div',{class:'fila'},el('button',{class:'btn'+(S.mode===3?' sel':''),onclick:()=>{setVista(S.mode===3?0:3);buildPanel();}},S.mode===3?'Volver a la imagen':'Ver la máscara')),
-        el('p',{class:'nota',text:'Toma lo claro de la escena (en zonas, antes de la exposición) y lo sube o lo baja como región, pegado a los bordes: el cielo entre las ramas, la nieve, una pared blanca. Pesa 0 en «Desde» y 1 en «Hasta».'}));
+        el('div',{class:'fila'},el('button',{class:'btn'+(S.mode===3?' sel':''),onclick:()=>{setVista(S.mode===3?0:3);buildPanel();}},S.mode===3?'Volver a la imagen':'Ver la máscara')));
       if(c.t==='mapa')ed.append(el('div',{class:'fila'},el('button',{class:'btn'+(S.mode===3?' sel':''),onclick:()=>{setVista(S.mode===3?0:3);buildPanel();}},S.mode===3?'Volver a la imagen':'Ver la máscara')));
       if(c.t==='mapa'){const pr=c.mapa==='profundidad';
         ed.append(slider({label:pr?'Desde (0 lejos, 1 cerca)':'Desde',min:0,max:1,step:0.01,def:pr?0.35:0.3,ticks:4,fmt:v=>v.toFixed(2),get:()=>+c.desde,set:v=>c.desde=v,lvl:'mask'}),
           slider({label:'Hasta',min:0,max:1,step:0.01,def:pr?0.75:0.7,ticks:4,fmt:v=>v.toFixed(2),get:()=>+c.hasta,set:v=>c.hasta=v,lvl:'mask'}),
-          el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const a=c.desde;c.desde=c.hasta;c.hasta=a;if(pr)c.n=(+c.desde<+c.hasta)?'Cerca':'Lejos';touch('mask');commit();buildPanel();}},'Invertir')),
-          el('p',{class:'nota',text:notaMapa(c.mapa)}));
+          el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const a=c.desde;c.desde=c.hasta;c.hasta=a;if(pr)c.n=(+c.desde<+c.hasta)?'Cerca':'Lejos';touch('mask');commit();buildPanel();}},'Invertir')));
         if(!E.hasMap(c.mapa))ed.append(el('p',{class:'nota',text:'Este mapa no está cargado en esta toma, así que la capa no hace nada aquí.'}));}
-      if(c.t==='campo'||c.t==='sombra')ed.append(el('p',{class:'nota',text:'Sigue al sol: muévelo sobre la imagen.'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const L=S.rec.luz;L.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));delete L.sigue;delete L.fuenteMano;touch('mask');commit();buildPanel();}},'Fuente automática')));
+      if(c.t==='campo'||c.t==='sombra')ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const L=S.rec.luz;L.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));delete L.sigue;delete L.fuenteMano;touch('mask');commit();buildPanel();}},'Fuente automática')));
       if((c.t==='elipse'||c.t==='forma')&&(S.take.N||1)>1){
         ed.append(sw('Sigue el movimiento',()=>anim(c),v=>{if(v)c.kf=[Object.assign({n:S.n},pickG(c,c))];else{Object.assign(c,pickG(c,geom(c)));delete c.kf;}},'mask'));
         if(S.take.src==='prores'){if(S.track)ed.append(el('p',{class:'nota',id:'tk-txt',text:'Siguiendo: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener')));
-          else ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>seguir(c)},'Seguir el movimiento solo')),el('p',{class:'nota',text:'Busca la zona en cada cuadro de la toma, hacia adelante y hacia atrás, y deja la capa pegada a ella.'}));}
+          else ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>seguir(c)},'Seguir el movimiento solo')));}
         if(anim(c)){const has=c.kf.some(k=>k.n===S.n);
-          ed.append(el('p',{class:'nota',text:c.kf.length>8?('Sigue el movimiento con '+c.kf.length+' claves, del cuadro '+c.kf[0].n+' al '+c.kf[c.kf.length-1].n+'. Si la mueves en un cuadro, ahí cambia esa clave.'):((c.kf.length>1?'Claves en los cuadros ':'Clave en el cuadro ')+c.kf.map(k=>k.n).join(', ')+'. Cambia de cuadro en la tira y acomoda la capa: ahí queda otra clave y entre claves se mueve sola.')}));
+          ed.append(el('p',{class:'nota',text:c.kf.length>8?(c.kf.length+' claves, del cuadro '+c.kf[0].n+' al '+c.kf[c.kf.length-1].n+'.'):((c.kf.length>1?'Claves en los cuadros ':'Clave en el cuadro ')+c.kf.map(k=>k.n).join(', ')+'.')}));
           if(has&&c.kf.length>1)ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{c.kf=c.kf.filter(k=>k.n!==S.n);Object.assign(c,pickG(c,geom(c)));touch('mask');commit();buildPanel();}},'Quitar la clave de este cuadro')));}}
-      if(ride(c)){const ds=c.ride.map(q=>+c.s+(+q.d));ed.append(el('p',{class:'nota',text:'La luz del rostro se ajusta en la toma para que se quede en la V: va de '+fStop(Math.min(...ds))+' a '+fStop(Math.max(...ds))+'; en este cuadro '+fStop(+c.s+rideAt(c.ride,S.n))+'.'}),
+      if(ride(c)){const ds=c.ride.map(q=>+c.s+(+q.d));ed.append(el('p',{class:'nota',text:'Luz del rostro en la toma: de '+fStop(Math.min(...ds))+' a '+fStop(Math.max(...ds))+'; en este cuadro '+fStop(+c.s+rideAt(c.ride,S.n))+'.'}),
         el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{delete c.ride;touch('mask');commit();buildPanel();}},'Dejarla fija en toda la toma')));}}
     ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const poly=q=>q.t==='forma'||q.t==='mapa';if(poly(c)&&R.capas.filter(poly).length>=MAXP){toast('Caben hasta '+MAXP+' formas y mapas por toma');return;}if(!poly(c)&&R.capas.filter(q=>!poly(q)).length>=24){toast('Caben hasta 24 capas por cuadro');return;}R.capas.splice(S.sel,0,clone(c));S.sel++;touch('mask');commit();buildPanel();}},'Duplicar'),el('button',{class:'btn',onclick:()=>{R.capas.splice(S.sel,1);S.sel=-1;touch('mask');commit();buildPanel();}},'Quitar la capa')));
     list.children[S.sel].after(ed);}
   if(S.take&&S.take.src==='prores'){const tr=!enTodo&&!S.propBusy&&S.track&&S.track.kind!=='estab'&&S.track.k>1,libres=R.capas.filter(c=>(c.t==='elipse'||c.t==='forma')&&!anim(c)&&c.on!==false);
     if(tr)p.append(el('div',{class:'grp'},el('h3',{text:'Siguiendo el movimiento'}),el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/S.track.n*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Siguiendo '+S.track.k+' capas: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener'))));
-    else if(libres.length>1&&!S.track)p.append(el('div',{class:'grp'},el('div',{class:'fila'},el('button',{class:'btn',disabled:!!S.render,onclick:()=>seguirVarias(libres)},'Que '+(libres.length===2?'las 2':'las '+libres.length)+' elipses y formas sigan el movimiento')),el('p',{class:'nota',text:'Lee la toma una sola vez y pega cada capa a lo que tiene debajo, cuadro por cuadro. Las capas que ya tienen claves no se tocan.'})));}
+    else if(libres.length>1&&!S.track)p.append(el('div',{class:'grp'},el('div',{class:'fila'},el('button',{class:'btn',disabled:!!S.render,onclick:()=>seguirVarias(libres)},'Que '+(libres.length===2?'las 2':'las '+libres.length)+' elipses y formas sigan el movimiento'))));}
   p.append(grpMapas());
   const mas=el('div',{class:'mas'});for(const t of ['elipse','forma','rampa','banda','vineta','bordes','campo','sombra','clave'])mas.append(el('button',{class:'btn',onclick:()=>addLayer(t)},'+ '+NOMBRE[t]));
   if(S.take&&S.take.src==='prores')mas.append(el('button',{class:'btn',disabled:!!(S.busy||S.track||S.render),onclick:()=>buscarCaras()},'+ Caras'));
-  p.append(el('div',{class:'grp'},el('h3',{text:'Añadir una capa'}),mas,el('p',{text:'Todas las capas se suman en un solo mapa de stops que se pega a los bordes reales de la imagen. No hay curva: solo se sube o se baja la luz.'})));
+  p.append(el('div',{class:'grp'},el('h3',{text:'Añadir una capa'}),mas));
   return p;}
 const HCOL=['#d9534a','#d9b84a','#5aaf5d','#49b3b0','#4d7fe0','#b65bc9'],HNOM=['Rojos','Amarillos','Verdes','Cianes','Azules','Magentas'];
 const tetraNeutro=T=>HUES.every(h=>!(+T[h+'_hue'])&&(T[h+'_sat']==null||+T[h+'_sat']===1)&&!(+T[h+'_val']));
@@ -1880,21 +2011,19 @@ function panelTonos(){const R=S.rec,T=R.tetra,p=el('div',{class:'pane'}),h=HUES[
     slider({label:'Matiz',min:-45,max:45,step:1,def:0,ticks:6,fmt:fDeg,get:()=>+T[h+'_hue']||0,set:v=>T[h+'_hue']=v,lvl:'comp',after:draw}),
     slider({label:'Saturación',min:0.3,max:1.5,step:0.01,def:1,zero:1,ticks:6,fmt:fX,get:()=>T[h+'_sat']==null?1:T[h+'_sat'],set:v=>T[h+'_sat']=v,lvl:'comp',after:draw}),
     slider({label:'Luz del tono',min:-1,max:1,step:0.01,def:0,ticks:6,tone:true,get:()=>+T[h+'_val']||0,set:v=>T[h+'_val']=v,lvl:'comp'}));
-  p.append(el('div',{class:'grp'},el('h3',{text:'Smooth Tetra'}),el('p',{text:'Toca un tono de la rueda y muévelo: alrededor cambia el matiz, hacia afuera sube la saturación.'}),el('div',{class:'tonos'},svg,col),
+  p.append(el('div',{class:'grp'},el('h3',{text:'Smooth Tetra'}),el('div',{class:'tonos'},svg,col),
     el('div',{class:'fila'},el('button',{class:'btn',id:'tetra-cero',disabled:tetraNeutro(T),onclick:()=>{for(const k of Object.keys(T))delete T[k];touch('comp');commit();buildPanel();toast('Smooth Tetra en cero: los 6 colores');}},'Restablecer los 6 colores'))));
   const ss=R.subsat;
   p.append(el('div',{class:'grp'},el('h3',{text:'Subtractive Saturation'}),sw('Activa',()=>ss.on!==false,v=>ss.on=v,'comp'),
-    ss.on!==false?slider({label:'Densidad de color',min:0.8,max:1.6,step:0.01,def:1.1,zero:1,ticks:8,fmt:fX,get:()=>ss.gamma_all==null?1:ss.gamma_all,set:v=>ss.gamma_all=v,lvl:'comp'}):null,
-    el('p',{text:'Viene apagada: el LUT de copia ya les da la densidad a los colores. Prendida, satura como la película: los colores ganan densidad en vez de brillo.'})));
+    ss.on!==false?slider({label:'Densidad de color',min:0.8,max:1.6,step:0.01,def:1.1,zero:1,ticks:8,fmt:fX,get:()=>ss.gamma_all==null?1:ss.gamma_all,set:v=>ss.gamma_all=v,lvl:'comp'}):null));
   return p;}
 function grpAtmos(){const a=S.rec.atmos,hay=!!(E&&E.hasMap('profundidad')),g=el('div',{class:'grp'});
   g.append(sw('Atmósfera',()=>!!a.on,v=>{a.on=v;if(v&&!(a.aire&&a.aire.length===3)&&E){const m=E.meanLin();if(m)a.aire=m.map(x=>+x.toFixed(5));}},'grade'));
-  if(!hay){g.append(el('p',{text:'Necesita el mapa de profundidad de la toma: en Zonas → Mapas puedes calcularlo aquí. Con él, el aire se espesa con la distancia: a lo lejos sube el negro y baja el contraste, en el color de la luz de la toma.'}));return g;}
+  if(!hay){g.append(el('p',{class:'nota',text:'Necesita el mapa de profundidad (Zonas → Mapas).'}));return g;}
   if(a.on){g.append(slider({label:'Cantidad',min:0,max:0.3,step:0.001,def:0.04,ticks:6,fmt:v=>(v*100).toFixed(1)+' %',get:()=>+a.cant||0,set:v=>a.cant=v,lvl:'grade'}),
       slider({label:'Empieza a',min:0,max:0.9,step:0.01,def:0.3,ticks:9,fmt:v=>Math.round(v*100)+' % de la distancia',get:()=>+a.desde||0,set:v=>a.desde=v,lvl:'grade'}),
       slider({label:'Brillo del aire',min:0.25,max:4,log:true,def:1,ticks:4,fmt:fX,get:()=>+a.brillo||1,set:v=>a.brillo=v,lvl:'grade'}),
-      el('div',{class:'mas'},el('button',{class:'btn',onclick:()=>{const m=E&&E.meanLin();if(!m)return;a.aire=m.map(x=>+x.toFixed(5));touch('grade');commit();buildPanel();toast('Color del aire tomado de este cuadro');}},'Tomar el color del aire de este cuadro')),
-      el('p',{text:'El aire toma el color promedio de la luz de la toma y se suma con la distancia, antes del lente, como la perspectiva aérea que medí en Digger: 1–6 % de la luz media al fondo.'}));}
+      el('div',{class:'mas'},el('button',{class:'btn',onclick:()=>{const m=E&&E.meanLin();if(!m)return;a.aire=m.map(x=>+x.toFixed(5));touch('grade');commit();buildPanel();toast('Color del aire tomado de este cuadro');}},'Tomar el color del aire de este cuadro')));}
   return g;}
 function grpAire(){const a=S.rec.aire,g=el('div',{class:'grp'}),sg=S.rec.luz.sigue;
   g.append(sw('Aire de la fuente',()=>!!a.on,v=>{a.on=v;if(v&&!(+a.cant>0)&&!(+a.rayos>0))a.cant=0.025;},'bloom'));
@@ -1904,10 +2033,7 @@ function grpAire(){const a=S.rec.aire,g=el('div',{class:'grp'}),sg=S.rec.luz.sig
     slider({label:'Tibieza del aire',min:0,max:1,step:0.01,def:1,ticks:4,fmt:v=>Math.round(v*100)+' %',get:()=>a.tibio==null?1:+a.tibio,set:v=>a.tibio=v,lvl:'bloom'}),
     slider({label:'Luz tibia alrededor de la fuente',min:0,max:0.3,step:0.005,def:0,ticks:6,fmt:v=>(v>0?'+':'')+v.toFixed(2)+' stops',get:()=>+a.calido||0,set:v=>a.calido=v,lvl:'grade'}),
     a.piso&&a.piso.length?slider({label:'Quitar el resplandor del lente',min:0,max:1,step:0.01,def:0.7,ticks:4,fmt:v=>Math.round(v*100)+' %',get:()=>+a.limpio||0,set:v=>a.limpio=v,lvl:'grade'}):null,
-    el('p',{text:'La luz de la escena que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia, como el sol de la tarde sobre lo que toca.'+
-      (a.piso&&a.piso.length?' Con el sol en cuadro, el resplandor del lente sube los negros: se midió cuadro por cuadro y aquí se quita.':'')+
-      (sg&&sg.length?' La fuente sigue la toma ('+sg.length+' claves)'+(a.k&&a.k.length?' y el resplandor no bombea cuando algo tapa la fuente':'')+'.':' Los rayos salen de la fuente de «Luz desde la fuente»; «Proponer zonas» la sigue en toda la toma.')}));
-  else g.append(el('p',{text:'Resplandor tibio y rayos desde la fuente, como la luz del sol entre las ramas.'}));
+    sg&&sg.length?el('p',{class:'nota',text:'La fuente sigue la toma ('+sg.length+' claves).'}):null);
   return g;}
 function panelBloom(){const b=S.rec.bloom,p=el('div',{class:'pane'}),on=b.on!==false,lim=b.xmin!=null,velo=b.modo==='velo';
   const g=el('div',{class:'grp'},sw('Bloom',()=>b.on!==false,v=>{b.on=v;if(v&&b.modo==null)b.modo='velo';},'bloom'));
@@ -1915,34 +2041,28 @@ function panelBloom(){const b=S.rec.bloom,p=el('div',{class:'pane'}),on=b.on!==f
     for(const [k,l] of [['velo','Velo del lente'],['luces','Solo las luces']])sg.append(el('button',{role:'radio','aria-checked':(velo?'velo':'luces')===k?'true':'false',onclick:()=>{b.modo=k;if(k==='velo'&&!(b.eta>0))b.eta=0.03;touch('bloom');commit();buildPanel();}},l));
     g.append(sg);
     if(velo)g.append(slider({label:'Cantidad',min:0,max:0.2,step:0.001,def:0.03,ticks:4,fmt:v=>(v*100).toFixed(1)+' %',get:()=>+b.eta||0,set:v=>b.eta=v,lvl:'bloom'}),
-      slider({label:'Alcance',min:0.25,max:4,log:true,def:1,ticks:4,fmt:fX,get:()=>+b.alcance||1,set:v=>b.alcance=v,lvl:'bloom'}),
-      el('p',{text:'Toda la luz se abre un poco, como en un lente: lo que se va al halo sale de la fuente y conserva su color, así que no inventa luz. Con 3 % y alcance ×1 da el velo que medí en Digger: cerca de 0.4 % del brillo de una ventana a 128 px y 0.15 % a 360 px (en 1920).'}));
+      slider({label:'Alcance',min:0.25,max:4,log:true,def:1,ticks:4,fmt:fX,get:()=>+b.alcance||1,set:v=>b.alcance=v,lvl:'bloom'}));
     else g.append(slider({label:'Cantidad',min:0,max:0.5,step:0.001,def:0.022,ticks:10,fmt:v=>v.toFixed(3),get:()=>b.amt,set:v=>b.amt=v,lvl:'bloom'}),
       slider({label:'Desde qué tan brillante',min:0.2,max:12,log:true,def:3,ticks:6,fmt:v=>v.toFixed(2),get:()=>b.thr,set:v=>b.thr=v,lvl:'bloom'}),
       slider({label:'Fuerza de las luces',min:1,max:8,step:0.05,def:4,ticks:7,fmt:fX,get:()=>b.boost==null?4:b.boost,set:v=>b.boost=v,lvl:'bloom'}));
     g.append(sw('Solo de un lado de la línea',()=>b.xmin!=null,v=>{if(v){b.xmin=Math.round(S.fr.mw/2);b.xfe=60;}else{delete b.xmin;delete b.xfe;}},'bloom'));
-    if(lim)g.append(slider({label:'Suavidad de la línea',min:1,max:300,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>b.xfe==null?60:b.xfe,set:v=>b.xfe=v,lvl:'bloom'}),el('p',{text:velo?'Arrastra la línea sobre la imagen. Solo se abre la luz del lado de la línea punteada.':'Arrastra la línea sobre la imagen. Solo florecen las luces que quedan del lado de la línea punteada.'}));}
-  g.append(el('p',{text:'Dispersión de luz en lineal, antes de la copia. No lleva halación ni grano: eso lo pones tú.'}));p.append(grpAtmos(),grpAire(),g);return p;}
+    if(lim)g.append(slider({label:'Suavidad de la línea',min:1,max:300,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>b.xfe==null?60:b.xfe,set:v=>b.xfe=v,lvl:'bloom'}));}
+  p.append(grpAtmos(),grpAire(),g);return p;}
 function recipeOut(){const t=S.take,f=S.fr;return Object.assign({v:1,cuadro:t.id,toma:t.toma||null,n:S.n,cuadros:t.N||1,tam:[f.mw,f.mh]},clone(S.rec));}
 function panelReceta(){const p=el('div',{class:'pane'}),f=S.fr,t=S.take,ta=el('textarea',{'aria-label':'Receta en texto',placeholder:'Pega aquí una receta'});
-  p.append(el('div',{class:'grp'},el('h3',{text:SOLA?'La receta de esta toma':'Mandar la receta a Claude'}),el('p',{text:SOLA?'La receta son los números de esta mesa. Cópiala para guardarla o para pegarla en otra toma.':'La receta son los números de esta mesa. Cópiala y pégala en el chat: con ella se renderiza la toma completa con las mismas operaciones.'}),
+  p.append(el('div',{class:'grp'},el('h3',{text:SOLA?'La receta de esta toma':'Mandar la receta a Claude'}),
     el('div',{class:'fila'},el('button',{class:'btn pri',onclick:async()=>{const j=JSON.stringify(recipeOut());try{await navigator.clipboard.writeText(j);toast('Receta copiada');}catch(e){ta.value=j;ta.focus();ta.select();toast('Selecciona el texto y cópialo');}}},'Copiar receta'),
       S.dl?el('button',{class:'btn',onclick:saveImage},S.split!=null&&!storyView()?'Guardar antes y después':'Guardar imagen'):null)));
   p.append(el('div',{class:'grp'},el('h3',{text:'Traer una receta'}),ta,el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{try{const r=JSON.parse(ta.value);if(!r||!r.luz)throw 0;applyRec(r);toast('Receta aplicada');}catch(e){toast('Ese texto no es una receta de esta mesa');}}},'Aplicar receta'))));
   const otras=Object.entries(store.all()).filter(([id,r])=>id!==t.id&&r&&r.luz);
-  if(otras.length){const g=el('div',{class:'grp'},el('h3',{text:'Usar el color de otra toma'}),el('p',{text:'Copia la luz, los tonos, el bloom y el fondo de la historia. Tus capas de esta toma se quedan.'}));const f=el('div',{class:'mas'});
+  if(otras.length){const g=el('div',{class:'grp'},el('h3',{text:'Usar el color de otra toma'}));const f=el('div',{class:'mas'});
     for(const [id,r] of otras.slice(0,12)){const m=S.takes.find(q=>q.id===id),nm=(m&&m.nombre)||id.replace(/^(toma|foto):/,'').replace(/\.[^.]+$/,'');
       f.append(el('button',{class:'btn',onclick:()=>{const R=S.rec,src=norm(r);R.luz=Object.assign(clone(src.luz),{fuente:R.luz.fuente,sigue:R.luz.sigue});if(!R.luz.sigue)delete R.luz.sigue;R.textura=clone(src.textura);R.aire=Object.assign(clone(src.aire),{k:R.aire.k});if(!R.aire.k)delete R.aire.k;R.tetra=clone(src.tetra);R.subsat=clone(src.subsat);R.bloom=clone(src.bloom);R.historia=clone(src.historia);E.dirty('all');commit();buildPanel();touch();toast('Color de '+nm+' aplicado');}},nm));}
     g.append(f);p.append(g);}
   p.append(el('div',{class:'grp'},el('h3',{text:'Volver a empezar'}),el('div',{class:'fila'},S.base?el('button',{class:'btn',onclick:()=>{applyRec(clone(S.base));toast('Receta de Claude restaurada');}},'Receta de Claude'):null,
     el('button',{class:'btn',onclick:()=>{applyRec(BLANK());toast('Receta en blanco');}},'En blanco')),
-    el('p',{text:(t.toma?('Toma '+t.toma+', cuadro '+S.n+'. '):'')+'Trabajas a '+f.w+' × '+f.h+' px'+(E.F32?'':', en modo aproximado (este navegador no da flotantes de 32 bits)')+'. '+(store.ok?'Lo que cambias se guarda en este navegador.':'Este navegador no deja guardar: copia la receta antes de salir.')}),
-    el('p',{text:'Las tomas ProRes se leen con TurboRes, de Vanilagy (licencia MPL 2.0).'})));
-  {const meta=copias.all(),otras=Object.entries(meta).filter(([k])=>k!==t.id),bo=otras.reduce((a,[,v])=>a+(v.size||0),0),c=t.src==='prores'?t.copia:null;
-    if(t.src==='prores'||otras.length)p.append(el('div',{class:'grp'},el('h3',{text:'Seguir donde te quedaste'}),
-      el('p',{text:(c===true?'Esta toma tiene una copia dentro de la mesa: si la cierras, o iOS la cierra, vuelve sola a donde estabas.':c==='guardando'?'Guardando una copia de esta toma dentro de la mesa…':t.src==='prores'?'Esta toma no cupo dentro de la mesa: si la cierras, ábrela otra vez desde Archivos y sigue donde te quedaste.':'')+(otras.length?' Copias de otras tomas: '+otras.length+' ('+fBytes(bo)+').':'')}),
-      otras.length?el('div',{class:'fila'},el('button',{class:'btn',onclick:borrarCopias},'Borrar las copias de las otras tomas')):null));}
-  p.append(el('div',{class:'grp'},el('h3',{text:'LUT de copia'}),el('p',{text:(S.lut?S.lut.nombre:'')+'. La imagen siempre se ve a través de él, con interpolación tetraédrica. Todo se trabaja en lineal Rec.2020 y al LUT entra Apple Log, como sale de la cámara.'}),
+    el('p',{class:'nota',text:(t.toma?('Toma '+t.toma+', cuadro '+S.n+'. '):'')+'Trabajas a '+f.w+' × '+f.h+' px'+(E.F32?'':', en modo aproximado (este navegador no da flotantes de 32 bits)')+'.'+(store.ok?'':' Este navegador no deja guardar: copia la receta antes de salir.')})));
+  p.append(el('div',{class:'grp'},el('h3',{text:'LUT de copia'}),el('p',{class:'nota',text:S.lut?S.lut.nombre:''}),
     el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filel').click()},'Cargar otro LUT (.cube)'),S.lut&&S.lut.propio&&!SOLA?el('button',{class:'btn',onclick:()=>lutDeLaMesa()},'Volver al de la mesa'):null)));
   return p;}
 /* ───────────── salida: historia 9:16 o toma completa, renderizada en este aparato ───────────── */
@@ -2002,9 +2122,9 @@ function renderProgress(){const r=S.render;if(!r)return;const b=$('#rp-bar'),x=$
 function openVideo(){if(!S.video)return;const v=$('#vid');v.src=S.video.url;$('#resultado').hidden=false;try{v.play().catch(()=>{});}catch(e){}}
 function closeVideo(){const v=$('#vid');try{v.pause();}catch(e){}$('#resultado').hidden=true;}
 async function saveVideo(){if(!S.video||!S.dl)return;try{await S.dl.save({filename:S.video.name,data:S.video.blob});toast('Video guardado');}catch(e){if(e&&e.code==='pendiente')toast('Listo: toca «Guardar» arriba de la imagen');else if(!e||e.code!=='declined')toast(e&&e.code==='host_unavailable'?'Esta app no puede guardar archivos; abre la mesa en el navegador':'No se pudo guardar el video');}}
-function grpEstab(){const R=S.rec,t=S.take,busy=!!S.render,g=el('div',{class:'grp'},el('h3',{text:'Estabilizar con Gyroflow'}));
+function grpEstab(){const R=S.rec,t=S.take,busy=!!S.render,g=el('div',{class:'grp'},el('h3',{text:'Gyroflow'}));
   if(S.track&&S.track.kind==='estab'){g.append(el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/S.track.n*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Analizando: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener')));return g;}
-  if(!t.gf){g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:busy||!!S.track,onclick:analizarMovimiento},'Analizar el movimiento')),el('p',{text:'Usa el análisis óptico de Gyroflow 1.7.1, sin giroscopio: sigue cerca de 1500 puntos de la imagen cuadro a cuadro y de ahí saca cómo giró la cámara. Analiza solo el trim'+(()=>{const q=rango();return q.n<t.N?' ('+q.n+' de '+t.N+' cuadros)':' (ahora, toda la toma: márcalo en la tira para analizar menos)';})()+', con '+GF_COLA+' cuadros de cola.'}));return g;}
+  if(!t.gf){g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:busy||!!S.track,onclick:analizarMovimiento},'Analizar el movimiento')),el('p',{class:'nota',text:(()=>{const q=rango();return q.n<t.N?'Trim: '+q.n+' de '+t.N+' cuadros.':'Toda la toma: '+t.N+' cuadros.';})()}));return g;}
   R.estab=Object.assign({},ESTAB_DEF,R.estab||{});const e=R.estab;
   const zt=()=>{const q=estabW();if(!q)return '';let s='Zoom hasta '+Math.round(q.zmax*100)+' %.';if(q.zmax>q.lim+0.005)s+=' En algunos tramos hace falta más que el límite; ahí la toma se suaviza menos, como en Gyroflow.';if(q.amin<0.98)s+=' En algunos tramos la toma se suelta un poco para no pasar del límite.';return s;};
   const upd=()=>{const x=$('#es-z');if(x)x.textContent=zt();};
@@ -2019,24 +2139,23 @@ function grpEstab(){const R=S.rec,t=S.take,busy=!!S.render,g=el('div',{class:'gr
   const inf=t.gf.info||{},[ga,gb]=gfRango(t),rq=rango(),fuera=rq.ini<ga||rq.fin>gb;
   if(fuera)g.append(el('p',{class:'nota aviso-ia',text:'El trim (cuadros '+rq.ini+'–'+rq.fin+') se sale de lo analizado ('+ga+'–'+gb+'): fuera de ahí la toma no se estabiliza. Analiza de nuevo.'}));
   g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:busy||!!S.track,onclick:()=>{t.gf=null;estabCache=null;try{localStorage.removeItem(gfKey(t));}catch(_){}analizarMovimiento();}},'Analizar de nuevo')),
-    el('p',{text:'Es el método de Gyroflow con sus valores por defecto: suavidad 50 %, zoom dinámico de 4 s y límite de 130 %. Como Gyroflow sin perfil de lente, supone un lente sin distorsión y no corrige el rolling shutter.'+(inf.pares?' Analizado: cuadros '+ga+'–'+gb+' ('+inf.pares+' pares, '+inf.pistas+' puntos seguidos).':'')+' Las capas se quedan donde las pusiste sobre la imagen estabilizada.'}));
+    inf.pares?el('p',{class:'nota',text:'Analizado: cuadros '+ga+'–'+gb+' ('+inf.pares+' pares, '+inf.pistas+' puntos seguidos).'}):null);
   return g;}
 function panelSalida(){const R=S.rec,t=S.take,H=R.historia,sa=R.salida,p=el('div',{class:'pane'}),pr=t.src==='prores',rg=rango(),busy=!!S.render;
   const seg=el('div',{class:'seg',role:'radiogroup','aria-label':'Qué se renderiza'});
   for(const [k,l] of [['historia','Historia 9:16'],['toma','Toma completa']])seg.append(el('button',{role:'radio','aria-checked':sa.formato===k?'true':'false',disabled:busy,onclick:()=>{sa.formato=k;commit();buildPanel();touch('story');}},l));
-  p.append(el('div',{class:'grp'},seg,el('p',{text:sa.formato==='historia'?'Tu toma en 4:3 dentro de 9:16 con el marco blanco detrás y el fondo desenfocado, como en tus historias.':'La toma etalonada con su encuadre original, a resolución completa.'})));
+  p.append(el('div',{class:'grp'},seg));
   if(sa.formato==='historia'){p.append(el('div',{class:'grp'},el('h3',{text:'Fondo y marco'}),
     slider({label:'Desenfoque del fondo',min:30,max:400,step:1,def:110,ticks:6,fmt:v=>v.toFixed(0)+' px',get:()=>+H.desenfoque||110,set:v=>H.desenfoque=v,lvl:'story'}),
     slider({label:'Fondo más oscuro',min:-3,max:0,step:0.05,def:-1.3,zero:0,ticks:6,tone:true,get:()=>H.oscuro==null?-1.3:+H.oscuro,set:v=>H.oscuro=v,lvl:'story'}),
     sw('Marco blanco con movimiento',()=>H.marco!==false,v=>H.marco=v,'story')));}
-  const g=el('div',{class:'grp'},el('h3',{text:'Sale el trim'}),el('p',{text:'Del cuadro '+rg.ini+' al '+rg.fin+': '+rg.n+' cuadros, '+(rg.n/rg.fps).toFixed(1)+' s a '+rg.fps+' cuadros por segundo. El trim se marca en la tira de cuadros, con Entrada y Salida.'}));
+  const g=el('div',{class:'grp'},el('h3',{text:'Sale el trim'}),el('p',{class:'nota',text:'Del cuadro '+rg.ini+' al '+rg.fin+': '+rg.n+' cuadros, '+(rg.n/rg.fps).toFixed(1)+' s a '+rg.fps+' cuadros por segundo.'}));
   if((t.fps||24)>24.5)g.append(sw('Cámara lenta: todos los cuadros a 24 por segundo',()=>!!sa.lenta,v=>sa.lenta=v,null));
   p.append(g);
   const r=el('div',{class:'grp'},el('h3',{text:'Render'}));
   if(!pr){r.append(el('p',{text:'Esta toma de muestra solo trae 3 cuadros. Para renderizar, abre tu toma ProRes desde el nombre de la toma, arriba.'}));if(S.dl)r.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:saveImage},guardarTxt())));}
   else if(busy){r.append(el('div',{class:'prog'},el('i',{id:'rp-bar'})),el('p',{id:'rp-txt',text:S.render.msg}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.render)S.render.stop=true;}},'Detener')));}
-  else{r.append(el('div',{class:'fila'},el('button',{class:'btn pri',onclick:renderSalida},sa.formato==='historia'?'Renderizar historia':'Renderizar toma'),S.dl?el('button',{class:'btn',onclick:saveImage},guardarTxt()):null),
-    el('p',{text:'Se lee el trim a resolución original y se codifica en H.264 aquí mismo. Deja la pantalla encendida mientras termina.'}));}
+  else{r.append(el('div',{class:'fila'},el('button',{class:'btn pri',onclick:renderSalida},sa.formato==='historia'?'Renderizar historia':'Renderizar toma'),S.dl?el('button',{class:'btn',onclick:saveImage},guardarTxt()):null));}
   if(S.video&&!busy){const v=S.video;r.append(el('p',{class:'lectura nota',id:'rp-res',text:v.name+': '+v.W+' × '+v.H+', '+(v.n/v.fps).toFixed(1)+' s, '+(v.size/1048576).toFixed(1)+' MB. Se hizo en '+fmtT(v.secs)+'.'}),
     el('div',{class:'fila'},el('button',{class:'btn',onclick:openVideo},'Ver el video'),S.dl?el('button',{class:'btn pri',onclick:saveVideo},'Guardar video'):null));
     if(!S.dl)r.append(el('p',{text:'Esta vista no deja guardar archivos. Ábrela desde la app de Claude o el navegador para guardar el video.'}));}
@@ -2048,8 +2167,8 @@ async function saveImage(){if(!S.dl||S.render||S.busy)return;try{const sv=storyV
     if(spl!=null&&spl>0&&spl<1){x.fillStyle='#fff';x.fillRect(Math.round(spl*im.w)-Math.max(1,Math.round(im.w/720)),0,2*Math.max(1,Math.round(im.w/720)),im.h);}
     const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));await S.dl.save({filename:(S.take.id.replace(/^(toma|foto):/,'').replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_'))+(sv?'_historia':spl!=null?'_antes_despues':'_mesa')+'.jpg',data:blob});toast('Imagen guardada');}catch(e){if(e&&e.code==='pendiente')toast('Lista: toca «Guardar» arriba de la imagen');else if(!e||e.code!=='declined')toast('No se pudo guardar la imagen');}touch();}
 function buildPanel(){const pn=$('#panel'),st=pn.scrollTop;if(!S.rec||!S.fr||!S.take){pn.replaceChildren();return;}
-  const p=S.tab==='luz'?panelLuz():S.tab==='zonas'?panelZonas():S.tab==='tonos'?panelTonos():S.tab==='bloom'?panelBloom():S.tab==='salida'?panelSalida():panelReceta();pn.replaceChildren(p);pn.scrollTop=st;drawTira();}
-function setTab(t){if(S.tab===t&&window.innerWidth<900){$('#app').classList.toggle('plegado');setTimeout(resize,0);return;}$('#app').classList.remove('plegado');S.tab=t;sesion.set({tab:t});S.pickWB=false;$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));$('#panel').scrollTop=0;buildPanel();setModo();setTimeout(resize,0);}
+  const p=S.tab==='estab'?panelEstab():S.tab==='luz'?panelLuz():S.tab==='zonas'?panelZonas():S.tab==='tonos'?panelTonos():S.tab==='bloom'?panelBloom():S.tab==='salida'?panelSalida():panelReceta();pn.replaceChildren(p);pn.scrollTop=st;drawTira();}
+function setTab(t){if(S.tab===t&&window.innerWidth<900){$('#app').classList.toggle('plegado');setTimeout(resize,0);return;}$('#app').classList.remove('plegado');S.tab=t;proys.set({tab:t});S.pickWB=false;$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));{const b=$('#tabs [data-t="'+t+'"]');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'});}$('#panel').scrollTop=0;buildPanel();setModo();setTimeout(resize,0);}
 
 /* ───────────── regla de zonas ───────────── */
 function buildRuler(){const r=$('#ruler');$$('.zc',r).forEach(n=>n.remove());const c8=c=>'rgb('+c.map(v=>Math.round(clamp(v,0,1)*255)).join(',')+')';
@@ -2063,7 +2182,8 @@ function showProbe(cx,cy){if(S.lost||S.render||storyView())return;const [dx,dy]=
   const ag=$('#aguja'),cells=$$('.zc'),r0=cells[0].getBoundingClientRect(),r1=cells[10].getBoundingClientRect(),rr=$('#ruler').getBoundingClientRect(),x0=r0.left+r0.width/2,x1=r1.left+r1.width/2;ag.style.left=(x0+(x1-x0)*z/10-rr.left)+'px';ag.hidden=false;
   clearTimeout(probeT);probeT=setTimeout(()=>{p.hidden=true;ag.hidden=true;},2600);}
 function pickNeutral(cx,cy){if(storyView())return;const [dx,dy]=c2d(cx,cy),[w,h]=dispSize();if(dx<0||dy<0||dx>=w||dy>=h)return;const f=S.fr,[sx,sy]=d2s(dx,dy).map(Math.floor);let a=[0,0,0],n=0;
-  for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const x=clamp(sx+i,0,f.w-1),y=clamp(sy+j,0,f.h-1),o=4*(y*f.w+x);a[0]+=f.lin[o];a[1]+=f.lin[o+1];a[2]+=f.lin[o+2];n++;}
+  if(f.lin){for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const x=clamp(sx+i,0,f.w-1),y=clamp(sy+j,0,f.h-1),o=4*(y*f.w+x);a[0]+=f.lin[o];a[1]+=f.lin[o+1];a[2]+=f.lin[o+2];n++;}}
+  else{const q=E.readLin(sx-4,sy-4,9,9);if(!q)return;for(let i=0;i<81;i++){a[0]+=q[4*i];a[1]+=q[4*i+1];a[2]+=q[4*i+2];n++;}}
   a=a.map(v=>Math.max(v/n,1e-6));const g=[a[1]/a[0],1,a[1]/a[2]].map(v=>+clamp(v,0.4,2.5).toFixed(3));S.rec.luz.wb=g;S.pickWB=false;touch('mask');commit();buildPanel();setModo();toast('Neutro medido');}
 
 /* ───────────── manijas sobre la imagen ───────────── */
@@ -2908,7 +3028,7 @@ function pararTodo(){for(const k of ['todo','cola','lote','igualar'])if(S[k])S[k
 function verAntesDespues(){S.split=0.5;const b=$('#dividir');if(b)b.setAttribute('aria-pressed','true');touch();}
 async function hacerTodo(o){o=o||{};const t=S.take;if(!t||t.src!=='prores'||S.todo||S.render||S.busy||S.track||S.propBusy)return false;await stopPlay();
   const est=o.estab!=null?!!o.estab:todoEstab(),T=S.todo={tid:t.id,paso:null,hecho:{},nota:{},stop:false,t0:performance.now()},wl=o.cola?null:await pantallaEncendida();
-  if(!o.cola){const p=sesion.get().todo;sesion.set({todo:{tid:t.id,re:p&&!p.cola&&p.tid===t.id&&p.re||0}});}
+  if(!o.cola){const p=S.proy&&S.proy.todo;proys.set({todo:{tid:t.id,re:p&&!p.cola&&p.tid===t.id&&p.re||0}});}
   const ir=k=>{T.paso=k;buildPanel();},fin=(k,v,n)=>{T.hecho[k]=v;if(n)T.nota[k]=n;};let ok=false;
   try{ir('estab');
     if(!est)fin('estab','no','apagado');
@@ -2921,17 +3041,17 @@ async function hacerTodo(o){o=o||{};const t=S.take;if(!t||t.src!=='prores'||S.to
     ir('plan');const r=await proponerAqui({callado:true});if(T.stop||!r)return false;fin('plan','si');
     ir('ver');if(!o.cola)verAntesDespues();fin('ver','si');ok=true;
   }catch(e){console.error(e);}
-  finally{try{if(wl)wl.release();}catch(_){}T.secs=(performance.now()-T.t0)/1000;T.ok=ok;S.todo=null;S.todoUlt=T;if(!o.cola)sesion.set({todo:null});buildPanel();touch();
+  finally{try{if(wl)wl.release();}catch(_){}T.secs=(performance.now()-T.t0)/1000;T.ok=ok;S.todo=null;S.todoUlt=T;if(!o.cola)proys.set({todo:null});buildPanel();touch();
     if(!o.cola)toast(ok?'Listo en '+fmtT(T.secs)+': revisa el antes y después':T.stop?'Detenido':'No se pudo terminar: revisa el paso que quedó marcado');}
   return ok;}
 /* varias tomas: una tras otra, con lo que cada una tenga de trim */
 async function hacerTodoVarias(){const ts=tomasPR();if(ts.length<2||todoActivo()||S.render||S.busy||S.track||S.propBusy)return;await stopPlay();
   const C=S.cola={activa:true,i:0,n:ts.length,res:{},stop:false,t0:performance.now()},wl=await pantallaEncendida();buildPanel();
-  {const p=sesion.get().todo;sesion.set({todo:{cola:true,re:p&&p.cola&&p.re||0}});}
+  {const p=S.proy&&S.proy.todo;proys.set({todo:{cola:true,re:p&&p.cola&&p.re||0}});}
   try{for(const t of ts){if(C.stop)break;C.i++;C.nom=t.nombre;C.res[t.id]='trabajando';if(S.take!==t){await openTake(t);await asentar();}
       const ok=await hacerTodo({cola:true});const U=S.todoUlt;C.res[t.id]=ok?'lista':(C.stop||(U&&U.stop))?'detenida':'no se pudo';if(U&&U.stop)C.stop=true;}}
   catch(e){console.error(e);}
-  finally{try{if(wl)wl.release();}catch(_){}C.secs=(performance.now()-C.t0)/1000;sesion.set({todo:null});
+  finally{try{if(wl)wl.release();}catch(_){}C.secs=(performance.now()-C.t0)/1000;proys.set({todo:null});
     try{if(!C.stop&&S.take!==ts[0])await openTake(ts[0]);if(!C.stop)verAntesDespues();}catch(e){console.error(e);}
     C.activa=false;buildPanel();touch();const n=Object.values(C.res).filter(v=>v==='lista').length;
     toast(C.stop?'Detenido: '+n+' de '+C.n+' tomas listas':n+' de '+C.n+' tomas listas en '+fmtT(C.secs)+'. Revisa cada una; luego iguálalas y saca las historias.');}}
@@ -2978,18 +3098,15 @@ function grpTodo(){const t=S.take;if(!t||t.src!=='prores')return null;const T=S.
       else if(k==='plan'){if(tr)g.append(barra('tk-bar',tr.i/Math.max(tr.n,1)),el('p',{id:'tk-txt',class:'nota',text:'Siguiendo las capas: '+tr.i+' de '+tr.n+' cuadros'}));else g.append(el('p',{id:'pp-txt',class:'nota',text:S.propFase||'Leyendo la toma'}));}}
     if(Lt&&Lt.activa&&S.render)g.append(barra('rp-bar',S.render.i/Math.max(S.render.n,1)),el('p',{id:'rp-txt',class:'nota',text:S.render.i?'Cuadro '+S.render.i+' de '+S.render.n:S.render.msg||'Preparando'}));
     g.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:pararTodo},'Detener')));
-    if(WEBKIT)g.append(el('p',{class:'nota',text:'Deja la mesa abierta mientras trabaja: si cambias de app, Safari la pausa.'}));
     return g;}
   const ocup=!!(S.render||S.busy||S.track||S.propBusy||S.iaBusy);
-  g.append(el('p',{class:'nota',text:'Estabiliza, calcula la profundidad y qué es cada cosa, propone las zonas en toda la toma, las revisa con el motor y te deja el antes y después para tu visto bueno. Lo que ya está hecho para el trim se salta.'}),
-    sw('Estabilizar con Gyroflow',()=>todoEstab(),v=>todoEstab(v)),
+  g.append(sw('Estabilizar con Gyroflow',()=>todoEstab(),v=>todoEstab(v)),
     el('div',{class:'fila'},el('button',{class:'btn pri',disabled:ocup,onclick:()=>hacerTodo()},'Hacer todo'),pr.length>1?el('button',{class:'btn',disabled:ocup,onclick:hacerTodoVarias},'Hacer todo en las '+pr.length+' tomas'):null));
   const U=S.todoUlt;if(U&&U.tid===t.id&&!U.ok){const malos=TODO_P.filter(([k])=>U.hecho[k]==='no'&&k!=='estab').map(([,n])=>n.toLowerCase());if(U.stop||malos.length)g.append(el('p',{class:'nota aviso-ia',text:U.stop?'La última vez se detuvo antes de terminar.':'La última vez no salió: '+malos.join(', ')+'.'}));}
   if(pr.length>1){const lista=el('div',{class:'cola',role:'list','aria-label':'Tomas abiertas'});
     for(const q of pr){const st=C&&C.res&&C.res[q.id],ig=I&&I.res&&I.res.find(r=>r.id===q.id);
       lista.append(el('div',{class:'cola-r'+(q===t?' sel':''),role:'listitem'},el('span',{class:'cola-n',text:q.nombre}),el('span',{class:'cola-e',text:[st,ig&&ig.d?'igualada '+fStop(ig.d):null].filter(Boolean).join(' · ')})));}
-    g.append(lista,el('div',{class:'fila'},el('button',{class:'btn',disabled:ocup,onclick:igualarTomas},'Igualar las tomas'),el('button',{class:'btn',disabled:ocup,onclick:sacarHistorias},'Sacar las '+pr.length+' historias')),
-      el('p',{class:'nota',text:'Igualar lleva el rostro de cada toma a la V y, sin rostro, la clave de la escena a la de las demás, con la exposición general (hasta ±0.4 stops). Las historias salen en 9:16, cada una con su trim.'}));
+    g.append(lista,el('div',{class:'fila'},el('button',{class:'btn',disabled:ocup,onclick:igualarTomas},'Igualar las tomas'),el('button',{class:'btn',disabled:ocup,onclick:sacarHistorias},'Sacar las '+pr.length+' historias')));
     if(I&&I.res&&I.res.length){const tb=el('div',{class:'plan',role:'table','aria-label':'Tomas igualadas'});
       for(const r of I.res)tb.append(el('div',{class:'pl-r',role:'row'},el('span',{role:'cell',class:'pl-n',text:r.nombre+(r.que==='rostro'?' (rostro)':' (escena)')}),el('span',{role:'cell',class:'pl-z',text:zRom(r.z0)+' → '+zRom(r.z1)}),el('span',{role:'cell',class:'pl-s',text:r.d?fStop(r.d):'igual'})));
       g.append(tb);}
@@ -3209,7 +3326,9 @@ const antes=$('#antes'),setBefore=v=>{if(S.before===v)return;S.before=v;antes.se
 antes.addEventListener('pointerdown',e=>{try{antes.setPointerCapture(e.pointerId);}catch(_){}setBefore(true);});for(const t of ['pointerup','pointercancel','lostpointercapture'])antes.addEventListener(t,()=>setBefore(false));
 antes.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setBefore(true);}});antes.addEventListener('keyup',()=>setBefore(false));antes.addEventListener('blur',()=>setBefore(false));
 antes.addEventListener('contextmenu',e=>e.preventDefault());
-$('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);$('#pick').addEventListener('click',openSheet);$('#cerrar').addEventListener('click',closeSheet);$('#hoja').addEventListener('click',e=>{if(e.target.id==='hoja')closeSheet();});
+$('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);$('#pick').addEventListener('click',openSheet);$('#proyectos').addEventListener('click',openProys);$('#ayuda-b').addEventListener('click',openAyuda);$('#ay-cerrar').addEventListener('click',closeAyuda);$('#ayuda').addEventListener('click',e=>{if(e.target.id==='ayuda')closeAyuda();});
+$('#pj-crear').addEventListener('click',crearProyecto);$('#pj-nom').addEventListener('keydown',e=>{if(e.key==='Enter')crearProyecto();});$('#pj-cerrar').addEventListener('click',closeProys);$('#proys').addEventListener('click',e=>{if(e.target.id==='proys'&&S.proy)closeProys();});
+$('#pj-importar').addEventListener('click',()=>$('#filep').click());$('#filep').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importarProyecto(f);});$('#cerrar').addEventListener('click',closeSheet);$('#hoja').addEventListener('click',e=>{if(e.target.id==='hoja')closeSheet();});
 $('#cargar').addEventListener('click',()=>$('#file').click());$('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)loadFile(f);});
 $('#vid-x').addEventListener('click',closeVideo);
 $('#dividir').addEventListener('click',()=>{S.split=S.split==null?0.5:null;$('#dividir').setAttribute('aria-pressed',S.split==null?'false':'true');touch();buildPanel();});
@@ -3219,8 +3338,8 @@ function guardarTxt(){return S.split!=null&&!storyView()?'Guardar antes y despu�
   for(const ev of ['pointerup','pointercancel'])h.addEventListener(ev,()=>{dg=false;});
   h.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!d)return;e.preventDefault();S.split=clamp((S.split||0.5)+d*0.02,0.02,0.98);touch();});}
 $('#abrir').addEventListener('click',()=>$('#filev').click());$('#filev').addEventListener('change',e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length>1)abrirVarias(fs);else if(fs[0])openProres(fs[0]);});
-D.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#hoja').hidden)closeSheet();if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();if(e.shiftKey)redo();else undo();}if((e.metaKey||e.ctrlKey)&&e.key==='y'){e.preventDefault();redo();}
-  const tg=e.target,typing=tg&&(tg.closest&&tg.closest('input,textarea,select,[role=slider],button,[contenteditable]'));if(typing||e.metaKey||e.ctrlKey||e.altKey||!$('#hoja').hidden||!S.take)return;
+D.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#ayuda').hidden)closeAyuda();else if(!$('#proys').hidden&&S.proy)closeProys();else if(!$('#hoja').hidden)closeSheet();}if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();if(e.shiftKey)redo();else undo();}if((e.metaKey||e.ctrlKey)&&e.key==='y'){e.preventDefault();redo();}
+  const tg=e.target,typing=tg&&(tg.closest&&tg.closest('input,textarea,select,[role=slider],button,[contenteditable]'));if(typing||e.metaKey||e.ctrlKey||e.altKey||!$('#hoja').hidden||!$('#proys').hidden||!$('#ayuda').hidden||!S.take)return;
   if(e.key===' '&&!S.take.lista){e.preventDefault();if(S.play)stopPlay();else startPlay();}
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stopPlay();stepFrame(e.key==='ArrowLeft'?-1:1);}});
 new ResizeObserver(resize).observe(stage);
@@ -3247,13 +3366,15 @@ async function lutDePng(buf){const png=await decodePNG(buf);if(png.w*png.h!==65*
 /* con el LUT listo: zonas, regla y la última toma de muestra; la mesa sola no trae tomas y espera a que abras una */
 async function arranca(hot){hot=hot||{};S.arrancado=true;buildZones();E.setLut();buildRuler();
   let man=null;if(!SOLA)man=JSON.parse(new TextDecoder().decode(await getBuf('cuadros/manifest.json')));S.manifest=man||{};S.takes=((man&&man.tomas)||[]).map(pngTake);
-  const se=hot.id?null:await restaurarSesion(),act=se&&se.act;
-  if(act&&/^toma:/.test(act)&&!S.takes.some(q=>q.id===act)){S.ready=true;seguiasCon(act);return;}
-  const last=hot.id||act||store.last(),m=S.takes.find(q=>q.id===last)||S.takes[0];
-  if(!m){if(!SOLA)throw new Error('sin cuadros');S.ready=true;vacio();return;}
-  await openTake(m,hot.id===m.id?hot.n:null,hot.rec&&hot.id===m.id?hot.rec:null);const tab=hot.tab||(se&&se.tab);if(tab&&tab!==S.tab)setTab(tab);S.ready=true;reanudarTodo(se);}
-function vacio(){aviso('Tiferet',el('span',{},'Abre una toma ProRes o una foto para empezar. Todo se queda en este aparato. En el iPhone elige la toma desde Archivos: desde Fotos, iOS puede convertirla.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},'Abrir una toma ProRes'),el('button',{class:'btn',onclick:()=>$('#file').click()},'Cargar una foto')),true);}
-function pedirLut(){aviso('Falta el LUT de copia',el('span',{},'La mesa enseña la imagen a través de tu LUT de copia: un .cube 3D que espera Apple Log (Rec.2020). Cárgalo una vez y se queda guardado en este aparato.',el('br'),el('button',{class:'btn pri',onclick:()=>$('#filel').click()},'Cargar el LUT (.cube)')),true);}
+  const o=proys.all();
+  if(hot.id){if(o.abierto)S.proy=proys.get(o.abierto);asegurarProyecto();const m=S.takes.find(q=>q.id===hot.id)||S.takes[0];
+    if(m){await openTake(m,hot.n,hot.rec||null);if(hot.tab&&hot.tab!==S.tab)setTab(hot.tab);}S.ready=true;return;}
+  if(!SOLA){S.proy=(o.abierto&&proys.get(o.abierto))||null;asegurarProyecto();const d=pjData();S.takes=S.takes.concat((S.proy.tomas||[]).map(q=>offlineDe(q,d.mini[q.id])));
+    const m=S.takes.find(q=>q.id===S.proy.act&&!q.offline)||S.takes.find(q=>!q.offline);if(!m)throw new Error('sin cuadros');
+    await openTake(m);if(S.proy.tab&&S.proy.tab!==S.tab)setTab(S.proy.tab);S.ready=true;return;}
+  S.ready=true;vacio();if(o.lista.length)openProys();}
+function vacio(){aviso('Tiferet',el('span',{},el('button',{class:'btn pri',onclick:()=>$('#filev').click()},'Abrir una toma ProRes'),el('button',{class:'btn',onclick:()=>$('#file').click()},'Cargar una foto')),true);}
+function pedirLut(){aviso('Falta el LUT de copia',el('span',{},el('button',{class:'btn pri',onclick:()=>$('#filel').click()},'Cargar el LUT (.cube)')),true);}
 async function cargarLut(file){try{const buf=await file.arrayBuffer(),u=new Uint8Array(buf),L=(u[0]===0x89&&u[1]===0x50)?await lutDePng(buf):parseCube(new TextDecoder().decode(buf));
     LUT=L;S.lut={nombre:file.name,propio:true};await IDB.put('mapas','lut:actual',{nombre:file.name,entrada:'applelog',data:L.buffer.slice(0)});
     if(!S.arrancado){aviso(null);await arranca({});}else{buildZones();E.setLut();buildRuler();E.dirty('all');buildPanel();touch();}
@@ -3267,7 +3388,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(e&&e.name==='NotAllowedError'){S.pend=file;const b=$('#pend');b.textContent='Guardar '+filename;b.hidden=false;const x=new Error('pendiente');x.code='pendiente';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={S,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,sesion,copias,TDB,copiaCola:()=>copiaCola,ready:()=>S.ready};
+window.__mesa={S,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
