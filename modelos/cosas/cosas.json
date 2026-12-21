@@ -1,5 +1,5 @@
 {
- "version": "cosas-q8-1",
+ "version": "cosas-q8-2",
  "modelo": "DINOv2 ViT-S/14 + ADE20K multiescala, 8 bits",
  "salida": "prob",
  "pesos": [
@@ -14,26 +14,26 @@
   "504x378": {
    "archivo": "cosas_504x378.onnx",
    "png": true,
-   "bytes": 1285135,
-   "pngbytes": 1097014
+   "bytes": 1288135,
+   "pngbytes": 1097111
   },
   "378x504": {
    "archivo": "cosas_378x504.onnx",
    "png": true,
-   "bytes": 1285142,
-   "pngbytes": 1097030
+   "bytes": 1288142,
+   "pngbytes": 1097114
   },
   "504x280": {
    "archivo": "cosas_504x280.onnx",
    "png": true,
-   "bytes": 1285142,
-   "pngbytes": 1097038
+   "bytes": 1288142,
+   "pngbytes": 1097126
   },
   "280x504": {
    "archivo": "cosas_280x504.onnx",
    "png": true,
-   "bytes": 1285142,
-   "pngbytes": 1097037
+   "bytes": 1288142,
+   "pngbytes": 1097129
   }
  },
  "clases": [
@@ -48,6 +48,11 @@
   "pared",
   "vegetacion",
   "exterior",
+  "vehiculo",
+  "animal",
+  "objetos",
+  "mesa",
+  "asiento",
   "otros"
  ],
  "nombres": [
@@ -62,6 +67,11 @@
   "Paredes",
   "Vegetaci\u00f3n",
   "Edificios y paisaje",
+  "Veh\u00edculos",
+  "Animales",
+  "Objetos",
+  "Mesas y barras",
+  "Sillas y bancas",
   "Otros"
  ],
  "parche": 14

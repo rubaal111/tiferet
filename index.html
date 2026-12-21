@@ -65,6 +65,8 @@ button:disabled{opacity:.38;cursor:default}
 .pick svg{flex:none;opacity:.7}
 .marca-b{width:auto;padding:0 var(--s1)}
 .marca-b .marca{display:block;width:26px;height:26px}
+.onda-cv{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;background:#000;touch-action:none;margin:6px 0}
+.onda .seg{display:flex;gap:6px;margin:6px 0}.onda .seg .btn{flex:1}
 /* proyectos: 8 dentro de una fila, 13 entre la lista y lo demás; miniatura 89 × 55 */
 .pj-nuevo input,.pj-acc input{flex:1;min-width:0;height:34px;padding:0 var(--s3);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--r3);font:400 var(--t1) var(--f-ui);-webkit-user-select:text;user-select:text}
 .pj-nuevo input::placeholder{color:var(--mute)}
@@ -1158,7 +1160,7 @@ const fxListo=()=>!!(CGX_PARAM&&CGX_PUENTE_B64&&CGX_GRANO);
 function fxCargaDatos(d){CGX_PARAM=d.param;CGX_PUENTE_B64=d.puente;CGX_GRANO=d.grano;}
 
 const SH={
-msum:G_GUIDE+`uniform sampler2DArray uPoly; uniform vec2 uSrc,uSz; uniform int uN,uNP; uniform vec4 uA[24]; uniform vec4 uB[24]; uniform float uPS[${MAXP}]; out vec4 o;
+msum:G_GUIDE+`uniform sampler2DArray uPoly; uniform sampler2D uOnda; uniform vec2 uSrc,uSz; uniform int uN,uNP; uniform vec4 uA[24]; uniform vec4 uB[24]; uniform float uPS[${MAXP}]; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec2 p=vec2(ip); float LS=max(uSz.x,uSz.y); float I=guideI(ip);
   float d=length(vec2(p.x-uSrc.x,(p.y-uSrc.y)*1.3))/LS; float field=exp(-d/0.4); float s=0.;
   for(int k=0;k<uN;k++){ vec4 a=uA[k],b=uB[k]; int t=int(a.x+.5); float m=0.;
@@ -1170,6 +1172,7 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec2 p=vec2(ip); float LS=max(uSz.
     else if(t==6){ float c=a.z<.5?p.x:p.y; float q=(c-b.x)/b.y; m=a.y*exp(-.5*q*q); }
     else if(t==7){ float dd=length((p-b.xy)/b.zw); m=a.y*sstep((1.+a.z-dd)/a.z); }
     else if(t==8){ float z=I*15.-4.,c=a.z<.5?p.x:p.y,lim=abs(b.w-b.z)<.5?1.:sstep((c-b.z)/(b.w-b.z)); m=a.y*sstep((z-b.x)/max(b.y-b.x,1e-3))*lim; }
+    else if(t==9){ float c=a.z<.5?p.x:p.y,du=b.z-b.y,u=clamp((c-b.y)/(abs(du)<1e-6?1e-6:du),0.,1.),z=clamp(I*15.-4.+a.w,0.,10.); m=a.y*texture(uOnda,vec2((u*15.+.5)/16.,(b.x+z+.5)*b.w)).r; }
     s+=m; }
   for(int k=0;k<uNP;k++) s+=uPS[k]*texelFetch(uPoly,ivec3(ip,k),0).r;
   o=vec4(s,I,I*s,I*I); }`,
@@ -1466,8 +1469,11 @@ function makeEngine(cv){
      por el mismo filtro guiado; usa las formas y mapas que la pasada normal acaba de dejar listas */
   function runMask(only){const solo=only!=null,{mw,mh}=F,g=totalGain(R.luz),gk=g.map(v=>v.toFixed(5)).join();
     const A=new Float32Array(96),B=new Float32Array(96),PS=new Float32Array(NP);let n=0,PSolo=-1;const polys=[];
-    const put=(t,s,a,b,c,d,e,f)=>{if(n>=24)return;A.set([t,s||0,a||0,0],4*n);B.set([b||0,c||0,d||0,e||0],4*n);n++;};
-    const caps=R.capas||[];
+    const put=(t,s,a,b,c,d,e,f,w)=>{if(n>=24)return;A.set([t,s||0,a||0,w||0],4*n);B.set([b||0,c||0,d||0,e||0],4*n);n++;};
+    const caps=R.capas||[],ondas=caps.filter(c=>c.t==='onda'&&c.on!==false&&Array.isArray(c.g)&&c.g.length===ONDA_NX*ONDA_NZ).slice(0,ONDA_MAX);
+    if(!T.onda)T.onda=tex(ONDA_NX,ONDA_NZ*ONDA_MAX,'f16',new Float32Array(ONDA_NX*ONDA_NZ*ONDA_MAX*4),gl.LINEAR);
+    if(ondas.length){const buf=new Float32Array(ONDA_NX*ONDA_NZ*ONDA_MAX*4);ondas.forEach((c,k)=>c.g.forEach((v,j)=>{buf[4*(k*ONDA_NX*ONDA_NZ+j)]=clamp(+v||0,-3,3);}));
+      gl.bindTexture(gl.TEXTURE_2D,T.onda.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,ONDA_NX,ONDA_NZ*ONDA_MAX,gl.RGBA,gl.FLOAT,buf);}
     for(let ci=0;ci<caps.length;ci++){const c=caps[ci];if(c.on===false)continue;const yo=ci===only,s=solo?(yo?1:0):(+c.s||0);
       if(solo&&!yo&&c.t!=='forma'&&c.t!=='mapa')continue;
       if(c.t==='vineta')put(1,s);else if(c.t==='bordes')put(2,s);else if(c.t==='campo')put(3,s);else if(c.t==='sombra')put(4,s);
@@ -1475,12 +1481,13 @@ function makeEngine(cv){
       else if(c.t==='banda')put(6,s,c.eje==='y'?1:0,c.c,Math.max(c.sig,1));
       else if(c.t==='elipse')put(7,s,Math.max(c.pluma==null?0.8:c.pluma,0.02),c.c[0],c.c[1],Math.max(c.r[0],1),Math.max(c.r[1],1));
       else if(c.t==='clave'){const lim=c.u0!=null&&c.u1!=null;put(8,s,c.eje==='x'?0:1,+c.desde,+c.hasta,lim?+c.u0:0,lim?+c.u1:0);}
+      else if(c.t==='onda'){const k=ondas.indexOf(c);if(k>=0)put(9,s,c.eje==='y'?1:0,k*ONDA_NZ,+c.u0,+c.u1,1/(ONDA_NZ*ONDA_MAX),0,+R.luz.ev||0);}
       else if(c.t==='forma'&&c.pts&&c.pts.length>=3&&polys.length<NP){polys.push(c);if(yo)PSolo=polys.length-1;}
       else if(c.t==='mapa'&&MAPS[c.mapa]&&polys.length<NP){polys.push(c);if(yo)PSolo=polys.length-1;}}
     if(solo){if(PSolo>=0)PS[PSolo]=1;}
     else{polys.forEach((c,k)=>{const key=c.t==='mapa'?JSON.stringify([c.mapa,+c.desde,+c.hasta,R._n||0])+wkey:JSON.stringify(c.pts);if(!slots[k]||slots[k].key!==key){if(c.t==='mapa')updateMapa(k,c,g);else updatePoly(k,c.pts,g);slots[k]={key,gk};}PS[k]=+c.s||0;});
     gainKey=gk;}const dst=solo?T.mk:T.st;const src=R.luz.fuente||[mw/2,mh/2];
-    use(P.msum,fb(T.mA),mw,mh);guideU(g);tx('uPoly',tPoly,gl.TEXTURE_2D_ARRAY);f2('uSrc',src[0],src[1]);f2('uSz',mw,mh);i1('uN',n);i1('uNP',polys.length);
+    use(P.msum,fb(T.mA),mw,mh);guideU(g);tx('uPoly',tPoly,gl.TEXTURE_2D_ARRAY);tx('uOnda',T.onda);f2('uSrc',src[0],src[1]);f2('uSz',mw,mh);i1('uN',n);i1('uNP',polys.length);
     gl.uniform4fv(cur.l('uA'),A);gl.uniform4fv(cur.l('uB'),B);gl.uniform1fv(cur.l('uPS'),PS);draw();
     if(F32){box(T.mA,T.mB,1,0,12);box(T.mB,T.mA,0,1,12);
       use(P.gfab,fb(T.mB),mw,mh);tx('uT',T.mA);f1('uEps',R.geps||3e-4);draw();
@@ -1803,6 +1810,53 @@ function redo(){if(!S.fut.length||S.render)return;const j=S.fut.pop();S.hist.pus
 function applyRec(r,keepHist){S.rec=norm(r);if(!S.rec.luz.fuente&&S.fr)S.rec.luz.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));
   if(S.sel>=S.rec.capas.length)S.sel=-1;E.setRecipe(viewRec());E.dirty('all');buildPanel();touch();if(!keepHist){S.hist=[];S.fut=[];commit();}}
 
+/* ───────────── la capa «onda» (forma de onda): la forma de onda de la toma (zona contra lugar, de lado o de arriba abajo) y se pinta encima
+   para bajar o subir solo esas zonas en ese lado del cuadro, suave. Es dodge & burn como ganancia: una rejilla de 16 lugares × 11 zonas
+   con interpolación bilineal; la llave es la zona de la escena con la exposición general (antes de las capas); pasa por el mismo filtro
+   guiado que las demás. Espejo en tools/ref.py ───────────── */
+const ONDA_NX=16,ONDA_NZ=11,ONDA_MAX=4;
+/* el eje de la capa en la máscara (como la rampa): de lado (izquierda a derecha de la imagen derecha) o de arriba abajo */
+function ondaEje(c,hor){const f=S.fr,k=f.mw/f.w,vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,dh=vert?f.w:f.h,a=hor?d2s(0,dh/2):d2s(dw/2,0),b=hor?d2s(dw,dh/2):d2s(dw/2,dh),eje=(hor!==swap())?'x':'y',i=eje==='x'?0:1;
+  c.eje=eje;c.u0=+(a[i]*k).toFixed(1);c.u1=+(b[i]*k).toFixed(1);c.hor=!!hor;}
+function ondaNueva(){const c={t:'onda',n:'Onda',g:new Array(ONDA_NX*ONDA_NZ).fill(0),s:1};ondaEje(c,true);return c;}
+const ondaVal=c=>{let v=0;for(const q of c.g||[])if(Math.abs(q)>Math.abs(v))v=+q;return v*(c.s==null?1:+c.s);};
+/* la forma de onda: la escena con la exposición general (lo que lee la llave, gris) y cómo queda con todo (blanca) */
+function ondaDatos(c){const hor=c.hor!==false,Rj=planRejilla(4),{Gw,Gh,D}=Rj,NB=Math.min(160,hor?Gw:Gh),NZ=101,inp=new Float32Array(NB*NZ),out=new Float32Array(NB*NZ);
+  for(let i=0;i<Gw*Gh;i++){const x=i%Gw,y=(i-x)/Gw,u=hor?(x+.5)/Gw:(y+.5)/Gh,b=Math.min(NB-1,Math.floor(u*NB)),z=Math.round(clamp(D[i],0,10)*10);inp[z*NB+b]++;}
+  if(E&&!S.lost){const f=S.fr,st=Math.max(4,Math.round(f.w/240)),Z=E.zones(st);if(Z){const sw=Math.floor(f.w/st),sh=Math.floor(f.h/st),vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,dh=vert?f.w:f.h;
+    for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const d=s2d((i+.5)*st,(j+.5)*st),u=hor?d[0]/dw:d[1]/dh,b=clamp(Math.floor(u*NB),0,NB-1),z=Math.round(clamp(Z.a[4*(j*sw+i)+3],0,10)*10);out[z*NB+b]++;}}}
+  return {NB,NZ,inp,out,n:Gw*Gh/NB};}
+function ondaDibuja(cv,c,dat){const W=cv.width,H=cv.height,x=cv.getContext('2d'),g=c.g,k=c.s==null?1:+c.s,im=x.createImageData(W,H),px=im.data,ZT=10;
+  for(let y=0;y<H;y++){const z=clamp(ZT*(1-(y+.5)/H),0,10),j0=Math.floor(z),j1=Math.min(j0+1,10),fz=z-j0;
+    for(let xx=0;xx<W;xx++){const u=(xx+.5)/W*(ONDA_NX-1),i0=Math.floor(u),i1=Math.min(i0+1,ONDA_NX-1),fu=u-i0,v=k*((g[j0*ONDA_NX+i0]*(1-fu)+g[j0*ONDA_NX+i1]*fu)*(1-fz)+(g[j1*ONDA_NX+i0]*(1-fu)+g[j1*ONDA_NX+i1]*fu)*fz),
+      a=Math.min(1,Math.abs(v)/1.2),o=4*(y*W+xx);px[o]=v<0?40*a:120*a;px[o+1]=v<0?70*a:70*a;px[o+2]=v<0?150*a:20*a;px[o+3]=255;}}
+  if(dat){const {NB,NZ,inp,out,n}=dat,cw=W/NB,ch=H/(NZ-1),pinta=(A,col,k)=>{for(let z=0;z<NZ;z++)for(let b=0;b<NB;b++){const q=A[z*NB+b];if(!q)continue;const a=Math.min(1,Math.sqrt(q/n)*k),o0=Math.floor(b*cw),o1=Math.max(o0+1,Math.floor((b+1)*cw)),y0=Math.max(0,Math.floor(H-(z+0.5)*ch)),y1=Math.min(H,Math.ceil(H-(z-0.5)*ch));
+      for(let Y=y0;Y<y1;Y++)for(let xx=o0;xx<o1&&xx<W;xx++){const o=4*(Y*W+xx);px[o]=Math.min(255,px[o]+col[0]*a);px[o+1]=Math.min(255,px[o+1]+col[1]*a);px[o+2]=Math.min(255,px[o+2]+col[2]*a);}}};
+    pinta(inp,[60,70,90],1.1);pinta(out,[255,232,190],1.6);}
+  x.putImageData(im,0,0);const fs=Math.round(H/15);x.font=fs+'px sans-serif';x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=1;
+  for(let z=0;z<=10;z++){const y=Math.round(H*(1-z/ZT))+.5;x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();}
+  for(let z=1;z<=9;z+=2){const y=Math.round(H*(1-z/ZT)),tw=x.measureText(ROM[z]).width;x.fillStyle='rgba(0,0,0,0.65)';x.fillRect(2,y-fs*0.5-3,tw+8,fs+4);x.fillStyle='rgba(255,255,255,0.8)';x.fillText(ROM[z],6,y+fs*0.35);}}
+function ondaPinta(c,u,z,o){const su=[0.05,0.09,0.15][o.tam],sz=[0.6,1.0,1.5][o.tam],T=o.modo==='baja'?-o.amt:o.modo==='sube'?o.amt:0;
+  for(let j=0;j<ONDA_NZ;j++)for(let i=0;i<ONDA_NX;i++){const du=(i/(ONDA_NX-1)-u)/su,dz=(j-z)/sz,w=Math.exp(-0.5*(du*du+dz*dz));if(w<0.02)continue;const k=j*ONDA_NX+i;c.g[k]=+(c.g[k]+(T-c.g[k])*Math.min(1,0.35*w)).toFixed(3);}}
+function ondaSuaviza(c){const g=c.g.slice(),o=[];for(let j=0;j<ONDA_NZ;j++)for(let i=0;i<ONDA_NX;i++){let a=0,w=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const J=j+dj,I=i+di;if(J<0||I<0||J>=ONDA_NZ||I>=ONDA_NX)continue;const q=(dj||di)?(dj&&di?0.5:1):2;a+=q*g[J*ONDA_NX+I];w+=q;}o.push(+(a/w).toFixed(3));}c.g=o;}
+function ondaEditor(c){S.ondaO=S.ondaO||{modo:'baja',amt:0.4,tam:1};const o=S.ondaO,box=el('div',{class:'onda'}),cv=el('canvas',{class:'onda-cv','aria-label':'Forma de onda: pinta para bajar o subir esas zonas'}),hor=c.hor!==false;
+  let dat=null,raf=0,act=false;const W=640,H=360;cv.width=W;cv.height=H;
+  const dib=()=>{raf=0;ondaDibuja(cv,c,dat);},pide=()=>{if(!raf)raf=requestAnimationFrame(dib);},lee=()=>{try{dat=ondaDatos(c);}catch(e){console.warn('onda',e);}pide();};
+  const pos=e=>{const r=cv.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width,0,1),clamp(10*(1-(e.clientY-r.top)/r.height),0,10)];};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();act=true;try{cv.setPointerCapture(e.pointerId);}catch(_){}const [u,z]=pos(e);ondaPinta(c,u,z,o);touch('mask');pide();});
+  cv.addEventListener('pointermove',e=>{if(!act)return;e.preventDefault();const [u,z]=pos(e);ondaPinta(c,u,z,o);touch('mask');pide();});
+  const fin=()=>{if(!act)return;act=false;commit();const r=$$('.capa')[S.sel];if(r){const v=ondaVal(c),q=r.querySelector('.cv');q.textContent=fStop(v);q.className='cv '+(v>0?'d':v<0?'b':'');}setTimeout(lee,120);};
+  cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
+  const seg=(op,k)=>el('div',{class:'seg',role:'radiogroup'},...op.map(([v,t])=>el('button',{class:'btn'+(o[k]===v?' sel':''),role:'radio','aria-checked':o[k]===v?'true':'false',onclick:ev=>{o[k]=v;ev.currentTarget.parentNode.querySelectorAll('button').forEach(b=>{const s_=b===ev.currentTarget;b.classList.toggle('sel',s_);b.setAttribute('aria-checked',s_?'true':'false');});}},t)));
+  box.append(el('p',{class:'nota',text:'Gris: la escena con la exposición general (lo que lee esta capa). Blanca: cómo queda con todo. Pinta encima para bajar o subir esas zonas en ese '+(hor?'lado del cuadro (izquierda a derecha)':'lugar (arriba abajo)')+'.'}),cv,
+    seg([['baja','Bajar'],['sube','Subir'],['borra','Borrar']],'modo'),
+    slider({label:'Cuánto',min:0.1,max:1.2,step:0.05,def:0.4,fmt:fStop,get:()=>o.amt,set:v=>o.amt=v}),
+    seg([[0,'Pincel fino'],[1,'Medio'],[2,'Ancho']],'tam'),
+    slider({label:'Fuerza de la capa',min:0,max:2,step:0.05,def:1,fmt:fX,get:()=>c.s==null?1:+c.s,set:v=>c.s=v,lvl:'mask',after:()=>pide()}),
+    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{ondaSuaviza(c);touch('mask');commit();setTimeout(lee,120);}},'Suavizar'),
+      el('button',{class:'btn',onclick:()=>{c.g=new Array(ONDA_NX*ONDA_NZ).fill(0);touch('mask');commit();setTimeout(lee,120);}},'Limpiar'),
+      el('button',{class:'btn',onclick:()=>{ondaEje(c,!hor);c.g=new Array(ONDA_NX*ONDA_NZ).fill(0);touch('mask');commit();buildPanel();}},hor?'De arriba abajo':'De lado')));
+  setTimeout(lee,30);return box;}
 /* ───────────── cuadros clave: elipses y formas que se mueven de un cuadro a otro (interpolación lineal, como el motor) ───────────── */
 const lerp=(a,b,t)=>a+(b-a)*t,anim=c=>!!(c.kf&&c.kf.length),ride=c=>!!(c.ride&&c.ride.length);
 function rideAt(rd,n){if(rd.length===1||n<=rd[0].n)return +rd[0].d;const L=rd[rd.length-1];if(n>=L.n)return +L.d;let j=1;while(rd[j].n<n)j++;const a=rd[j-1],b=rd[j];return lerp(+a.d,+b.d,(n-a.n)/Math.max(b.n-a.n,1));}
@@ -2035,15 +2089,16 @@ const ICON={mapa:'<rect x="2.5" y="4" width="13" height="10" rx="1" fill="none" 
   vineta:'<rect x="2.5" y="4" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><ellipse cx="9" cy="9" rx="4" ry="3" fill="none" stroke="currentColor" stroke-width="1"/>',
   bordes:'<rect x="2.5" y="4" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="2.4"/>',campo:'<circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.5 1.5M12.5 12.5L14 14M14 4l-1.5 1.5M5.5 12.5L4 14" stroke="currentColor" stroke-width="1.2"/>',
   sombra:'<circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 3a6 6 0 000 12z" fill="currentColor"/>',
+  onda:'<path d="M2 9c1.5 0 1.5-5 3-5s1.5 9 3 9 1.5-7 3-7 1.5 4 3 4 1.2-2 2-2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
   clave:'<path d="M2.5 14.5h13" stroke="currentColor" stroke-width="1.4"/><path d="M3 14.5C6 14.5 7 5 9.5 5s3.5 9.5 5.5 9.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 5v9.5" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.5"/>',
   ojo:'<path d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="9" cy="9" r="2.2" fill="currentColor"/>',
   ojoNo:'<path d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".45"/><path d="M3 15L15 3" stroke="currentColor" stroke-width="1.4"/>'};
 const svgI=k=>{const s=D.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',18);s.setAttribute('height',18);s.setAttribute('viewBox','0 0 18 18');s.setAttribute('aria-hidden','true');s.innerHTML=ICON[k];return s;};
-const NOMBRE={mapa:'Mapa',elipse:'Elipse',rampa:'Rampa',banda:'Banda',forma:'Forma',vineta:'Viñeta',bordes:'Bordes',campo:'Luz desde la fuente',sombra:'Sombra lejos de la fuente',clave:'Lo claro'};
+const NOMBRE={mapa:'Mapa',elipse:'Elipse',rampa:'Rampa',banda:'Banda',forma:'Forma',vineta:'Viñeta',bordes:'Bordes',campo:'Luz desde la fuente',sombra:'Sombra lejos de la fuente',clave:'Lo claro',onda:'Onda'};
 /* «Lo claro» solo en la parte de arriba de la imagen derecha: pesa 1 de y1 hacia arriba y 0 de y0 hacia abajo (fracciones del alto) */
 function limArriba(c,y0,y1){const f=S.fr,k=f.mw/f.w,vert=f.rot===90||f.rot===270,dw=vert?f.h:f.w,dh=vert?f.w:f.h,a=d2s(dw/2,y0*dh),b=d2s(dw/2,y1*dh),eje=swap()?'x':'y',i=eje==='x'?0:1;
   c.eje=eje;c.u0=Math.round(a[i]*k-0.5);c.u1=Math.round(b[i]*k-0.5);}
-const capaVal=c=>c.t==='rampa'?(Math.abs(c.s1)>=Math.abs(c.s0)?c.s1:c.s0):(+c.s||0);
+const capaVal=c=>c.t==='rampa'?(Math.abs(c.s1)>=Math.abs(c.s0)?c.s1:c.s0):c.t==='onda'?ondaVal(c):(+c.s||0);
 function panelEstab(){const p=el('div',{class:'pane'}),t=S.take;
   p.append(t&&t.src==='prores'?grpEstab():el('div',{class:'grp'},el('h3',{text:'Gyroflow'}),el('p',{class:'nota',text:'Solo para tomas ProRes.'})));return p;}
 function panelLuz(){const L=S.rec.luz,p=el('div',{class:'pane'}),t=S.take;
@@ -2074,6 +2129,7 @@ function addLayer(t){const R=S.rec,f=S.fr,[cx,cy]=c2m(CW/2,CH/2),x=clamp(Math.ro
   if(t==='elipse')c={t,c:[x,y],r:[r,r],s:0.3,pluma:0.8};
   else if(t==='rampa'){const eje=vert?'x':'y',n=eje==='x'?f.mw:f.mh;c={t,eje,u0:Math.round(n*0.4),u1:0,s0:0,s1:-0.4};}
   else if(t==='banda'){const eje=vert?'x':'y';c={t,eje,c:eje==='x'?x:y,sig:60,s:0.25};}
+  else if(t==='onda'){if(R.capas.filter(q=>q.t==='onda').length>=ONDA_MAX){toast('Caben hasta '+ONDA_MAX+' capas de onda por cuadro');return;}c=ondaNueva();}
   else if(t==='forma')c={t,pts:[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]],s:0.3};
   else if(t==='vineta')c={t,s:-0.3};else if(t==='bordes')c={t,s:-0.2};else if(t==='campo')c={t,s:0.3};else if(t==='clave')c={t,desde:6.5,hasta:7.5,s:-0.5};else c={t,s:-0.2};
   R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();}
@@ -2138,7 +2194,7 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     const lim=(c.t==='vineta'||c.t==='bordes'||c.t==='sombra')?0.8:c.t==='campo'?1:1.6;
     const amt=(lab,k)=>slider({label:lab,min:-lim,max:lim,step:0.01,def:0,ticks:8,tone:true,get:()=>+c[k]||0,set:v=>c[k]=v,lvl:'mask',after});
     if(c.t==='rampa'){ed.append(amt('Donde empieza','s0'),amt('Donde termina','s1'),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.u0=Math.round(c.u0*n1/n0);c.u1=Math.round(c.u1*n1/n0);touch('mask');commit();}},'Girar la rampa')));}
-    else{ed.append(amt('Exposición de esta capa','s'));
+    else{if(c.t==='onda')ed.append(ondaEditor(c));else ed.append(amt('Exposición de esta capa','s'));
       if(c.t==='elipse')ed.append(slider({label:'Pluma',min:0.1,max:2,step:0.01,def:0.8,fmt:fX,get:()=>c.pluma==null?0.8:c.pluma,set:v=>c.pluma=v,lvl:'mask'}));
       if(c.t==='banda')ed.append(slider({label:'Ancho',min:8,max:400,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>c.sig,set:v=>c.sig=v,lvl:'mask'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.c=Math.round(c.c*n1/n0);touch('mask');commit();}},'Girar la banda')));
       if(c.t==='clave')ed.append(slider({label:'Desde la zona',min:0,max:10,step:0.1,def:6.5,ticks:10,fmt:zRom,get:()=>+c.desde,set:v=>c.desde=v,lvl:'mask'}),
@@ -2167,7 +2223,7 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     if(tr)p.append(el('div',{class:'grp'},el('h3',{text:'Siguiendo el movimiento'}),el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/S.track.n*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Siguiendo '+S.track.k+' capas: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener'))));
     else if(libres.length>1&&!S.track)p.append(el('div',{class:'grp'},el('div',{class:'fila'},el('button',{class:'btn',disabled:!!S.render,onclick:()=>seguirVarias(libres)},'Que '+(libres.length===2?'las 2':'las '+libres.length)+' elipses y formas sigan el movimiento'))));}
   p.append(grpMapas());
-  const mas=el('div',{class:'mas'});for(const t of ['elipse','forma','rampa','banda','vineta','bordes','campo','sombra','clave'])mas.append(el('button',{class:'btn',onclick:()=>addLayer(t)},'+ '+NOMBRE[t]));
+  const mas=el('div',{class:'mas'});for(const t of ['elipse','forma','onda','rampa','banda','vineta','bordes','campo','sombra','clave'])mas.append(el('button',{class:'btn',onclick:()=>addLayer(t)},'+ '+NOMBRE[t]));
   if(S.take&&S.take.src==='prores')mas.append(el('button',{class:'btn',disabled:!!(S.busy||S.track||S.render),onclick:()=>buscarCaras()},'+ Caras'));
   p.append(el('div',{class:'grp'},el('h3',{text:'Añadir una capa'}),mas));
   return p;}
@@ -2687,12 +2743,15 @@ async function calcularProfundidad(o){o=o||{};await stopPlay();const t=S.take;if
    categorías de ADE20K salen agrupadas en las que usa el plan de zonas; cada grupo queda como un mapa (1 = es eso) que sigue la toma
    igual que el de profundidad, y se puede añadir como capa. ── */
 const COSAS={json:OPT.cosasdir?OPT.cosasdir+'cosas.json':'modelos/cosas/cosas.json',nombre:'DINOv2 ViT-S/14 con ADE20K',out:['prob'],mb:32};
-const COSA_N={cielo:'Cielo',ventana:'Ventanas',lampara:'Lámparas',pantalla:'Pantallas',letrero:'Letreros y cuadros',persona:'Personas',techo:'Techo',piso:'Piso y suelo',pared:'Paredes',vegetacion:'Vegetación',exterior:'Edificios y paisaje'};
+const COSA_N={cielo:'Cielo',ventana:'Ventanas',lampara:'Lámparas',pantalla:'Pantallas',letrero:'Letreros y cuadros',persona:'Personas',techo:'Techo',piso:'Piso y suelo',pared:'Paredes',vegetacion:'Vegetación',exterior:'Edificios y paisaje',
+  vehiculo:'Vehículos',animal:'Animales',objetos:'Objetos',mesa:'Mesas y barras',asiento:'Sillas y bancas'},COSA_CHICA=['persona','vehiculo','animal','objetos'];
 async function cosasM(){return COSAS.m||(COSAS.m=await getJSON(COSAS.json));}
 const cosasPaso=t=>OPT.cosaspaso||(gfFps(t)>40?8:4),COSAS_TW=96,COSAS_COLS=32;
 const esCosa=m=>!!(m&&m.grupo==='cosas'),tieneCosas=t=>(t&&t.mapas||[]).some(esCosa);
 function cosasKey(t){return 'cosas:'+(t.toma||t.id)+':'+t.N;}
-const cosasDe=m=>m.clases.map((c,j)=>({id:'cosa-'+c,nombre:COSA_N[c]||c,grupo:'cosas',clase:c,w:m.w,h:m.h,cols:m.cols,n:m.n,paso:m.paso,ini:m.ini||0,data:m.datas[j],aw:m.aw,ah:m.ah,modelo:m.modelo}));
+const cosasDe=m=>m.clases.map((c,j)=>({id:'cosa-'+c,nombre:COSA_N[c]||c,grupo:'cosas',clase:c,w:m.w,h:m.h,cols:m.cols,n:m.n,paso:m.paso,ini:m.ini||0,data:m.datas[j],aw:m.aw,ah:m.ah,modelo:m.modelo,ver:m.ver||null}));
+/* mapas hechos con un modelo anterior (antes de los grupos nuevos: vehículos, animales, objetos, mesas, sillas) */
+async function cosasViejas(t){if(!t||t.src!=='prores'||!tieneCosas(t))return false;let v=null;try{v=(await cosasM()).version;}catch(e){return false;}return (t.mapas||[]).some(q=>esCosa(q)&&q.ver!==v);}
 async function cosasRestore(t){if(!t||t.src!=='prores')return;const m=await IDB.get('mapas',cosasKey(t));if(!m||!m.datas)return;t.mapas=(t.mapas||[]).filter(q=>!esCosa(q)).concat(cosasDe(m));}
 async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||t.src!=='prores'||S.render||S.busy||S.track)return false;
   const paso=cosasPaso(t),rg=rango(),frames=[];for(let n=rg.ini;n<=rg.fin&&frames.length<(OPT.cosasmax||1e9);n+=paso)frames.push(n);
@@ -2717,14 +2776,14 @@ async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||t
     await Promise.all(Array.from({length:ses.n},(_,j)=>carril(j)));
     if(S.track.stop||done<K){toast('Detenido');return false;}
     ses.close();ses=null;iaMarca(null);txt('Armando los mapas…');await sleep(20);
-    /* cada grupo que aparece en la toma (más de 0.4 % del cuadro en algún cuadro; las personas desde 0.1 %: gente pequeña también cuenta) queda como atlas de 8 bits, suavizado en el tiempo (1, 2, 1) */
+    /* cada grupo que aparece en la toma (más de 0.4 % del cuadro en algún cuadro; personas, vehículos, animales y objetos desde 0.1 %: lo chico también cuenta) queda como atlas de 8 bits, suavizado en el tiempo (1, 2, 1) */
     const n1=tw*th,rows=Math.ceil(K/COSAS_COLS),AW=COSAS_COLS*tw,AH=rows*th,clases=[],datas=[];
     for(let c=0;c<C;c++){let hay=0;for(let k=0;k<K;k++){const a=tiles[k][c];let m=0;for(let i=0;i<n1;i++)if(a[i]>0.5)m++;hay=Math.max(hay,m/n1);}
-      if(hay<(M.clases[c]==='persona'?0.001:0.004))continue;const atl=new Uint8Array(AW*AH);
+      if(hay<(COSA_CHICA.includes(M.clases[c])?0.001:0.004))continue;const atl=new Uint8Array(AW*AH);
       for(let k=0;k<K;k++){const ox=(k%COSAS_COLS)*tw,oy=Math.floor(k/COSAS_COLS)*th,a=tiles[k][c],b=tiles[Math.max(k-1,0)][c],d=tiles[Math.min(k+1,K-1)][c],mid=k>0&&k<K-1;
         for(let j=0;j<th;j++)for(let i=0;i<tw;i++){const q=j*tw+i,v=mid?(b[q]+2*a[q]+d[q])/4:a[q];atl[(oy+j)*AW+ox+i]=Math.round(Math.min(Math.max(v,0),1)*255);}}
       clases.push(M.clases[c]);datas.push(atl);}
-    const m={w:tw,h:th,cols:COSAS_COLS,n:K,paso,ini:rg.ini,clases,datas,aw:AW,ah:AH,modelo:COSAS.nombre,s:Math.round((performance.now()-t0)/1000)};
+    const m={w:tw,h:th,cols:COSAS_COLS,n:K,paso,ini:rg.ini,clases,datas,aw:AW,ah:AH,modelo:COSAS.nombre,ver:M.version||null,s:Math.round((performance.now()-t0)/1000)};
     await IDB.put('mapas',cosasKey(t),m);t.mapas=(t.mapas||[]).filter(q=>!esCosa(q)).concat(cosasDe(m));
     if(S.iaCayo&&S.iaCayo.que==='cosas')S.iaCayo=null;
     await loadMaps(t);E.dirty('all');S.track=null;
@@ -2838,7 +2897,11 @@ async function buscarCaras(){const t=S.take,f=S.fr,R=S.rec;if(!t||t.src!=='prore
    lo necesario; si la luz es la protagonista, sin pasar de VII.6 para que conserve su color); el protagonista sube; lo que compite con
    él baja como región, cada cosa hacia su zona; lo cercano baja (Digger); el marco (viñeta, orillas y el cielo más oscuro hacia
    arriba); las orillas claras que jalan la mirada bajan y lo que brilla al centro sube un poco. Todo se ajusta otra vez con todo
-   junto y no pasa de −1 stop en un mismo lugar. Espejo en tools/plan_py.py (las pruebas comparan los dos). ── */
+   junto y no pasa de −1 stop en un mismo lugar. v6 (examen con los etalonados a mano de Claude, tmp/criterio): la escena se lee como la
+   leería un fotógrafo: claroscuro (la sombra es el marco, sube la luz), la fuente en el cuadro (el sol o el cielo que alumbra se quedan),
+   topes para que no se lave lo grande (ventanas, color en la luz), el protagonista por lo que es (un vehículo, un animal, los objetos:
+   naturaleza muerta) y su peso visual, lo claro grande que le compite, y el color según el protagonista. Espejo en tools/plan_py.py (las
+   pruebas comparan los dos). ── */
 const PLAN_V=5;
 const zRom=z=>{const k=clamp(z,0,10),b=Math.floor(k+1e-6),d=Math.round((k-b)*10);return d>=10?ROM[Math.min(b+1,10)]:ROM[b]+(d?'.'+d:'');};
 const sstJ=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
@@ -2848,14 +2911,16 @@ const roundH=(x,d)=>{const k=Math.pow(10,d),y=x*k,f=Math.floor(y),r=y-f;return (
 /* zonas del cuadro con la luz de la receta, en una rejilla derecha (la toma como se ve) de q px de máscara por celda */
 function planRejilla(q){const f=S.fr,R=S.rec,g=guideOf(f),mw=f.mw,mh=f.mh,gw=Math.floor(mw/q),gh=Math.floor(mh/q),gn=totalGain(R.luz),k2=Math.pow(2,+R.luz.ev||0);
   const up=f.rot===90||f.rot===270,Gw=up?gh:gw,Gh=up?gw:gh,N=Gw*Gh,D=new Float32Array(N),idx=new Int32Array(gw*gh),lw=[gn[0]*LW[0],gn[1]*LW[1],gn[2]*LW[2]];
-  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let a=0;for(let j=0;j<q;j++)for(let i=0;i<q;i++){const o=4*((y*q+j)*mw+x*q+i);a+=g[o]*lw[0]+g[o+1]*lw[1]+g[o+2]*lw[2];}
-    const [X,Y]=f.rot===90?[gh-1-y,x]:f.rot===270?[y,gw-1-x]:f.rot===180?[gw-1-x,gh-1-y]:[x,y],u=Y*Gw+X;D[u]=Math.log2(Math.max(a/(q*q)*k2,1e-7)/0.18)+5-Z.OFF;idx[y*gw+x]=u;}
-  const dw=up?f.h:f.w,dh=up?f.w:f.h;return {q,gw,gh,Gw,Gh,N,D,idx,dw,dh,cs:dw/Gw,clip:Math.log2(12*k2/0.18)+5-Z.OFF};}
+  const C=new Float32Array(3*N),kc=k2/(q*q);
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let a=0,r=0,gg=0,b=0;for(let j=0;j<q;j++)for(let i=0;i<q;i++){const o=4*((y*q+j)*mw+x*q+i);a+=g[o]*lw[0]+g[o+1]*lw[1]+g[o+2]*lw[2];r+=g[o];gg+=g[o+1];b+=g[o+2];}
+    const [X,Y]=f.rot===90?[gh-1-y,x]:f.rot===270?[y,gw-1-x]:f.rot===180?[gw-1-x,gh-1-y]:[x,y],u=Y*Gw+X;D[u]=Math.log2(Math.max(a/(q*q)*k2,1e-7)/0.18)+5-Z.OFF;idx[y*gw+x]=u;
+    C[3*u]=r*gn[0]*kc;C[3*u+1]=gg*gn[1]*kc;C[3*u+2]=b*gn[2]*kc;}
+  const dw=up?f.h:f.w,dh=up?f.w:f.h;return {q,gw,gh,Gw,Gh,N,D,C,idx,dw,dh,cs:dw/Gw,clip:Math.log2(12*k2/0.18)+5-Z.OFF};}
 /* un mapa (profundidad o qué es cada cosa) en esa misma rejilla, en el cuadro actual */
 function planMapa(id,Rj){const M=E.mapaRaw(id,S.n);if(!M)return null;const {q,gw,gh,idx,N}=Rj,o=new Float32Array(N);
   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let a=0;for(let j=0;j<q;j++)for(let i=0;i<q;i++)a+=M.a[4*((y*q+j)*M.w+x*q+i)];o[idx[y*gw+x]]=a/(q*q);}return o;}
 function planStats(D,W){const v=[];for(let i=0;i<D.length;i++)if(W[i]>0.5)v.push(D[i]);const n=v.length;if(!n)return null;v.sort((a,b)=>a-b);const pc=p=>v[Math.min(n-1,Math.floor(p*n))];
-  return {n,fr:n/D.length,med:pc(.5),p90:pc(.9),p99:pc(.99)};}
+  return {n,fr:n/D.length,med:pc(.5),p75:pc(.75),p90:pc(.9),p99:pc(.99)};}
 /* gaussiana como cv2.GaussianBlur(…, (0,0), sig) en flotante: radio 4σ, bordes reflejados sin repetir la orilla */
 function gridBlur(A,Gw,Gh,sig){const ks=Math.round(8*sig+1)|1,r=(ks-1)>>1,k=[];let s=0;for(let i=-r;i<=r;i++){const w=Math.exp(-i*i/(2*sig*sig));k.push(w);s+=w;}for(let i=0;i<k.length;i++)k[i]/=s;
   const rf=(i,n)=>{while(i<0||i>=n)i=i<0?-i:2*n-2-i;return i;},t=new Float32Array(A.length),o=new Float32Array(A.length);
@@ -2868,16 +2933,58 @@ function gridComps(M,Gw,Gh){const lab=new Int32Array(M.length).fill(-1),out=[];
       for(const [ax,ay] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+ax,Y=y+ay;if(X<0||Y<0||X>=Gw||Y>=Gh)continue;const j=Y*Gw+X;if(M[j]&&lab[j]<0){lab[j]=out.length;st.push(j);}}}
     out.push({cel,n:cel.length,x0,x1,y0,y1,w:x1-x0+1,h:y1-y0+1,cx:sx/cel.length,cy:sy/cel.length});}
   return {lab,comps:out};}
+/* dilatar (max) o erosionar (min) con un cuadrado de k×k, sin contar lo de fuera (como cv2.dilate/erode) */
+function gridMorph(M,Gw,Gh,r,max){const t=new Uint8Array(M.length),o=new Uint8Array(M.length);
+  for(let y=0;y<Gh;y++)for(let x=0;x<Gw;x++){let v=max?0:1;for(let i=-r;i<=r;i++){const X=x+i;if(X<0||X>=Gw)continue;const a=M[y*Gw+X];if(max?a:!a){v=max?1:0;break;}}t[y*Gw+x]=v;}
+  for(let y=0;y<Gh;y++)for(let x=0;x<Gw;x++){let v=max?0:1;for(let i=-r;i<=r;i++){const Y=y+i;if(Y<0||Y>=Gh)continue;const a=t[Y*Gw+x];if(max?a:!a){v=max?1:0;break;}}o[y*Gw+x]=v;}return o;}
+const gridDil=(M,Gw,Gh,k)=>gridMorph(M,Gw,Gh,(k-1)>>1,true),gridClose=(M,Gw,Gh,k)=>gridMorph(gridMorph(M,Gw,Gh,(k-1)>>1,true),Gw,Gh,(k-1)>>1,false);
+/* componentes de 8 vecinos (como cv2.connectedComponentsWithStats con connectivity=8) */
+function gridComps8(M,Gw,Gh){const lab=new Int32Array(M.length).fill(-1),out=[];
+  for(let i=0;i<M.length;i++){if(!M[i]||lab[i]>=0)continue;const st=[i],cel=[];lab[i]=out.length;let x0=1e9,x1=-1,y0=1e9,y1=-1,sx=0,sy=0;
+    while(st.length){const k=st.pop(),x=k%Gw,y=(k-x)/Gw;cel.push(k);sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let ay=-1;ay<=1;ay++)for(let ax=-1;ax<=1;ax++){if(!ax&&!ay)continue;const X=x+ax,Y=y+ay;if(X<0||Y<0||X>=Gw||Y>=Gh)continue;const j=Y*Gw+X;if(M[j]&&lab[j]<0){lab[j]=out.length;st.push(j);}}}
+    out.push({cel,n:cel.length,x0,x1,y0,y1,w:x1-x0+1,h:y1-y0+1,cx:sx/cel.length,cy:sy/cel.length});}
+  return {lab,comps:out};}
+/* saturación de cada celda en lineal (0 neutro, 1 color puro) */
+function satCeldas(Rj){const {N,C}=Rj,s=new Float32Array(N);for(let i=0;i<N;i++){const r=C[3*i],g=C[3*i+1],b=C[3*i+2],mx=Math.max(r,g,b);s[i]=mx>1e-6?1-Math.max(Math.min(r,g,b),0)/Math.max(mx,1e-6):0;}return s;}
+/* una celda como se ve por la copia (pantalla, 0..1) y en Lab (como cv2.COLOR_RGB2Lab: sRGB, D65) */
+const viewRGB=(r,g,b)=>lutTet(lin2alog(Math.max(r,0)),lin2alog(Math.max(g,0)),lin2alog(Math.max(b,0))).map(v=>clamp(v,0,1));
+function rgb2lab(v){const d=c=>c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4),r=d(v[0]),g=d(v[1]),b=d(v[2]);
+  const X=(0.412453*r+0.357580*g+0.180423*b)/0.950456,Y=0.212671*r+0.715160*g+0.072169*b,Zz=(0.019334*r+0.119193*g+0.950227*b)/1.088754,f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  return [Y>0.008856?116*Math.cbrt(Y)-16:903.3*Y,500*(f(X)-f(Y)),200*(f(Y)-f(Zz))];}
+/* peso visual (como tools/peso.py): qué jala la mirada en cada celda, como lo leería un pintor: contraste de valor y de color con lo que la
+   rodea (centro contra alrededor, a dos escalas), si está en la luz, si es cálido; las fuentes (cielo, ventanas…) pesan poco aquí */
+function pesoMapa(Rj,D,dEv,esluz){const {N,Gw,Gh,C}=Rj,LSc=Math.max(Gw,Gh),k=Math.pow(2,dEv),a=new Float32Array(N),b=new Float32Array(N),cal=new Float32Array(N),V=new Float32Array(3*N);
+  for(let i=0;i<N;i++){const v=viewRGB(C[3*i]*k,C[3*i+1]*k,C[3*i+2]*k),q=rgb2lab(v);V[3*i]=v[0];V[3*i+1]=v[1];V[3*i+2]=v[2];a[i]=q[1];b[i]=q[2];
+    cal[i]=sstJ((Math.cos(Math.atan2(q[2],q[1])-55*Math.PI/180)-0.2)/0.6)*sstJ((Math.hypot(q[1],q[2])-8)/20);}
+  const cs=new Float32Array(N);for(const s of [0.04,0.12]){const bD=gridBlur(D,Gw,Gh,s*LSc),bA=gridBlur(a,Gw,Gh,s*LSc),bB=gridBlur(b,Gw,Gh,s*LSc);
+    for(let i=0;i<N;i++){const dz=D[i]-bD[i],da=a[i]-bA[i],db=b[i]-bB[i];cs[i]+=Math.sqrt(Math.max(dz,0)**2+0.35*Math.min(dz,0)**2+(da*da+db*db)/196);}}
+  const W=new Float32Array(N),orilla=new Float32Array(N),centro=new Float32Array(N);
+  for(let i=0;i<N;i++){const x=i%Gw,y=(i-x)/Gw,u=(x+.5)/Gw,v=(y+.5)/Gh;let w=cs[i]*(0.45+0.55*sstJ((D[i]-3)/2.5))*(1+0.6*cal[i]);if(esluz&&esluz[i])w*=0.25;W[i]=w;
+    orilla[i]=1-sstJ(Math.min(u,1-u,v,1-v)/0.08);centro[i]=Math.exp(-(((u-.5)/.42)**2+((v-.52)/.42)**2));}
+  return {W,orilla,centro,V};}
+/* el protagonista dentro de un grupo (un vehículo, los objetos): la mancha más pesada, compacta y lejos de la orilla; su centro y tamaño van
+   hacia donde pesa (el 30 % más pesado: la cátsup y la mostaza, no todo lo que hay en la mesa) */
+function pesoProta(Rj,M,cand){const {N,Gw,Gh}=Rj,W=M.W;let nc=0;for(let i=0;i<N;i++)nc+=cand[i];if(nc<4)return null;
+  const Wc=Float32Array.from(W,(w,i)=>cand[i]?w:0),m=gridClose(Uint8Array.from(Wc,v=>v>0?1:0),Gw,Gh,5),out=[];
+  for(const c of gridComps8(m,Gw,Gh).comps){if(!(c.n>=0.0005*N&&c.n<=0.35*N))continue;let o=0,cen=0,sw=0;for(const i of c.cel){o+=M.orilla[i];cen+=M.centro[i];sw+=Wc[i];}o/=c.n;cen/=c.n;if(o>0.35)continue;
+    const sc=sw/N*(0.5+0.5*Math.sqrt(c.n/(c.w*c.h)))*(0.6+0.4*cen)*(1-o),p70=npPct(c.cel.map(i=>W[i]),70),core=c.cel.filter(i=>W[i]>=p70);let s=0,sx=0,sy=0;
+    for(const i of core){const w=W[i]+1e-6,x=i%Gw;s+=w;sx+=x*w;sy+=(i-x)/Gw*w;}const mx=sx/s,my=sy/s;let vx=0,vy=0;for(const i of core){const w=W[i]+1e-6,x=i%Gw;vx+=w*(x-mx)**2;vy+=w*((i-x)/Gw-my)**2;}
+    const lim=0.16*Math.max(Gw,Gh),ex=Math.min(Math.sqrt(vx/s),lim),ey=Math.min(Math.sqrt(vy/s),lim);
+    out.push({caja:[roundH(mx-1.4*ex,0),roundH(my-1.4*ey,0),Math.max(2,roundH(2.8*ex,0)),Math.max(2,roundH(2.8*ey,0))],area:c.n/N,score:sc,cel:c.cel});}
+  if(!out.length)return null;out.sort((a,b)=>b.score-a.score);return out[0];}
 /* metas por elemento: cuánto bajarlo (stops, negativo) para que deje de competir; tope de cada uno en PLAN_TOPE */
 /* metas por cosa (st: zonas ahora; s0: como las dio el LUT). El cielo es la luz: al subir la escena su parte clara se queda cerca de como la dio el LUT (hasta +0.5) */
 const PLAN_META={ventana:(st,H,P)=>Math.min(8.6-st.med,9.4-st.p99),cielo:(st,H,P,s0)=>s0.p90<5?0:Math.min(8.4-st.med,9.3-st.p99,s0.p90+0.5-st.p90),lampara:(st,H,P)=>8.5-st.p90,
   pantalla:(st,H,P)=>Math.min(7.2,H+1.5)-st.med,letrero:(st,H,P)=>(P?H+0.8:7)-st.med,techo:(st,H,P)=>(P?H-0.4:6)-st.med,pared:(st,H,P)=>st.med>H+0.2?H-0.2-st.med:0,
-  piso:(st,H,P)=>Math.min(H-0.8,4.4)-st.med,exterior:(st,H,P)=>st.med>7.5?7.8-st.med:0,vegetacion:(st,H,P)=>st.med>7.5?7.2-st.med:0};
-const PLAN_TOPE={ventana:0.8,cielo:0.8,lampara:0.8,pantalla:0.8,letrero:0.6,techo:0.6,pared:0.5,piso:0.6,exterior:0.6,vegetacion:0.4};
+  piso:(st,H,P)=>Math.min(H-0.8,4.4)-st.med,exterior:(st,H,P)=>st.med>7.5?7.8-st.med:0,vegetacion:(st,H,P)=>st.med>7.5?7.2-st.med:0,
+  mesa:(st,H,P)=>st.med>H-1.3?H-1.3-st.med:0,asiento:(st,H,P)=>st.med>H-1.3?H-1.3-st.med:0};
+const PLAN_TOPE={ventana:0.8,cielo:0.8,lampara:0.8,pantalla:0.8,letrero:0.6,techo:0.6,pared:0.5,piso:0.6,exterior:0.6,vegetacion:0.4,mesa:0.8,asiento:0.8};
 const PLAN_O={campo:0.15,campo_luz:0.35,key:4.6,ev_max_escena:1.8,vineta:-0.35,bordes:-0.2,cara_max:0.8,cara_local:0.6,luz:0.4,tenue:0.5,luz_viva:7.0,alto_max:9.8,abajo:-0.45,gente:0.6};
 /* el plan en sí (sin tocar la receta): lo usan proponerAqui y las pruebas */
 function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,cs}=Rj,D0=Rj.D,LD=Math.max(dw,dh),f=S.fr,km=f.w/f.mw,plan=[];
   const cxI=i=>((i%Gw)+.5)*cs,cyI=i=>(((i/Gw)|0)+.5)*cs,at=(X,Y)=>Y*Gw+X,src=s2d((srcM[0]+.5)*km,(srcM[1]+.5)*km),[sx,sy]=src;
+  const elip=(e,i)=>{const dd=Math.hypot((cxI(i)-e.cx)/e.rx,(cyI(i)-e.cy)/e.ry);return sstJ((1+e.pl-dd)/e.pl);};
   const esluz=new Uint8Array(N);for(const c of ['cielo','ventana','lampara','pantalla'])if(CL[c])for(let i=0;i<N;i++)if(CL[c][i]>0.5)esluz[i]=1;
   const noLamp=i=>!(CL.lampara&&CL.lampara[i]>0.5);
   const sel=(A,m)=>{const v=[];for(let i=0;i<N;i++)if(m(i))v.push(A[i]);return v;};
@@ -2896,11 +3003,24 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
     else dEv=escena;}
   dEv=roundH(dEv*10,0)/10;if(Math.abs(dEv)<0.2)dEv=0;
   const dist=i=>Math.hypot(cxI(i)-sx,cyI(i)-sy);
-  /* donde entra la luz (sin el cielo ni las ventanas, que se bajan aparte) conserva su color; si ahí todo está casi en blanco (VIII o más), no hay color que cuidar */
-  if(tipo==='luz'){const v=sel(D0,i=>dist(i)<0.15*LD&&!esluz[i]);if(v.length>=8){const p90l=npPct(v,90),w_=sstJ((8.0-p90l)/0.8);dEv=(1-w_)*dEv+w_*Math.min(dEv,Math.max(0,7.6-o.campo_luz-p90l));dEv=roundH(dEv*10,0)/10;if(Math.abs(dEv)<0.2)dEv=0;}}
+  /* v6, topes de la exposición general (qué no se debe lavar al subir la escena): una ventana o un cielo que ocupa mucho del cuadro no pasa
+     de VIII¾ (sigue con textura; si no, es una mancha blanca que manda); lo que tiene color y está en la luz, si es mucho del cuadro
+     (follaje al sol, estuco al atardecer), no pasa de VII (la copia lo deslava); claroscuro (más de 40 % del cuadro en I o menos y una luz
+     dura que pega en algo): la sombra es el marco, casi no se sube; se sube la luz */
+  const S_=satCeldas(Rj),lit=new Uint8Array(N);let nOsc=0,nLit=0,nLuz=0;for(let i=0;i<N;i++){if(D0[i]<=1.5)nOsc++;if(!esluz[i]&&noLamp(i)&&D0[i]>=4.5){lit[i]=1;nLit++;}if(esluz[i])nLuz++;}
+  const claroscuro=tipo==='luz'&&nOsc/N>=0.40&&nLit/N>=0.06&&luzE>=5.5,topes={};
+  if(tipo==='luz'||tipo==='personas'){if(nLuz/N>=0.12)topes.fuente=8.75-npPct(sel(D0,i=>esluz[i]),90);
+    const crom=sel(D0,i=>!esluz[i]&&noLamp(i)&&D0[i]>=5&&S_[i]>=0.35);if(crom.length/N>=0.15)topes.color=7-npPct(crom,75);
+    if(claroscuro)topes.claroscuro=0.3;const tv=Object.values(topes);if(tv.length){dEv=Math.min(dEv,Math.max(0,Math.min(...tv)));dEv=roundH(dEv*10,0)/10;}
+    if(Math.abs(dEv)<0.2)dEv=0;}
   if(fijo&&fijo.dEv!=null)dEv=fijo.dEv;
-  const D=Float32Array.from(D0,v=>v+dEv),clipZ=Rj.clip+dEv,H=PLAN_V;
+  const D=Float32Array.from(D0,v=>v+dEv),H=PLAN_V;let clipZ=Rj.clip+dEv;
   if(dEv)plan.push({n:'Exposición general',tipo:'ev',a:0,b:dEv});
+  /* la fuente en el cuadro: el sol (compacto y adentro del cuadro, no un pedazo de cielo en la esquina) o un cielo muy claro donde está la
+     luz. Las ventanas no cuentan: esas se bajan como región (adentro, la ventana grande compite) */
+  const isx=Math.min(Gw-1,Math.max(0,Math.floor(sx/cs))),isy=Math.min(Gh-1,Math.max(0,Math.floor(sy/cs))),solOk=!!sol&&Math.min(sol[0],dw-sol[0],sol[1],dh-sol[1])>=0.06*LD;
+  const cieloM=CL.cielo?Uint8Array.from(CL.cielo,p=>p>0.5?1:0):null,cieloD=cieloM?gridDil(cieloM,Gw,Gh,9):new Uint8Array(N);
+  const fuenteCuadro=solOk||(!!cieloD[at(isx,isy)]&&npPct(sel(D0,i=>cieloM[i]),90)>=8.3);
   /* la región de la luz: lo claro alrededor de la fuente (no es distracción: es de donde viene la luz) */
   const thrL=npPct(D,85),Lm=new Uint8Array(N);for(let i=0;i<N;i++)if(D[i]>=thrL&&dist(i)<0.35*LD)Lm[i]=1;
   const luz=new Uint8Array(N);{const {lab,comps}=gridComps(Lm,Gw,Gh);if(comps.length){let k=lab[at(Math.min(Gw-1,Math.floor(sx/cs)),Math.min(Gh-1,Math.floor(sy/cs)))];
@@ -2917,21 +3037,46 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
     const hw=(x1-x0+1)/2*cs,hh=(y1-y0+1)/2*cs,zp=per.med+dEv;
     faces.push({n:'La gente',b:null,cx:(x0+x1+1)/2*cs,cy:(y0+y1+1)/2*cs,rx:Math.max(1.5*hw,0.15*LD),ry:Math.max(1.7*hh,0.11*LD),pl:1.2,s:roundH(clamp(0.3+0.25*(H-0.3-zp),0.3,o.gente),2)});
     for(let i=0;i<N;i++)if(CL.persona[i]>0.5)heroe[i]=1;}
+  /* claroscuro: la luz (las manchas iluminadas, hasta dos) es la protagonista y sube hasta VI (con color) o VI½ (neutra) */
+  if(claroscuro){const m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=lit[i]&&D[i]>=4.5?1:0;let nl=0;
+    for(const c of gridComps8(gridClose(m,Gw,Gh,5),Gw,Gh).comps.sort((a,b)=>b.n-a.n).slice(0,2)){const nom=nl?'Luz 2':'Luz';if(c.n/N<0.01)continue;
+      const zl=npMed(c.cel.map(i=>D[i])),tz=npMed(c.cel.map(i=>S_[i]))>=0.35?6.0:6.5;for(const i of c.cel)heroe[i]=1;
+      faces.push({n:nom,b:null,cx:(c.x0+c.w/2)*cs,cy:(c.y0+c.h/2)*cs,rx:(c.w/2*1.1+1)*cs,ry:(c.h/2*1.1+1)*cs,pl:0.6,s:roundH(clamp(tz-zl,0.2,0.6),2)});nl++;}}
+  /* el protagonista sin rostro ni gente, por lo que es: un vehículo o un animal; si no, los objetos (lo que hay sobre la mesa). Recibe un toque
+     de luz (más si está más oscuro que la escena) y no se le quita luz. Si los objetos llenan el cuadro (naturaleza muerta), la luz se concentra
+     en ellos: parte de la exposición general pasa al protagonista */
+  let prota=null;
+  if(tipo==='luz'&&!claroscuro&&!faces.some(q=>q.n==='La gente')){const Mp=pesoMapa(Rj,D,dEv,esluz);
+    for(const grupo of [['vehiculo','animal'],['objetos']]){const cand=new Uint8Array(N);let nc=0;
+      for(let i=0;i<N;i++){let v=false;for(const c of grupo)if(CL[c]&&CL[c][i]>0.5)v=true;if(v&&!esluz[i]&&D[i]>=1.5){cand[i]=1;nc++;}}
+      if(nc/N>=0.001){prota=pesoProta(Rj,Mp,cand);if(prota){prota.por=grupo[0];break;}}}
+    if(prota){const [x0,y0,w_,h_]=prota.caja,zp=npMed(prota.cel.map(i=>D[i])),sp=roundH(clamp(0.25+0.5*(key+dEv-zp),0.2,0.6),2);prota.z=zp;
+      const q_={n:'Protagonista',b:null,cx:(x0+w_/2)*cs,cy:(y0+h_/2)*cs,rx:Math.max((w_/2+1)*cs,0.05*LD),ry:Math.max((h_/2+1)*cs,0.05*LD),pl:0.7,s:sp};
+      if(prota.por==='objetos'&&Math.PI*q_.rx*q_.ry/(dw*dh)>=0.05&&dEv>0){const sh=roundH(Math.min(0.4,dEv),1);dEv=roundH(dEv-sh,1);for(let i=0;i<N;i++)D[i]=D0[i]+dEv;clipZ=Rj.clip+dEv;
+        q_.s=roundH(q_.s+sh,2);q_.pl=1.0;for(let k=plan.length-1;k>=0;k--)if(plan[k].tipo==='ev')plan.splice(k,1);if(dEv)plan.push({n:'Exposición general',tipo:'ev',a:0,b:dEv});prota.foco=sh;}
+      faces.push(q_);for(let i=0;i<N;i++)if(elip(q_,i)>0.5)heroe[i]=1;prota.zf=zp+q_.s-(prota.foco||0);}}
   const luzN=luz.reduce((a,b)=>a+b,0),p90l=luzN?npPct(sel(D,i=>luz[i]),90)+o.campo_luz:99;
-  if(tipo==='luz'&&luzN&&luzN/N>0.01&&luzN/N<0.35&&p90l<6.6){let x0=1e9,x1=-1,y0=1e9,y1=-1;for(let i=0;i<N;i++)if(luz[i]){const x=i%Gw,y=(i-x)/Gw;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(tipo==='luz'&&!claroscuro&&luzN&&luzN/N>0.01&&luzN/N<0.35&&p90l<6.6){let x0=1e9,x1=-1,y0=1e9,y1=-1;for(let i=0;i<N;i++)if(luz[i]){const x=i%Gw,y=(i-x)/Gw;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
     faces.push({n:'Luz',b:null,cx:(x0+x1+1)/2*cs,cy:(y0+y1+1)/2*cs,rx:Math.max((x1-x0+1)/2,3)*cs,ry:Math.max((y1-y0+1)/2,3)*cs,pl:1.2,s:roundH(Math.min(o.luz,7.0-p90l),2)});}
   /* 3) lo que compite se baja como región */
   const srcEn={};for(const c in CL){let a=0;for(let i=0;i<N;i++)if(luz[i])a+=CL[c][i];srcEn[c]=luzN?a/luzN:0;}
   const els=[];
   /* un sol compacto en la parte de arriba: el cielo es la fuente (no se baja) */
-  const solArriba=!!(sol&&sol[1]<0.4*dh),LUM=['cielo','ventana','lampara','pantalla'];
+  const solArriba=solOk&&sol[1]<0.4*dh,LUM=['cielo','ventana','lampara','pantalla'];
   for(const c in PLAN_META){const W=CL[c];if(!W)continue;const st=planStats(D,W);if(!st||st.fr<0.004)continue;let tope=PLAN_TOPE[c];
     const quem=(c==='ventana'||c==='cielo'||c==='exterior')&&st.p99>=clipZ-0.15;if(quem)tope=Math.min(tope,0.4);
     /* la región de la luz no se baja si es la fuente: el cielo o la ventana cuando la luz es compacta (el sol, una ventana); un material (piso,
        pared, follaje) solo si casi todo él está en la luz (un parche de sol), no si es grande y solo una parte recibe la luz */
     if(tipo==='luz'&&(srcEn[c]||0)>0.4){let nW=0,nIn=0;for(let i=0;i<N;i++)if(W[i]>0.5){nW++;if(luz[i])nIn++;}const lum=LUM.includes(c);if((lum&&luzN/N<0.06)||(!lum&&nIn/Math.max(1,nW)>0.5))tope=0;}
     if(c==='cielo'&&solArriba)tope=0;
-    const s0=planStats(D0,W);els.push({c,W,st,s0,tope,quem,s:Math.max(-tope,Math.min(0,PLAN_META[c](st,H,tipo!=='luz',s0))),m:mk(W)});}
+    if(c==='pared'&&tipo==='luz')tope=0;      /* donde la luz es la protagonista, la luz cae en las paredes: no se bajan (el campo ya oscurece lo lejano) */
+    const s0=planStats(D0,W);
+    /* el cielo, si es la fuente, se queda como lo dio la cámara (se baja solo lo que subió la exposición general) */
+    if(c==='cielo'&&fuenteCuadro&&!solArriba){tope=Math.max(tope,dEv);const tgt=clamp(s0.med,7.6,9.3);els.push({c,W,st,s0,tope,quem,s:Math.max(-tope,Math.min(0,tgt-st.med)),m:mk(W),fijo:tgt});continue;}
+    const e_={c,W,st,s0,tope,quem,s:Math.max(-tope,Math.min(0,PLAN_META[c](st,H,tipo!=='luz',s0))),m:mk(W)};
+    /* con un protagonista, lo iluminado grande (follaje al sol, una pared clara) ya no es «la luz»: le quita la mirada; no pasa de 1.5 zonas arriba de él */
+    if(prota&&['vegetacion','exterior','techo','pared'].includes(c)&&st.p75>prota.zf+1.6){e_.fijo=prota.zf+1.5;e_.k='p75';e_.tope=0.5;e_.s=Math.max(-0.5,Math.min(0,e_.fijo-st.p75));}
+    els.push(e_);}
   /* 4) el marco, la caída desde la fuente y lo cercano */
   const MW=f.mw,MH=f.mh,LS=Math.max(MW,MH),vin=new Float32Array(N),campo=new Float32Array(N),bor=new Float32Array(N);
   for(let i=0;i<N;i++){const [a,b]=d2s(cxI(i),cyI(i)),mx=a/km-0.5,my=b/km-0.5;
@@ -2940,27 +3085,32 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
   const c0=i=>{const x=i%Gw,y=(i-x)/Gw;return y>=Math.floor(Gh/5)&&y<Math.floor(Gh*4/5)&&x>=Math.floor(Gw/5)&&x<Math.floor(Gw*4/5);};
   const cmed=npMed(sel(D,c0)),ve=sel(D,i=>vin[i]>0.6),esqMed=ve.length?npMed(ve):cmed;
   const VIN=esqMed>cmed-1.5?o.vineta:0,BOR=esqMed>cmed-1?o.bordes:0,CAMPO=tipo==='luz'?o.campo_luz:o.campo;
-  const top=i=>((i/Gw)|0)<Gh*0.25,tv=sel(D,i=>top(i)&&!heroe[i]&&!luzD[i]),topm=tv.length?npMed(tv):cmed;
+  const solD=i=>solOk&&Math.hypot(cxI(i)-sol[0],cyI(i)-sol[1])<0.12*LD,noF=i=>!heroe[i]&&!solD(i)&&!(fuenteCuadro&&cieloD[i]);
+  const top=i=>((i/Gw)|0)<Gh*0.25,tv=sel(D,i=>top(i)&&noF(i)),topm=tv.length?npMed(tv):cmed;
   let rampa=null;{let nt=0,ct=0,ht=0;for(let i=0;i<N;i++)if(top(i)){nt++;if(CL.cielo&&CL.cielo[i]>0.5)ct++;ht+=heroe[i];}
-    if(CL.cielo&&ct/nt>0.5&&!(ht/nt>0.05))rampa={n:'Arriba',s:-roundH(clamp(0.3+0.3*Math.max(0,topm-cmed),0.3,0.6),2),y0:dh*0.45,y1:0};
+    if(fuenteCuadro&&sy<0.5*dh){}         /* la luz entra por arriba: arriba no se oscurece (es la luz) */
+    else if(CL.cielo&&ct/nt>0.5&&!(ht/nt>0.05))rampa={n:'Arriba',s:-roundH(clamp(0.3+0.3*Math.max(0,topm-cmed),0.3,0.6),2),y0:dh*0.45,y1:0};
     else if(topm>cmed+0.6&&!(tipo!=='luz'&&els.some(e=>e.c==='techo'&&e.s<-0.1)))rampa={n:'Arriba',s:-roundH(clamp(0.35*(topm-cmed),0.2,0.6),2),y0:dh*0.4,y1:0};}
   let cerca=null;if(prof){const nm=i=>prof[i]>0.72&&!heroe[i]&&!luzD[i],v=sel(D,nm);if(v.length/N>0.03){const zn=npMed(v),s=-roundH(clamp(0.4*(zn-(H-0.8)),0,0.5),2);if(s<=-0.15)cerca={s,z0:zn,m:Float32Array.from(prof,p=>sstJ((p-0.6)/0.25))};}}
   /* abajo: el primer plano baja hacia la orilla de abajo (la mirada sube hacia la luz), más cuanto más lejos está la luz */
   let abajo=null;{let nb=0,hb=0;const v=[];for(let i=0;i<N;i++)if(((i/Gw)|0)>=Gh*0.75){nb++;if(heroe[i])hb++;else v.push(D[i]);}
     if(sy<0.6*dh&&!(hb/Math.max(nb,1)>0.05)&&v.length&&npMed(v)>2.0){const k_=clamp((1-sy/dh-0.3)/0.5,0.4,1)*(cerca?0.5:1),sa=roundH(o.abajo*k_,2);if(sa<=-0.15)abajo={n:'Abajo',s:sa,y0:dh*0.5,y1:dh};}}
   /* lo claro de arriba: lo que pasa de VII.6 tras la subida en la parte de arriba (huecos de cielo entre las ramas), si el cielo no es la fuente */
-  let claro=null;{const t55=i=>((i/Gw)|0)<Gh*0.55,arr=i=>t55(i)&&!esluz[i]&&!luzD[i],v=sel(D,arr),cf=els.some(e=>(e.c==='cielo'||e.c==='ventana')&&e.tope===0)||solArriba;
+  let claro=null;{const t55=i=>((i/Gw)|0)<Gh*0.55,arr=i=>t55(i)&&!esluz[i]&&!luzD[i],v=sel(D,arr),cf=els.some(e=>(e.c==='cielo'||e.c==='ventana')&&e.tope===0)||solArriba||fuenteCuadro;
     const frT=c=>{if(!CL[c])return 0;let a=0,n=0;for(let i=0;i<N;i++)if(t55(i)){n++;if(CL[c][i]>0.5)a++;}return a/Math.max(n,1);},follaje=frT('vegetacion')>=0.15,interior=frT('ventana')>=0.02||frT('lampara')>=0.02;
     if(!cf&&follaje&&!interior&&v.length&&v.filter(x=>x>=7.5).length/v.length>=0.015){const p99a=npPct(v,99),z0c=roundH((7.6-dEv)*10,0)/10;
       claro={n:'Lo claro de arriba',desde:z0c,hasta:roundH((z0c+1.5)*10,0)/10,s:-roundH(clamp(0.5+0.5*(p99a-8.0),0.5,1.0),2)};
       claro.m=Float32Array.from(D0,(z,i)=>sstJ((clamp(z,-4,11)-claro.desde)/(claro.hasta-claro.desde))*sstJ((0.85*dh-cyI(i))/(0.3*dh)));}}
-  const elip=(e,i)=>{const dd=Math.hypot((cxI(i)-e.cx)/e.rx,(cyI(i)-e.cy)/e.ry);return sstJ((1+e.pl-dd)/e.pl);};
   const pred=extra=>{const P=new Float32Array(N);for(let i=0;i<N;i++){let v=D[i]+CAMPO*campo[i]+VIN*vin[i]+BOR*bor[i];if(rampa)v+=rampa.s*sstJ((cyI(i)-rampa.y0)/(rampa.y1-rampa.y0));if(abajo)v+=abajo.s*sstJ((cyI(i)-abajo.y0)/(abajo.y1-abajo.y0));if(claro)v+=claro.s*claro.m[i];if(cerca)v+=cerca.s*cerca.m[i];P[i]=v;}
     for(const e of els.concat(sube))if(e.s)for(let i=0;i<N;i++)P[i]+=e.s*e.m[i];for(const q of faces.concat(extra||[]))for(let i=0;i<N;i++){const w=elip(q,i);if(w>0)P[i]+=q.s*w;}return P;};
   /* 5) orillas claras y compactas que jalan la mirada (no la luz ni el protagonista) */
   let P=pred([]);const Bl=gridBlur(P,Gw,Gh,0.08*Math.max(Gw,Gh)),band=Math.max(2,roundH(0.1*Math.max(Gw,Gh),0)),borde=new Uint8Array(N),ex=new Float32Array(N);
   for(let i=0;i<N;i++){const x=i%Gw,y=(i-x)/Gw;borde[i]=Math.min(x,y,Gw-1-x,Gh-1-y)<band?1:0;ex[i]=P[i]-Bl[i];}
-  const cmedP=npMed(sel(P,c0)),cand=new Uint8Array(N);for(let i=0;i<N;i++)cand[i]=borde[i]&&!heroe[i]&&!luzD[i]&&ex[i]>0.6&&P[i]>cmedP+0.8&&P[i]>H-0.5?1:0;
+  const enLuz=new Uint8Array(N);for(const e of els)if(e.tope===0&&e.c!=='pared')for(let i=0;i<N;i++)if(e.W[i]>0.5)enLuz[i]=1;
+  const frC=c=>{let a=0;for(let i=0;i<N;i++)if(CL[c][i]>0.5)a++;return a/N;},afuera=['cielo','vegetacion','exterior'].some(c=>CL[c]&&frC(c)>0.03);
+  if(afuera&&tipo==='luz'&&CL.piso)for(let i=0;i<N;i++)if(CL.piso[i]>0.5)enLuz[i]=1;      /* afuera, el suelo al sol es parte de la luz (nieve, arena) */
+  if(afuera&&solOk)for(let i=0;i<N;i++)if(S_[i]<0.25&&D[i]>=5.5)enLuz[i]=1;              /* con el sol en el cuadro, lo claro y neutro está al sol */
+  const cmedP=npMed(sel(P,c0)),cand=new Uint8Array(N);for(let i=0;i<N;i++)cand[i]=borde[i]&&!heroe[i]&&!luzD[i]&&!esluz[i]&&!enLuz[i]&&ex[i]>0.6&&P[i]>cmedP+0.8&&P[i]>H-0.5&&!(afuera&&solOk)?1:0;
   const lugar=(u,v)=>{const iz=u<0.22,de=u>0.78,ar=v<0.22,ab=v>0.78;return (iz||de)&&(ar||ab)?'Esquina '+(ar?'arriba':'abajo')+' '+(iz?'izq.':'der.'):iz?'Orilla izquierda':de?'Orilla derecha':ar?'Orilla de arriba':ab?'Orilla de abajo':'Orilla';};
   const grupos=new Map();for(const c of gridComps(cand,Gw,Gh).comps){if(c.n/N<0.002||c.n/(c.w*c.h)<0.3)continue;let e=0,z=0;for(const i of c.cel){e+=ex[i];z+=P[i];}
     const k=lugar((c.cx+.5)/Gw,(c.cy+.5)/Gh);if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push({x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1,n:c.n,ex:e/c.n,z:z/c.n});}
@@ -2969,12 +3119,12 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
     orillas.push({n:nom,cx:(x0+x1+1)/2*cs,cy:(y0+y1+1)/2*cs,rx:((x1-x0+1)/2*1.25+1)*cs,ry:((y1-y0+1)/2*1.25+1)*cs,pl:0.9,s:-roundH(clamp(0.3+0.35*Math.max(0,exm-0.6)+0.25*Math.max(0,zm-(cmedP+1.5)),0.3,n/N<0.03?0.8:0.5),2),z0:zm,score:n*(exm+zm-cmedP)});}
   orillas=orillas.sort((a,b)=>b.score-a.score).slice(0,2);
   /* 6) lo que brilla al centro sube un poco (la mirada entra) */
-  const ints=[];if(tipo!=='rostro'){const ci=new Uint8Array(N);for(let i=0;i<N;i++)ci[i]=!borde[i]&&!heroe[i]&&!luzD[i]&&ex[i]>0.8&&P[i]>cmedP+1&&noLamp(i)?1:0;
+  const ints=[];if(tipo!=='rostro'){const ci=new Uint8Array(N);for(let i=0;i<N;i++)ci[i]=!borde[i]&&!heroe[i]&&!luzD[i]&&!esluz[i]&&ex[i]>0.8&&P[i]>cmedP+1&&noLamp(i)?1:0;
     const cc=gridComps(ci,Gw,Gh).comps.map((c,j)=>Object.assign(c,{j})).filter(c=>c.n/N>0.002&&c.n/N<0.05&&c.n/(c.w*c.h)>0.3).sort((a,b)=>b.n-a.n||b.j-a.j).slice(0,1);
     for(const c of cc)ints.push({n:'Lo que brilla al centro',cx:(c.x0+c.w/2)*cs,cy:(c.y0+c.h/2)*cs,rx:(c.w/2*1.3+1)*cs,ry:(c.h/2*1.3+1)*cs,pl:1.0,s:0.25});}
   const extra=orillas.concat(ints);
   /* 7) con todo junto: cada cosa a su meta y el rostro a la V */
-  for(let it=0;it<3;it++){P=pred(extra);for(const e of els){const st=planStats(P,e.W);if(!st)continue;const r=PLAN_META[e.c](st,H,tipo!=='luz',e.s0);if(r<-0.1)e.s=Math.max(-e.tope,e.s+Math.max(r,-0.25));else if(r>0.2&&e.s<0)e.s=Math.min(0,e.s+Math.min(r,0.2));}
+  for(let it=0;it<3;it++){P=pred(extra);for(const e of els){const st=planStats(P,e.W);if(!st)continue;const r=e.fijo!=null?e.fijo-st[e.k||'med']:PLAN_META[e.c](st,H,tipo!=='luz',e.s0);if(r<-0.1)e.s=Math.max(-e.tope,e.s+Math.max(r,-0.25));else if(r>0.2&&e.s<0)e.s=Math.min(0,e.s+Math.min(r,0.2));}
     for(const q of faces){if(!q.b)continue;const z=npMed(sel(P,i=>enCaja(i,q.b,0.2)));q.s=clamp(q.s+(PLAN_V-z)*0.8,0.05,o.cara_max);}}
   /* tope de −1 stop por lugar con las máscaras como las deja el motor (donde el grupo pasa de 0.5 pesa completa): primero ceden las orillas y el centro, luego los elementos */
   for(const e of els)e.mL=Float32Array.from(e.W,(p,i)=>p>0.5?1:e.m[i]);
@@ -2990,7 +3140,9 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
   for(const e of sube.concat(elsOK)){const k=e.c==='lampara'?'p90':'med',a=planStats(D,e.W),b=planStats(P,e.W);plan.push({n:e.n||COSA_N[e.c],z0:a[k],z1:b[k],s:e.s});}
   if(cerca){const a=medEn(D,i=>cerca.m[i]),b=medEn(P,i=>cerca.m[i]);if(a!=null)plan.push({n:'Lo cercano',z0:a,z1:b,s:cerca.s});}
   for(const q of extra){const a=medEn(D,i=>elip(q,i)),b=medEn(P,i=>elip(q,i));if(a!=null)plan.push({n:q.n,z0:a,z1:b,s:q.s});}
-  return {tipo,key,dEv,zc,H,faces,sube,els,elsOK,cerca,rampa,abajo,claro,VIN,BOR,CAMPO,orillas,ints,extra,P,D,D0,plan,luzN,srcEn,clipZ,esluz};}
+  const hz=new Uint8Array(N);for(const q of faces)if(['Protagonista','Luz','Luz 2','La gente'].includes(q.n)||/^Rostro/.test(q.n))for(let i=0;i<N;i++)if(elip(q,i)>0.5)hz[i]=1;
+  return {tipo,key,dEv,zc,H,faces,sube,els,elsOK,cerca,rampa,abajo,claro,VIN,BOR,CAMPO,orillas,ints,extra,P,D,D0,plan,luzN,srcEn,clipZ,esluz,
+    escena,claroscuro,fuenteCuadro,topes,prota:prota?{por:prota.por,z:prota.z,foco:prota.foco||0,caja:prota.caja.map(v=>v*cs)}:null,hz,Rj,CL};}
 /* el sol del cuadro (fuente compacta y dominante): el máximo de la luminancia borrosa (sigma 1.5 % del lado largo, a media resolución) si pasa
    de 1.5 lineal y es al menos 1.4 veces el p99 de esa imagen borrosa; px de máscara o null (como ref.sol_compacto) */
 function solCompacto(g,mw,mh,gn){const w2=mw>>1,h2=mh>>1,Y=new Float32Array(w2*h2),lw=[gn[0]*LW[0],gn[1]*LW[1],gn[2]*LW[2]];
@@ -3011,19 +3163,31 @@ function yStats(g,mw,mh,gn){const NB=640,lo=-12,hi=8,c=new Float64Array(NB),sm=n
 function yPct(st,p,k){const t=p/100*st.n;let a=0;for(let i=0;i<st.NB;i++){a+=st.c[i];if(a>=t)return Math.pow(2,st.lo+(i+0.5)/st.NB*(st.hi-st.lo))*k;}return Math.pow(2,st.hi)*k;}
 function yE(st,k,thr){let e=0;for(let i=0;i<st.NB;i++)if(st.c[i])e+=Math.max(st.sm[i]*k-thr*st.c[i],0);return e/st.n;}
 /* lo que va con las capas (como plan_py.receta_extras): textura, aire de la fuente con el bloom de las luces, el color y el fondo de la historia */
-const TETRA_PINTURA={green_sat:1.08,green_hue:-5,yellow_sat:1.10,yellow_hue:-3,cyan_sat:0.85,cyan_hue:8},TETRA_ROSTRO={green_sat:1.05,green_hue:-4,cyan_sat:0.90,cyan_hue:6};
+const TETRA_PINTURA={green_hue:-5,yellow_hue:-3,cyan_sat:0.88,cyan_hue:6},TETRA_ROSTRO={green_sat:1.05,green_hue:-4,cyan_sat:0.90,cyan_hue:6},TONOS=['red','yellow','green','cyan','blue','magenta'];
 function planExtras(st,ev,tipo,P,sol,X){const k=Math.pow(2,ev),out={textura:{on:true,cant:tipo==='rostro'?0.15:tipo==='personas'?0.22:0.28}};
   /* el aire solo con una fuente a la vista: el sol, o cielo, ventanas, lámparas o pantallas en lo más claro del cuadro */
   let vis=!!sol;if(!vis&&X&&X.esluz){const D=X.D,p99=npPct(D,99);let a=0,n=0;for(let i=0;i<D.length;i++)if(D[i]>=p99){n++;if(X.esluz[i])a++;}vis=n>0&&a/n>=0.3;}
   if(yPct(st,99.9,k)>=3.0&&vis){const thr=2.0,E=yE(st,k,thr),cant=clamp(0.003*st.mean*k/Math.max(E,1e-6),0.012,0.035);
     out.aire={on:true,cant:roundH(cant,3),umbral:thr,rayos:sol?0.05:0,tibio:sol?1:0.4,calido:sol?0.12:0};out.bloom={on:true,modo:'luces',thr:3,amt:0.02,boost:4,knee:0.25};}
-  const tt=Object.assign({},tipo==='rostro'?TETRA_ROSTRO:TETRA_PINTURA);if(tipo!=='rostro'&&st.rojo>0.02)tt.red_sat=0.92;out.tetra=tt;
+  const tt=Object.assign({},tipo==='rostro'?TETRA_ROSTRO:TETRA_PINTURA),suben=new Set();
+  if(tipo!=='rostro'){
+    /* los colores del protagonista (o de la luz, en claroscuro) suben un poco: cuánto color de cada tono de Smooth Tetra hay en él, como se ve por la copia */
+    if(X&&X.hz&&X.Rj&&X.hz.some(v=>v)){const {N,C}=X.Rj,k=Math.pow(2,X.dEv),mh=new Float64Array(6);
+      for(let i=0;i<N;i++){if(!X.hz[i])continue;const v=viewRGB(C[3*i]*k,C[3*i+1]*k,C[3*i+2]*k),c0=v[0]-0.5*(v[1]+v[2]),c2=Math.sqrt(3)/2*(v[1]-v[2]),cr=Math.hypot(c0,c2),h=((Math.atan2(c2,c0)*180/Math.PI)%360+360)%360;
+        for(let q=0;q<6;q++){const d=Math.abs((((h-60*q+180)%360)+360)%360-180);mh[q]+=cr*clamp(1-d/60,0,1);}}
+      const tot=mh.reduce((a,b)=>a+b,0);if(tot>1e-6)TONOS.forEach((h,q)=>{if(h!=='cyan'&&mh[q]/tot>=0.25){tt[h+'_sat']=1.05;suben.add(h);}});}
+    /* un follaje que llena el fondo (y no es el protagonista) se calma */
+    if(X&&X.CL&&X.CL.vegetacion){const V=X.CL.vegetacion;let nv=0,nh=0,nvh=0;for(let i=0;i<V.length;i++){if(V[i]>0.5)nv++;if(X.hz&&X.hz[i]){nh++;if(V[i]>0.5)nvh++;}}
+      if(nv/V.length>=0.3&&!suben.has('green')&&!(nh&&nvh/nh>0.5))tt.green_sat=0.94;}
+    /* un rojo saturado grande que no es del protagonista compite: se calma */
+    if(st.rojo>0.02&&suben.size&&!suben.has('red'))tt.red_sat=0.92;}
+  out.tetra=tt;
   out.historia={oscuro:roundH(clamp(-1.0-(npMed(P)-3.8),-1.6,-1.0),2)};return out;}
 /* los extras de los cuadros leídos en uno: la textura y el fondo por mediana, el aire si sale en la mayoría (con rayos y luz tibia si en la mayoría hay sol) */
 function juntarExtras(XE,iR,tipo){const k=XE.length,may=f=>XE.filter(f).length*2>k,out={textura:{on:true,cant:roundH(npMed(XE.map(e=>e.textura.cant)),2)}};
   const ai=XE.filter(e=>e.aire);if(ai.length*2>k){const sol=may(e=>e.aire&&e.aire.rayos>0);
     out.aire={on:true,cant:roundH(npMed(ai.map(e=>e.aire.cant)),3),umbral:2,rayos:sol?0.05:0,tibio:sol?1:0.4,calido:sol?0.12:0};out.bloom=Object.assign({},ai[0].bloom);}
-  out.tetra=Object.assign({},XE[iR].tetra);if(tipo!=='rostro'){if(may(e=>e.tetra.red_sat))out.tetra.red_sat=0.92;else delete out.tetra.red_sat;}
+  out.tetra=Object.assign({},XE[iR].tetra);if(tipo!=='rostro'){if(may(e=>e.tetra.red_sat===0.92))out.tetra.red_sat=0.92;else if(out.tetra.red_sat===0.92)delete out.tetra.red_sat;}
   out.historia={oscuro:roundH(npMed(XE.map(e=>e.historia.oscuro)),2)};return out;}
 /* lo de la receta que propone la mesa (textura, aire, bloom, color, fondo) se pone solo si está como venía o como lo dejó la propuesta anterior:
    lo que el usuario movió no se toca. R.ia guarda lo que puso la propuesta */
@@ -3045,7 +3209,7 @@ async function leerCuadro(n,conCaras){await irA(n);const Rj=planRejilla(4),CL={}
   return {n:S.n,Rj,CL,prof,caras,sol:solCompacto(g,f.mw,f.mh,gn),ys:yStats(g,f.mw,f.mh,gn)};}
 /* juntar los planes de los cuadros leídos en uno para toda la toma */
 function juntarPlan(X,ns,n0){const k=X.length,iR=Math.max(0,ns.indexOf(n0)),xr=X[iR],med=a=>npMed(a);
-  const out={tipo:xr.tipo,dEv:xr.dEv,CAMPO:xr.CAMPO,faces:xr.faces.filter(q=>q.b).map(q=>Object.assign({},q)),sube:[],els:[],cerca:null,VIN:0,BOR:0,rampa:null,abajo:null,claro:null,elipses:[],nLeidos:k};
+  const out={tipo:xr.tipo,dEv:xr.dEv,CAMPO:xr.CAMPO,claroscuro:xr.claroscuro,fuenteCuadro:xr.fuenteCuadro,prota:xr.prota,faces:xr.faces.filter(q=>q.b).map(q=>Object.assign({},q)),sube:[],els:[],cerca:null,VIN:0,BOR:0,rampa:null,abajo:null,claro:null,elipses:[],nLeidos:k};
   if(out.faces.length){const ss=X.map(x=>x.faces.find(q=>q.b)).filter(Boolean).map(q=>q.s);if(ss.length)out.faces.forEach(q=>q.s=roundH(clamp(med(ss),0.05,PLAN_O.cara_max),2));}
   {const ss=X.map(x=>x.sube[0]).filter(Boolean);if(ss.length>=Math.ceil(k*0.4))out.sube=[Object.assign({},ss[0],{s:roundH(med(ss.map(e=>e.s)),2)})];}
   const cls=[];for(const x of X)for(const e of x.els)if(!cls.includes(e.c))cls.push(e.c);
@@ -3059,7 +3223,7 @@ function juntarPlan(X,ns,n0){const k=X.length,iR=Math.max(0,ns.indexOf(n0)),xr=X
   /* la luz, las orillas y lo que brilla al centro dependen del cuadro: se quedan si aparecen en al menos 60 % de los cuadros leídos (la gente, 40 %: va y viene), con
      una clave en cada cuadro donde aparecen */
   const por=new Map();X.forEach((x,i)=>{for(const q of x.faces.filter(q=>!q.b).concat(x.orillas,x.ints)){if(!por.has(q.n))por.set(q.n,[]);por.get(q.n).push(Object.assign({},q,{nf:ns[i]}));}});
-  for(const [nom,qs] of por){if(qs.length<Math.max(1,Math.ceil(k*(nom==='La gente'?0.4:0.6))))continue;const s=roundH(med(qs.map(q=>q.s)),2);if(Math.abs(s)<0.15)continue;
+  for(const [nom,qs] of por){if(qs.length<Math.max(1,Math.ceil(k*(nom==='La gente'||nom==='Protagonista'?0.4:0.6))))continue;const s=roundH(med(qs.map(q=>q.s)),2);if(Math.abs(s)<0.15)continue;
     const b=qs.find(q=>q.nf===n0)||qs[0];out.elipses.push({n:nom,cx:b.cx,cy:b.cy,rx:b.rx,ry:b.ry,pl:b.pl,s,z0:b.z0,kf:qs.length>1?qs.map(q=>({n:q.nf,cx:q.cx,cy:q.cy,rx:q.rx,ry:q.ry})):null});}
   return out;}
 /* una elipse en px del cuadro derecho -> centro y radios en la máscara (como capasDe) */
@@ -3084,7 +3248,7 @@ async function revisarToma(ns,n0,okCara,o){o=o||{};const R=S.rec,t=S.take,caras=
   await irA(n0);return {ms,flick};}
 async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.render||S.busy)return false;await stopPlay();S.propBusy=true;S.propStop=false;S.propFase='Leyendo la toma';buildPanel();let ok=false;
   try{const t=S.take,pr=!!(t&&t.src==='prores');
-    if(pr&&!tieneCosas(t)&&!OPT.sincosas)await calcularCosas({callado:true});
+    if(pr&&(!tieneCosas(t)||await cosasViejas(t))&&!OPT.sincosas)await calcularCosas({callado:true});
     if(!S.fr||!S.rec||!S.take)return false;
     const R=S.rec,ev0=+R.luz.ev||0,n0=S.n,fase=x=>{S.propFase=x;const e=$('#pp-txt');if(e)e.textContent=x;};
     if(!R.luz.fuente)R.luz.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));
@@ -3148,13 +3312,14 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
       for(let k=0;k<2&&!S.propStop;k++){if(!ajusta(k))break;touch('mask');commit();fase('Revisando otra vez con el rostro en la V');V=await revisarToma(nsL,n0,okCara,{parpadeo:false});}}
     /* tope de −1 stop por lugar, medido con el motor en los cuadros leídos: el plan junto (la mediana de cada capa) puede sumar más que
        cada cuadro por separado; ceden primero las orillas y lo que brilla, luego las cosas y lo cercano */
-    for(let it=0;it<4&&!S.propStop;it++){let lo=Infinity,im=-1,ic=-1;V.ms.forEach((m,k)=>{for(let i=0;i<m.sg.length;i++)if(m.sg[i]<lo){lo=m.sg[i];im=k;ic=i;}});
-      if(!(lo<-1.05))break;const m=V.ms[im],Lk=L[nsL.indexOf(m.n)],{Gw,cs}=m.Rj,x=((ic%Gw)+.5)*cs,y=(((ic/Gw)|0)+.5)*cs;
+    /* cuánto ceden depende de cuánto se pasa (más capas encimadas, más rápido llega al tope): entre ×0.6 y ×0.9 por vuelta, hasta seis vueltas */
+    for(let it=0;it<6&&!S.propStop;it++){let lo=Infinity,im=-1,ic=-1;V.ms.forEach((m,k)=>{for(let i=0;i<m.sg.length;i++)if(m.sg[i]<lo){lo=m.sg[i];im=k;ic=i;}});
+      if(!(lo<-1.05))break;const m=V.ms[im],Lk=L[nsL.indexOf(m.n)],{Gw,cs}=m.Rj,x=((ic%Gw)+.5)*cs,y=(((ic/Gw)|0)+.5)*cs,fe=clamp(-1/lo,0.6,0.9),fm=clamp(-1/lo+0.05,0.6,0.92);
       const neg=R.capas.filter(c=>c.ia&&c.on!==false&&+c.s<0&&!/^Rostro/.test(c.n||'')),dentro=c=>{const e=elipseD(c,m.n);return Math.hypot((x-e.x)/e.rx,(y-e.y)/e.ry)<=1;};
       let ql=neg.filter(c=>c.t==='elipse'&&dentro(c));
-      if(ql.length)for(const c of ql)c.s=+(c.s*0.8).toFixed(2);
+      if(ql.length)for(const c of ql)c.s=+(c.s*fe).toFixed(2);
       else{ql=neg.filter(c=>(c.t==='mapa'&&Lk&&(c.mapa==='profundidad'?!!(Lk.prof&&Lk.prof[ic]>0.6):((Lk.CL[(c.mapa||'').replace(/^cosa-/,'')]||[])[ic]>0.3)))||(c.t==='clave'&&Lk&&Lk.Rj.D[ic]>=+c.desde));
-        if(ql.length)for(const c of ql)c.s=+(c.s*0.9).toFixed(2);
+        if(ql.length)for(const c of ql)c.s=+(c.s*fm).toFixed(2);
         else{const rp=R.capas.filter(c=>c.ia&&c.on!==false&&c.t==='rampa'&&Math.min(+c.s0||0,+c.s1||0)<0);if(!rp.length)break;for(const c of rp){c.s0=+((+c.s0||0)*0.8).toFixed(2);c.s1=+((+c.s1||0)*0.8).toFixed(2);}}}
       touch('mask');commit();fase('Revisando que nada baje más de un stop');V=await revisarToma(nsL,n0,okCara,{parpadeo:false});}
     if(!S.propStop){fase('Midiendo el parpadeo cuadro a cuadro');V.flick=(await revisarToma([],n0,okCara)).flick;}
@@ -3165,7 +3330,13 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     const evTxt=dEv?' Subí la exposición general '+fStop(dEv):'',rs2=R.capas.filter(c=>c.ia&&c.t==='elipse'&&/^Rostro/.test(c.n||''));
     if(J.tipo==='rostro'&&rs2.length)lee.push('Protagonista: '+(rs2.length>1?'los rostros':'el rostro')+(xR.zc[0]!=null?' (zona '+zRom(xR.zc[0])+')':'')+'.'+(evTxt?evTxt+' y':' Le')+' doy '+fStop(rs2[0].s)+' al rostro para llevarlo a la V'+(rs2.some(ride)?'; como la luz le cambia en la toma, esa capa se ajusta entre '+fStop(Math.min(...rs2.flatMap(c=>c.ride?c.ride.map(q=>+c.s+q.d):[+c.s])))+' y '+fStop(Math.max(...rs2.flatMap(c=>c.ride?c.ride.map(q=>+c.s+q.d):[+c.s])))+', como un dimmer que sigue al actor':'')+'.');
     else if(J.tipo==='personas'&&J.sube.length)lee.push('Protagonistas: las personas.'+(evTxt?evTxt+' (la escena) y':' Las')+' subo '+fStop(J.sube[0].s)+' a las personas.');
-    else lee.push('Sin rostros ni personas, la protagonista es la luz.'+(evTxt?evTxt+' sin pasar de VII.6 donde entra, para que conserve su color.':'')+(J.elipses.some(q=>q.n==='Luz')?' La subo un poco donde entra.':''));
+    else if(xR.claroscuro)lee.push('Claroscuro: la sombra es el marco y se queda honda.'+(evTxt?evTxt+', nada más;':' No subo la exposición general;')+' subo la luz donde pega, hasta VI si tiene color, para que no se deslave.');
+    else if(xR.prota){const pc=R.capas.find(c=>c.ia&&c.n==='Protagonista');
+      lee.push('Protagonista: '+(xR.prota.por==='vehiculo'?'el vehículo':xR.prota.por==='animal'?'el animal':'los objetos')+'.'+(xR.prota.foco?' Llenan el cuadro, como en una naturaleza muerta: concentro la luz en ellos y el resto se queda más quieto.':'')+evTxt+(evTxt?'.':'')+(pc?' Le doy '+fStop(+pc.s)+' de luz.':''));}
+    else lee.push('Sin rostros ni personas, la protagonista es la luz.'+evTxt+(evTxt?'.':'')+(J.elipses.some(q=>q.n==='Luz')?' La subo un poco donde entra.':''));
+    {const tp=xR.topes||{},mn=Object.keys(tp).length?Math.min(...Object.values(tp)):null;
+      if(mn!=null&&!xR.claroscuro&&xR.dEv<xR.escena-0.05)lee.push('No subo más la escena: '+(mn===tp.fuente?'la ventana o el cielo son mucho del cuadro y deben quedarse con textura (hasta VIII¾).':'lo que tiene color en la luz se deslavaría por la copia (se queda en VII).'));
+      if(xR.fuenteCuadro&&CL.cielo)lee.push('La luz está en el cuadro: el cielo se queda como lo dio la cámara y arriba no oscurezco.');}
     const baja=J.els.filter(e=>e.s<0);if(baja.length)lee.push('Bajo lo que compite: '+baja.map(e=>(COSA_N[e.c]||e.c).toLowerCase()).join(', ')+'.');
     if(J.els.some(e=>e.quem))lee.push('La ventana o el cielo se quemaron en cámara: solo los bajo un poco para que no se vean grises.');
     const fz=(n,s0)=>{const c=R.capas.find(c=>c.ia&&c.n===n);return c?+c.s:s0;};
@@ -3189,7 +3360,8 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
       R.plan=plan;}
     {const ex=[];if(puso.textura&&R.textura.on)ex.push('textura '+Math.round(R.textura.cant*100)+' % (contraste local de la II a la VI)');
       if(puso.aire&&R.aire.on)ex.push('aire de la fuente: resplandor '+(R.aire.cant*100).toFixed(1)+' %'+(+R.aire.rayos>0?', rayos hacia el sol':'')+(+R.aire.calido>0?' y luz tibia a su alrededor':'')+(sigF&&sigF.sol?' (el sol sigue la toma)':'')+(sigF&&sigF.k?'; el resplandor no bombea cuando algo lo tapa':'')+(sigF&&sigF.piso?'; el resplandor del sol en el lente se quita cuadro por cuadro y los negros vuelven':''));
-      if(puso.tetra)ex.push(J.tipo==='rostro'?'color: verdes un poco hacia el amarillo y cianes más quietos (la piel no se toca)':'color: verdes hacia el amarillo, amarillos con cuerpo, cianes hacia el azul'+(R.tetra.red_sat?' y el rojo más quieto':''));
+      if(puso.tetra){const nT={red:'rojos',yellow:'amarillos',green:'verdes',blue:'azules',magenta:'magentas'},up=Object.keys(nT).filter(h=>+R.tetra[h+'_sat']>1),dn=Object.keys(nT).filter(h=>+R.tetra[h+'_sat']<1);
+        ex.push(J.tipo==='rostro'?'color: verdes un poco hacia el amarillo y cianes más quietos (la piel no se toca)':'color: cianes quietos y hacia el azul'+(up.length?', con más cuerpo los '+up.map(h=>nT[h]).join(' y ')+' del protagonista':'')+(dn.length?', más quietos los '+dn.map(h=>nT[h]).join(' y ')+' que compiten':''));}
       if(puso.fondo)ex.push('fondo de la historia a '+fStop(R.historia.oscuro));
       if(ex.length)lee.push('Además: '+ex.join('; ')+'.');
       const no=['textura','aire','tetra','fondo'].filter(k=>puso[k]===false);if(no.length)lee.push('Lo que ya habías movido ('+no.map(k=>({textura:'textura',aire:'aire',tetra:'color',fondo:'fondo'})[k]).join(', ')+') lo dejé como estaba.');}
@@ -3579,7 +3751,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(e&&e.name==='NotAllowedError'){S.pend=file;const b=$('#pend');b.textContent='Guardar '+filename;b.hidden=false;const x=new Error('pendiente');x.code='pendiente';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={S,fxListo,cargarFx,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
+window.__mesa={S,fxListo,cargarFx,ondaNueva,ondaEje,ondaPinta,ondaDatos,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
