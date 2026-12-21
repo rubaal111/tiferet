@@ -166,7 +166,7 @@ button:disabled{opacity:.38;cursor:default}
 #tabs::-webkit-scrollbar{display:none}
 #tabs button{flex:1 1 auto;height:var(--b4);padding:0 var(--s2);white-space:nowrap;font-weight:500;color:var(--mute)}
 #tabs button[aria-selected="true"]{color:var(--hi);box-shadow:inset 0 -2px 0 var(--hi)}
-@media (max-width:389px){#tabs button{padding:0 var(--s1)}}
+@media (max-width:440px){#tabs button{padding:0 var(--s1)}}@media (max-width:380px){#tabs button{padding:0 3px;font-size:12.5px}}
 #panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--s3) var(--s3) var(--s5)}
 .pane{display:flex;flex-direction:column;gap:var(--s4)}
 .grp{display:flex;flex-direction:column;gap:var(--s2)}
@@ -325,8 +325,9 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
       <button role="tab" data-t="estab" aria-selected="false">Estabilizar</button>
       <button role="tab" data-t="luz" aria-selected="true">Luz</button>
       <button role="tab" data-t="zonas" aria-selected="false">Zonas</button>
-      <button role="tab" data-t="tonos" aria-selected="false">Tonos</button>
-      <button role="tab" data-t="bloom" aria-selected="false">Bloom</button>
+      <button role="tab" data-t="tonos" aria-selected="false">Color</button>
+      <button role="tab" data-t="bloom" aria-selected="false">Óptica</button>
+      <button role="tab" data-t="pelicula" aria-selected="false">Película</button>
       <button role="tab" data-t="salida" aria-selected="false">Salida</button>
       <button role="tab" data-t="receta" aria-selected="false">Receta</button>
     </nav>
@@ -1790,6 +1791,7 @@ function norm(r){const b=BLANK();r=r||{};const o={v:3,nombre:r.nombre,exacta:!!r
   /* la Subtractive Saturation solo queda prendida si una receta nueva (v3) lo dice: en las de antes se apaga, porque el LUT de copia nuevo ya da la densidad de color */
   o.subsat=Object.assign(b.subsat,r.subsat||{});o.subsat.on=!!(r.v>=3&&r.subsat&&r.subsat.on===true);
   o.textura=Object.assign(b.textura,r.textura||{});o.aire=Object.assign(b.aire,r.aire||{});if(r.ia&&typeof r.ia==='object')o.ia=clone(r.ia);if(o.aire.k&&!o.aire.k.length)delete o.aire.k;if(o.aire.piso&&!o.aire.piso.length)delete o.aire.piso;if(o.luz.sigue&&!(Array.isArray(o.luz.sigue)&&o.luz.sigue.length))delete o.luz.sigue;
+  o.pelicula=Object.assign({halacion:false,grano:false},r.pelicula&&typeof r.pelicula==='object'?r.pelicula:{});o.pelicula.halacion=!!o.pelicula.halacion;o.pelicula.grano=!!o.pelicula.grano;
   o.historia=Object.assign({marco:true,desenfoque:110,oscuro:-1.3},r.historia||{});o.salida=Object.assign({formato:'historia',ini:null,fin:null,lenta:false},r.salida||{});if(r.estab)o.estab=r.estab.suave!=null&&r.estab.suavidad==null?Object.assign({},ESTAB_DEF,{on:!!r.estab.on,tripode:!!r.estab.tripode,ref:r.estab.ref}):Object.assign({},ESTAB_DEF,r.estab);return o;}
 
 let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),Math.min(9000,Math.max(2200,m.length*55)));}
@@ -1977,8 +1979,8 @@ function ayudaTxt(){return [
     'Son los valores por defecto de Gyroflow: suavidad 50 %, zoom dinámico de 4 s y límite de 130 %. Como Gyroflow sin perfil de lente, supone un lente sin distorsión y no corrige el rolling shutter. Necesita la toma completa en ProRes.',
     '«Fija, como en tripié» deja toda la toma quieta respecto a un cuadro. Las capas se quedan donde las pusiste sobre la imagen estabilizada.']],
   ['luz','Luz',['Exposición sube o baja toda la luz de la escena, en lineal. No hay curva: la curva la da el LUT de copia.',
-    'Textura es el contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.',
-    'Printer Lights: 25 es neutro y un punto es un sexto de stop por canal. «Medir un neutro»: toca algo que deba ser gris y queda neutro.']],
+    'Printer Lights: 25 es neutro y un punto es un sexto de stop por canal. «Medir un neutro»: toca algo que deba ser gris y queda neutro.',
+    'Textura es el contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.']],
   ['zonas','Zonas',['«Proponer zonas» lee la toma con el método de zonas, en el aparato y sin internet: qué es cada cosa (si falta, lo calcula), el protagonista (el rostro va a la zona V), de dónde entra la luz, lo que compite con él y las orillas que jalan la mirada. Propone capas con su plan de zonas; todo se puede mover o quitar.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':''),
     '«Hacer todo» estabiliza, calcula la profundidad y qué es cada cosa, propone las zonas en toda la toma, las revisa con el motor y te deja el antes y después para tu visto bueno. Lo que ya está hecho para el trim se salta. Con varias tomas va una tras otra; «Igualar las tomas» lleva el rostro de cada una a la V y, sin rostro, la clave de la escena a la de las demás, con la exposición general (hasta ±0.4 stops). Las historias salen en 9:16, cada una con su trim.',
     'Todas las capas se suman en un solo mapa de stops que se pega a los bordes reales de la imagen. No hay curva: solo se sube o se baja la luz.',
@@ -1988,18 +1990,19 @@ function ayudaTxt(){return [
     'Mapas: toca uno para añadirlo como capa; sigue solo el movimiento y se pega a los bordes reales. La capa toma lo que la vista Máscara deja a color. Profundidad pesa 0 en «Desde» y 1 en «Hasta»: con Desde menor que Hasta toma lo cercano; invertida, lo lejano. Personas, qué es cada cosa y la selección pesan 1 donde está eso, cuadro por cuadro; invertidas, todo menos eso.',
     (SOLA?'Profundidad: Depth Anything V2 Small, en el procesador; casi tan fino como el grande, y deja el cielo y las ventanas al fondo.':'Profundidad: Depth Anything V2 Small en el procesador (casi tan fino como el grande; deja el cielo y las ventanas al fondo) o Depth Anything 3 Mono-Large en la GPU (el más fino; necesita WebGPU).')+' Qué es cada cosa: DINOv2 con ADE20K separa cielo, ventanas, lámparas, pantallas, letreros, personas, techo, piso, paredes y vegetación. Selección: EdgeTAM recorta lo que toques y lo sigue en el trim. Cada uno calcula un cuadro de cada pocos del trim y al terminar deja una capa lista.',
     'Los modelos bajan la primera vez que se usan; «Bajar todo para trabajar sin conexión» los baja de una vez y después ya no hace falta internet. Si iOS cierra la página mientras corre un modelo en la GPU, la mesa regresa sola al procesador.']],
-  ['tonos','Tonos',['Toca un tono de la rueda y muévelo: alrededor cambia el matiz, hacia afuera sube la saturación. Es Smooth Tetra, en lineal.',
+  ['tonos','Color',['Toca un tono de la rueda y muévelo: alrededor cambia el matiz, hacia afuera sube la saturación. Es Smooth Tetra, en lineal.',
     'Subtractive Saturation viene apagada: el LUT de copia ya les da la densidad a los colores. Prendida, satura como la película: los colores ganan densidad en vez de brillo.']],
-  ['bloom','Bloom',['Velo del lente: toda la luz se abre un poco, como en un lente; lo que se va al halo sale de la fuente y conserva su color, así que no inventa luz. Con 3 % y alcance ×1 da el velo medido en Digger: cerca de 0.4 % del brillo de una ventana a 128 px y 0.15 % a 360 px (en 1920). «Solo las luces» abre solo lo que pasa del umbral.',
+  ['bloom','Óptica',['Lo que hace la luz en el aire y en el lente, en lineal y antes de la copia. Bloom, velo del lente: toda la luz se abre un poco, como en un lente; lo que se va al halo sale de la fuente y conserva su color, así que no inventa luz. Con 3 % y alcance ×1 da el velo medido en Digger: cerca de 0.4 % del brillo de una ventana a 128 px y 0.15 % a 360 px (en 1920). «Solo las luces» abre solo lo que pasa del umbral.',
     '«Solo de un lado de la línea»: arrastra la línea sobre la imagen; solo se abre la luz del lado de la línea punteada.',
-    'Es dispersión de luz en lineal, antes de la copia.',
     'Atmósfera: con el mapa de profundidad, el aire se espesa con la distancia; a lo lejos sube el negro y baja el contraste, en el color promedio de la luz de la toma, como la perspectiva aérea medida en Digger (1–6 % de la luz media al fondo).',
-    'Aire de la fuente: la luz que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia. Con el sol en cuadro, el resplandor del lente sube los negros: se mide cuadro por cuadro y se quita.',
-    'Película: la halación y el grano de tu archivo de película (.tiferetfx), que se carga una vez y se queda en el aparato. La halación va en lineal, justo antes de la copia: un halo rojo que solo se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y el suavizado del detalle fino, que toca los bordes con contraste y casi no las texturas suaves. El grano va al final, sobre la imagen ya copiada, con ruido nuevo en cada cuadro. Todo se mide con el lado largo del cuadro, así que se ve igual en la vista, en la historia y en la toma completa.']],
+    'Aire de la fuente: la luz que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia. Con el sol en cuadro, el resplandor del lente sube los negros: se mide cuadro por cuadro y se quita.']],
+  ['pelicula','Película',['La película va en el orden en que pasa: la halación en el negativo (en lineal), luego la copia y al final el grano, sobre la copia.',
+    'Copia: tu LUT de copia, un .cube 3D que espera Apple Log (Rec.2020), con interpolación tetraédrica. Es el único lugar donde está la curva. «Cargar otro LUT» lo cambia para todas las tomas y se queda guardado en este aparato.',
+    'Halación y grano: la halación y el grano de tu archivo de película (.tiferetfx), que se carga una vez y se queda en el aparato. La halación va en lineal, justo antes de la copia: un halo rojo que solo se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y el suavizado del detalle fino, que toca los bordes con contraste y casi no las texturas suaves. El grano va al final, sobre la imagen ya copiada, con ruido nuevo en cada cuadro. Todo se mide con el lado largo del cuadro, así que se ve igual en la vista, en la historia y en la toma completa.']],
   ['salida','Salida',['Historia 9:16: tu toma en 4:3 dentro de 9:16, con el marco blanco detrás y el fondo desenfocado. Toma completa: la toma etalonada con su encuadre original, a resolución completa.',
     'Sale el trim, que se marca en la tira de cuadros con Entrada y Salida. Se lee a resolución original y se codifica en H.264 aquí mismo; deja la pantalla encendida mientras termina.']],
   ['receta','Receta',['La receta son los números de la mesa para esta toma. Cópiala para guardarla o pegarla en otra toma.'+(SOLA?'':' En la mesa de Claude también la puedes pegar en el chat para renderizar la toma completa con las mismas operaciones.'),
-    '«Usar el color de otra toma» copia la luz, los tonos, el bloom y el fondo de la historia; tus capas de esta toma se quedan.',
+    '«Usar el color de otra toma» copia la luz, el color, la óptica, la película y el fondo de la historia; tus capas de esta toma se quedan.',
     '«Exportar», en Proyectos, guarda un archivo .tiferet con las recetas y los trims del proyecto, sin las tomas: sirve de respaldo o para abrirlo en otro aparato.']],
   [null,'Créditos',['Tiferet es de Ivan Rubal y lleva licencia GPL‑3.0 por la estabilización, que es un port de Gyroflow. Lee ProRes con TurboRes, de Vanilagy (MPL 2.0). Profundidad: Depth Anything V2 Small (Apache 2.0). Qué es cada cosa: DINOv2 (Apache 2.0). Selección: EdgeTAM (Apache 2.0). Caras: YuNet (MIT). Motor de los modelos: ONNX Runtime Web (MIT). Letra: Hanken Grotesk y Newsreader (OFL).']]];}
 function openAyuda(){const c=$('#ay-cont');c.replaceChildren();for(const [id,tit,ps] of ayudaTxt()){c.append(el('h3',{id:id?'ay-'+id:null,text:tit}));for(const x of ps)c.append(el('p',{text:x}));}
@@ -2178,13 +2181,13 @@ function panelEstab(){const p=el('div',{class:'pane'}),t=S.take;
   p.append(t&&t.src==='prores'?grpEstab():el('div',{class:'grp'},el('h3',{text:'Gyroflow'}),el('p',{class:'nota',text:'Solo para tomas ProRes.'})));return p;}
 function panelLuz(){const L=S.rec.luz,p=el('div',{class:'pane'}),t=S.take;
   p.append(el('div',{class:'grp'},slider({label:'Exposición',min:-2,max:2,step:0.01,def:0,ticks:12,tone:true,get:()=>L.ev,set:v=>L.ev=v,lvl:'grade'})));
-  {const X=S.rec.textura;p.append(el('div',{class:'grp'},sw('Textura',()=>!!X.on,v=>{X.on=v;if(v&&!(+X.cant>0))X.cant=0.25;},'grade'),
-    X.on?slider({label:'Cantidad',min:0,max:0.6,step:0.01,def:0.25,ticks:6,fmt:v=>Math.round(v*100)+' %',get:()=>+X.cant||0,set:v=>X.cant=v,lvl:'grade'}):null));}
   const pl=(k,lab,cls)=>slider({label:lab,cls,min:22,max:28,step:0.01,def:25,zero:25,ticks:6,fmt:fPt,get:()=>L.pl[k],set:v=>L.pl[k]=v,lvl:'mask'});
   p.append(el('div',{class:'grp'},el('h3',{text:'Balance con Printer Lights'}),pl('red','Rojo','cr'),pl('green','Verde','cg'),pl('blue','Azul','cb'),
     el('div',{class:'fila'},el('button',{class:'btn'+(S.pickWB?' sel':''),onclick:()=>{S.pickWB=!S.pickWB;buildPanel();setModo();}},S.pickWB?'Toca algo neutro en la imagen':'Medir un neutro'),
       el('button',{class:'btn',disabled:L.wb.every(v=>Math.abs(v-1)<1e-4),onclick:()=>{L.wb=[1,1,1];touch('mask');commit();buildPanel();}},'Quitar medición')),
     L.wb.some(v=>Math.abs(v-1)>1e-4)?el('p',{class:'nota',text:'Neutro medido: R '+L.wb[0].toFixed(3)+', G '+L.wb[1].toFixed(3)+', B '+L.wb[2].toFixed(3)}):null));
+  {const X=S.rec.textura;p.append(el('div',{class:'grp'},sw('Textura',()=>!!X.on,v=>{X.on=v;if(v&&!(+X.cant>0))X.cant=0.25;},'grade'),
+    X.on?slider({label:'Cantidad',min:0,max:0.6,step:0.01,def:0.25,ticks:6,fmt:v=>Math.round(v*100)+' %',get:()=>+X.cant||0,set:v=>X.cant=v,lvl:'grade'}):null));}
   return p;}
 /* al terminar un mapa (profundidad o selección) queda una capa lista para subir o bajar la luz solo ahí, y la mesa enseña su máscara */
 const notaMapa=id=>id==='profundidad'?'La capa pesa 0 en “Desde” y 1 en “Hasta”. Con Desde menor que Hasta toma lo cercano; invertida, lo lejano.':id==='personas'?'Silueta de las personas, cuadro por cuadro. Invertida, todo menos las personas.'
@@ -2304,10 +2307,10 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
   if(S.take&&S.take.src==='prores'){const tr=!enTodo&&!S.propBusy&&S.track&&S.track.kind!=='estab'&&S.track.k>1,libres=R.capas.filter(c=>(c.t==='elipse'||c.t==='forma')&&!anim(c)&&c.on!==false);
     if(tr)p.append(el('div',{class:'grp'},el('h3',{text:'Siguiendo el movimiento'}),el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/S.track.n*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Siguiendo '+S.track.k+' capas: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener'))));
     else if(libres.length>1&&!S.track)p.append(el('div',{class:'grp'},el('div',{class:'fila'},el('button',{class:'btn',disabled:!!S.render,onclick:()=>seguirVarias(libres)},'Que '+(libres.length===2?'las 2':'las '+libres.length)+' elipses y formas sigan el movimiento'))));}
-  p.append(grpMapas());
   const mas=el('div',{class:'mas'});for(const t of ['elipse','forma','onda','rampa','banda','vineta','bordes','campo','sombra','clave'])mas.append(el('button',{class:'btn',onclick:()=>addLayer(t)},'+ '+NOMBRE[t]));
   if(S.take&&S.take.src==='prores')mas.append(el('button',{class:'btn',disabled:!!(S.busy||S.track||S.render),onclick:()=>buscarCaras()},'+ Caras'));
   p.append(el('div',{class:'grp'},el('h3',{text:'Añadir una capa'}),mas));
+  p.append(grpMapas());
   return p;}
 const HCOL=['#d9534a','#d9b84a','#5aaf5d','#49b3b0','#4d7fe0','#b65bc9'],HNOM=['Rojos','Amarillos','Verdes','Cianes','Azules','Magentas'];
 const tetraNeutro=T=>HUES.every(h=>!(+T[h+'_hue'])&&(T[h+'_sat']==null||+T[h+'_sat']===1)&&!(+T[h+'_val']));
@@ -2361,14 +2364,17 @@ function panelBloom(){const b=S.rec.bloom,p=el('div',{class:'pane'}),on=b.on!==f
       slider({label:'Fuerza de las luces',min:1,max:8,step:0.05,def:4,ticks:7,fmt:fX,get:()=>b.boost==null?4:b.boost,set:v=>b.boost=v,lvl:'bloom'}));
     g.append(sw('Solo de un lado de la línea',()=>b.xmin!=null,v=>{if(v){b.xmin=Math.round(S.fr.mw/2);b.xfe=60;}else{delete b.xmin;delete b.xfe;}},'bloom'));
     if(lim)g.append(slider({label:'Suavidad de la línea',min:1,max:300,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>b.xfe==null?60:b.xfe,set:v=>b.xfe=v,lvl:'bloom'}));}
-  p.append(grpAtmos(),grpAire(),g,grpPelicula());return p;}
-function grpPelicula(){const pe=()=>S.rec.pelicula||{},pon=(k,v)=>{(S.rec.pelicula||(S.rec.pelicula={}))[k]=v;},g=el('div',{class:'grp'},el('h3',{text:'Película'}));
-  if(!fxListo())return g.append(el('p',{class:'nota',text:'La halación y el grano necesitan su archivo de película (.tiferetfx). Se carga una vez y se queda en este aparato.'}),
-    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar el archivo de película'))),g;
-  g.append(sw('Halación',()=>!!pe().halacion,v=>pon('halacion',v),'comp'),sw('Grano',()=>!!pe().grano,v=>pon('grano',v),'comp'),
-    el('p',{class:'nota',text:(CGX_PARAM.version||'FX de película')+(S.fx&&S.fx.nombre?' · '+S.fx.nombre:'')}));
-  if(SOLA)g.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar otro archivo de película')));
-  return g;}
+  p.append(grpAtmos(),grpAire(),g);return p;}
+/* La película, en el orden en que pasa: la halación (en el negativo, en lineal), la copia (el LUT) y el grano (sobre la copia, al final) */
+function panelPelicula(){const p=el('div',{class:'pane'}),pe=()=>S.rec.pelicula||{},pon=(k,v)=>{(S.rec.pelicula||(S.rec.pelicula={}))[k]=v;};
+  if(fxListo())p.append(el('div',{class:'grp'},sw('Halación',()=>!!pe().halacion,v=>pon('halacion',v),'comp'),el('p',{class:'nota',text:'Un halo rojo que se derrama de lo claro a lo oscuro y el suavizado del detalle fino, en lineal, justo antes de la copia.'})));
+  p.append(el('div',{class:'grp'},el('h3',{text:'Copia'}),el('p',{class:'nota',text:S.lut?S.lut.nombre:''}),
+    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filel').click()},'Cargar otro LUT (.cube)'),S.lut&&S.lut.propio&&!SOLA?el('button',{class:'btn',onclick:()=>lutDeLaMesa()},'Volver al de la mesa'):null)));
+  if(fxListo()){p.append(el('div',{class:'grp'},sw('Grano',()=>!!pe().grano,v=>pon('grano',v),'comp'),el('p',{class:'nota',text:'Sobre la imagen ya copiada, nuevo en cada cuadro.'})),
+      el('div',{class:'grp'},el('p',{class:'nota',text:(CGX_PARAM.version||'FX de película')+(S.fx&&S.fx.nombre?' · '+S.fx.nombre:'')}),SOLA?el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar otro archivo de película')):null));}
+  else p.append(el('div',{class:'grp'},el('h3',{text:'Halación y grano'}),el('p',{class:'nota',text:'Necesitan su archivo de película (.tiferetfx). Se carga una vez y se queda en este aparato.'}),
+    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar el archivo de película'))));
+  return p;}
 /* el archivo de película (.tiferetfx): JSON con los números del paquete y sus tablas; se valida y se guarda en el aparato */
 function fxValida(d){const b64=(x,n)=>typeof x==='string'&&Math.floor(x.replace(/=+$/,'').length*3/4)===n,q=d&&d.param;
   return !!(d&&d.formato==='tiferet-fx'&&q&&q.puente&&q.halo&&q.difusion&&q.grano&&q.halo.componentes&&q.grano.por_lado_largo&&b64(d.puente,4096*2*4)&&d.grano&&b64(d.grano.b64,2048*4)&&isFinite(d.grano.E0)&&isFinite(d.grano.E1));}
@@ -2384,13 +2390,11 @@ function panelReceta(){const p=el('div',{class:'pane'}),f=S.fr,t=S.take,ta=el('t
   const otras=Object.entries(store.all()).filter(([id,r])=>id!==t.id&&r&&r.luz);
   if(otras.length){const g=el('div',{class:'grp'},el('h3',{text:'Usar el color de otra toma'}));const f=el('div',{class:'mas'});
     for(const [id,r] of otras.slice(0,12)){const m=S.takes.find(q=>q.id===id),nm=(m&&m.nombre)||id.replace(/^(toma|foto):/,'').replace(/\.[^.]+$/,'');
-      f.append(el('button',{class:'btn',onclick:()=>{const R=S.rec,src=norm(r);R.luz=Object.assign(clone(src.luz),{fuente:R.luz.fuente,sigue:R.luz.sigue});if(!R.luz.sigue)delete R.luz.sigue;R.textura=clone(src.textura);R.aire=Object.assign(clone(src.aire),{k:R.aire.k});if(!R.aire.k)delete R.aire.k;R.tetra=clone(src.tetra);R.subsat=clone(src.subsat);R.bloom=clone(src.bloom);R.historia=clone(src.historia);E.dirty('all');commit();buildPanel();touch();toast('Color de '+nm+' aplicado');}},nm));}
+      f.append(el('button',{class:'btn',onclick:()=>{const R=S.rec,src=norm(r);R.luz=Object.assign(clone(src.luz),{fuente:R.luz.fuente,sigue:R.luz.sigue});if(!R.luz.sigue)delete R.luz.sigue;R.textura=clone(src.textura);R.aire=Object.assign(clone(src.aire),{k:R.aire.k});if(!R.aire.k)delete R.aire.k;R.tetra=clone(src.tetra);R.subsat=clone(src.subsat);R.bloom=clone(src.bloom);R.atmos=clone(src.atmos);R.pelicula=clone(src.pelicula);R.historia=clone(src.historia);E.dirty('all');commit();buildPanel();touch();toast('Color de '+nm+' aplicado');}},nm));}
     g.append(f);p.append(g);}
   p.append(el('div',{class:'grp'},el('h3',{text:'Volver a empezar'}),el('div',{class:'fila'},S.base?el('button',{class:'btn',onclick:()=>{applyRec(clone(S.base));toast('Receta de Claude restaurada');}},'Receta de Claude'):null,
     el('button',{class:'btn',onclick:()=>{applyRec(BLANK());toast('Receta en blanco');}},'En blanco')),
     el('p',{class:'nota',text:(t.toma?('Toma '+t.toma+', cuadro '+S.n+'. '):'')+'Trabajas a '+f.w+' × '+f.h+' px'+(E.F32?'':', en modo aproximado (este navegador no da flotantes de 32 bits)')+'.'+(store.ok?'':' Este navegador no deja guardar: copia la receta antes de salir.')})));
-  p.append(el('div',{class:'grp'},el('h3',{text:'LUT de copia'}),el('p',{class:'nota',text:S.lut?S.lut.nombre:''}),
-    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filel').click()},'Cargar otro LUT (.cube)'),S.lut&&S.lut.propio&&!SOLA?el('button',{class:'btn',onclick:()=>lutDeLaMesa()},'Volver al de la mesa'):null)));
   return p;}
 /* ───────────── salida: historia 9:16 o toma completa, renderizada en este aparato ───────────── */
 const storyView=()=>!!(S.rec&&S.take&&S.tab==='salida'&&S.rec.salida.formato==='historia'&&!S.before&&!S.render);
@@ -2494,7 +2498,7 @@ async function saveImage(){if(!S.dl||S.render||S.busy)return;try{const sv=storyV
     if(spl!=null&&spl>0&&spl<1){x.fillStyle='#fff';x.fillRect(Math.round(spl*im.w)-Math.max(1,Math.round(im.w/720)),0,2*Math.max(1,Math.round(im.w/720)),im.h);}
     const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));await S.dl.save({filename:(S.take.id.replace(/^(toma|foto):/,'').replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_'))+(sv?'_historia':spl!=null?'_antes_despues':'_mesa')+'.jpg',data:blob});toast('Imagen guardada');}catch(e){if(e&&e.code==='pendiente')toast('Lista: toca «Guardar» arriba de la imagen');else if(!e||e.code!=='declined')toast('No se pudo guardar la imagen');}touch();}
 function buildPanel(){const pn=$('#panel'),st=pn.scrollTop;if(!S.rec||!S.fr||!S.take){pn.replaceChildren();return;}
-  const p=S.tab==='estab'?panelEstab():S.tab==='luz'?panelLuz():S.tab==='zonas'?panelZonas():S.tab==='tonos'?panelTonos():S.tab==='bloom'?panelBloom():S.tab==='salida'?panelSalida():panelReceta();pn.replaceChildren(p);pn.scrollTop=st;drawTira();}
+  const p=S.tab==='estab'?panelEstab():S.tab==='luz'?panelLuz():S.tab==='zonas'?panelZonas():S.tab==='tonos'?panelTonos():S.tab==='bloom'?panelBloom():S.tab==='pelicula'?panelPelicula():S.tab==='salida'?panelSalida():panelReceta();pn.replaceChildren(p);pn.scrollTop=st;drawTira();}
 function setTab(t){if(S.tab===t&&window.innerWidth<900){$('#app').classList.toggle('plegado');setTimeout(resize,0);return;}$('#app').classList.remove('plegado');S.tab=t;proys.set({tab:t});S.pickWB=false;$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));{const b=$('#tabs [data-t="'+t+'"]');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'});}$('#panel').scrollTop=0;buildPanel();setModo();setTimeout(resize,0);}
 
 /* ───────────── regla de zonas ───────────── */
@@ -3465,7 +3469,7 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     {const mR=V.ms.find(m=>m.n===n0)||V.ms[0],zf=zfs(),p999=Math.max(...V.ms.map(m=>m.p999)),neg=Math.max(...V.ms.map(m=>m.neg));
       lee.push('Revisé '+V.ms.length+' cuadros de la toma con el motor'+(zf.length?': el rostro queda entre '+zRom(Math.min(...zf))+' y '+zRom(Math.max(...zf)):'')+'; '+(p999<=9.5?'nada se quema (lo más alto llega a '+zRom(p999)+')':'lo más alto llega a '+zRom(p999)+(CL.lampara?' (las lámparas, que son fuentes de luz)':''))+
         (V.flick?'; parpadeo de las capas: '+V.flick.toFixed(2)+' stops como máximo'+(V.flick<=0.08?' (no se nota)':', revísalo al reproducir'):'')+'.');
-      if(neg>0.05)lee.push('El '+Math.round(neg*100)+' % del cuadro queda en negro puro: el velo del lente (en Bloom) les devuelve algo de luz a los negros, como en Digger.');
+      if(neg>0.05)lee.push('El '+Math.round(neg*100)+' % del cuadro queda en negro puro: el velo del lente (en Óptica, Bloom) les devuelve algo de luz a los negros, como en Digger.');
       /* el plan, con zonas medidas en el cuadro actual: antes (luz de la receta original) y después (con todo) */
       const plan=[],D0=L[iR].Rj.D,G=mR.G,medW=(A,W)=>{const v=[];for(let i=0;i<A.length;i++)if(W[i]>0.5)v.push(A[i]);return v.length?npMed(v):null;},p90W=(A,W)=>{const v=[];for(let i=0;i<A.length;i++)if(W[i]>0.5)v.push(A[i]);return v.length?npPct(v,90):null;};
       if(dEv)plan.push({n:'Exposición general',tipo:'ev',a:+ev0.toFixed(1),b:+(ev0+dEv).toFixed(1)});
