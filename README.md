@@ -11,7 +11,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Propone las zonas sola, como las leería un fotógrafo: de dónde viene la luz, quién es el protagonista (un rostro, la gente, un vehículo, lo que hay sobre la mesa o la luz misma), qué le compite y qué color sube. Saca historias 9:16 y la toma completa en MP4.
 - Capa «onda»: la forma de onda de la toma (zona contra lugar); se pinta encima para bajar o subir solo esas zonas en ese lado del cuadro, suave.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
-- Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`.
+- Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
 ## Instalar en el iPhone
 

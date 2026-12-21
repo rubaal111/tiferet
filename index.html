@@ -339,8 +339,8 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
     <h2 id="hoja-t">Tomas</h2>
     <div class="cuadros" id="cuadros"></div>
     <div class="grp" style="margin-top:21px">
-      <div class="fila"><button class="btn pri" id="abrir">Abrir una toma ProRes</button><button class="btn" id="cargar">Cargar una foto</button><button class="btn" id="cerrar">Cerrar</button></div>
-      
+      <div class="fila"><button class="btn pri" id="abrir">Abrir una toma ProRes</button><button class="btn" id="abrir-c">Abrir una carpeta</button><button class="btn" id="cargar">Cargar una foto</button><button class="btn" id="cerrar">Cerrar</button></div>
+      <div class="fila" id="enlazar-f" hidden><button class="btn" id="enlazar-c">Enlazar las que faltan desde una carpeta</button></div>
     </div>
   </div>
 </div>
@@ -364,6 +364,7 @@ textarea{width:100%;min-height:89px;background:var(--bg);color:var(--text);borde
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="filel" hidden>
 <input type="file" id="filev" accept=".mov,video/quicktime,video/*" multiple hidden>
+<input type="file" id="filed" webkitdirectory multiple hidden>
 
 <script>
 /* Portado de Gyroflow 1.7.1 (github.com/gyroflow/gyroflow, © Adrian y colaboradores), GPL-3.0-or-later: este bloque se distribuye con la misma licencia. */
@@ -1951,13 +1952,13 @@ async function loadMaps(t){S.mapas=[];const out=[];
       else if(!img){const b=await (await fetch(m.archivo)).blob();img=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'});mapCache.set(m.archivo,img);}
       out.push(Object.assign({},m,{img}));S.mapas.push(m);}catch(e){console.warn('mapa',m.archivo||m.id,e);}}
   E.setMaps(out);}
-async function openTake(t,n,rec){if(t.offline){$('#filev').click();return;}aviso('Montando el cuadro',t.nombre||'');await new Promise(r=>setTimeout(r,20));
+async function openTake(t,n,rec){if(t.offline){pedirEnlace(t);return;}aviso('Montando el cuadro',t.nombre||'');await new Promise(r=>setTimeout(r,20));
   let base=null;if(t.receta){try{base=JSON.parse(new TextDecoder().decode(await getBuf(t.receta)));}catch(e){}}
   const ln=store.lastN(t.id),n0=allowed(t,n!=null?n:(ln!=null?ln:(t.lista?t.lista[t.lista.length>>1]:((t.N||1)-1)>>1))),fr=await loadFrame(t,n0);
   S.take=t;S.fr=fr;S.n=n0;S.sel=-1;S.solo=-1;estabCache=null;E.setWarp(null);E.setFrame(fr);if(S.sel3)etamClose();try{await da3Restore(t);await cosasRestore(t);await selRestore(t);}catch(_){}await loadMaps(t);S.view={zoom:1,cx:dispSize()[0]/2,cy:dispSize()[1]/2};S.base=base?norm(base):null;
   applyRec(rec||store.get(t.id)||S.base||BLANK());headTxt();pjSync();aviso(null);setModo();resize();programarMini();
 }
-function buildSheet(){const box=$('#cuadros');box.replaceChildren();$('#hoja-t').textContent=S.proy?S.proy.nombre:'Tomas';for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
+function buildSheet(){const box=$('#cuadros');box.replaceChildren();$('#enlazar-f').hidden=!(CARPETA_OK&&S.takes.some(q=>q.offline));$('#hoja-t').textContent=S.proy?S.proy.nombre:'Tomas';for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
     box.append(el('button',{class:'cu','aria-current':S.take&&S.take.id===m.id?'true':null,onclick:()=>{closeSheet();openTake(m).catch(fail);}},th,el('b',{text:m.nombre}),
       el('small',{text:m.offline?'Sin enlazar':m.src==='prores'?('Toma ProRes, '+m.N+' cuadros'):m.src==='foto'?'Foto':m.exacta?'Receta final, verificada':'Receta base'})));}}
 function openSheet(){if(S.play)stopPlay();if(S.render||S.track){toast('Espera a que termine el render');return;}buildSheet();$('#hoja').hidden=false;$('#cerrar').focus();}
@@ -1967,7 +1968,7 @@ function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
 const VERSION='1.2',VERSION_FECHA='21 de diciembre de 2026';
 function ayudaTxt(){return [
-  ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: se reconocen por el nombre. El sol de arriba abre tus proyectos.',
+  ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El sol de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
     'Toca la imagen para leer su zona. Mantén «Antes» para ver la toma solo con el LUT.',
     'La imagen siempre se ve a través de tu LUT de copia, un .cube 3D que espera Apple Log (Rec.2020), con interpolación tetraédrica. Todo se trabaja en lineal Rec.2020. El LUT se carga una vez y se queda guardado en este aparato.',
@@ -2026,9 +2027,33 @@ async function abrirProyecto(id){if(ocupadaMesa()){toast('Espera a que termine l
   else if(S.takes.length){await openTake(S.takes[0]);alEnlazar();}
   else vacio();}
 /* las tomas del proyecto se vuelven a elegir en Archivos; se reconocen por el nombre */
-function pedirEnlace(){const p=S.proy,fl=S.takes.filter(q=>q.offline),a=fl.find(q=>q.id===p.act)||fl[0];if(!a){vacio();return;}const ls=[a].concat(fl.filter(q=>q!==a));
-  aviso(p.nombre,el('span',{},ls.map(q=>q.nombre).join(', '),el('br'),el('button',{class:'btn pri',onclick:()=>$('#filev').click()},ls.length>1?'Enlazar las tomas':'Enlazar la toma'),
-    el('button',{class:'btn',onclick:openProys},'Proyectos')));}
+function pedirEnlace(q0){const p=S.proy,fl=S.takes.filter(q=>q.offline),a=(q0&&q0.offline&&q0)||fl.find(q=>p&&q.id===p.act)||fl[0];if(!a){if(!S.take)vacio();return;}const ls=[a].concat(fl.filter(q=>q!==a));
+  const nota=ls.length>1?(CARPETA_OK?'Si están en una carpeta, elígela y se enlazan todas'+(p&&p.carpeta?' (la de este proyecto se llama «'+p.carpeta+'»)':'')+'. Se reconocen por el nombre.':'Elige las tomas; se reconocen por el nombre.'):'';
+  aviso(p?p.nombre:'Tomas sin enlazar',el('span',{},ls.map(q=>q.nombre).join(', '),nota?el('br'):'',nota?el('small',{text:nota}):'',el('br'),
+    CARPETA_OK&&ls.length>1?el('button',{class:'btn pri',onclick:()=>pedirCarpeta('enlazar')},'Elegir la carpeta'):'',
+    el('button',{class:'btn'+(CARPETA_OK&&ls.length>1?'':' pri'),onclick:()=>$('#filev').click()},ls.length>1?'Elegir las tomas':'Enlazar la toma'),
+    S.take?el('button',{class:'btn',onclick:()=>aviso(null)},'Cerrar'):el('button',{class:'btn',onclick:openProys},'Proyectos')));}
+/* Una carpeta de una vez (iPhone con iOS 18.4 o más nuevo; Safari, Chrome y Firefox en la computadora): «enlazar» reconoce por el nombre las
+   tomas del proyecto que faltan (y por el número de cuadros, si el proyecto lo sabe) y no abre las demás; «abrir» abre todas las .mov. */
+const CARPETA_OK=(()=>{try{return 'webkitdirectory' in document.createElement('input');}catch(_){return false;}})();
+let carpetaModo='enlazar';
+function pedirCarpeta(m){carpetaModo=m||'enlazar';$('#filed').click();}
+function soltarToma(t){const i=DEC_VIVOS.indexOf(t);if(i>=0)DEC_VIVOS.splice(i,1);const d=t._dec;t._dec=null;t._frm=null;if(d){try{d.close();}catch(_){}}}
+async function enlazarCarpeta(fs,modo){closeSheet();closeProys();
+  const movs=fs.filter(f=>/\.mov$/i.test(f.name)&&!f.name.startsWith('.')).sort((a,b)=>a.name.localeCompare(b.name)),dir=((movs[0]||fs[0]||{}).webkitRelativePath||'').split('/')[0];
+  if(!movs.length){toast('En esa carpeta no hay tomas .mov');if(!S.take&&S.takes.some(q=>q.offline))pedirEnlace();return;}
+  const falta=S.takes.filter(q=>q.offline);
+  if(modo==='abrir'||!falta.length){await abrirVarias(movs);if(S.proy&&dir)proys.set({carpeta:dir});return;}
+  if(S.proy&&dir)proys.set({carpeta:dir});
+  const ok=[],no=[];let i=0;
+  for(const q of falta){i++;aviso('Enlazando las tomas',i+' de '+falta.length+': '+q.nombre);let t=null;
+    for(const f of movs.filter(f=>f.name===q.toma)){try{const x=await tomaDe(f);if(!q.N||x.N===q.N){t=x;break;}soltarToma(x);}catch(e){console.error(e);}}
+    if(t){addTake(t);ok.push(t);}else no.push(q.nombre);}
+  if(!ok.length){aviso('No encontré las tomas en esa carpeta',el('span',{},'Busqué: '+falta.map(q=>q.toma).join(', ')+(dir?' en «'+dir+'»':'')+'.',el('br'),el('button',{class:'btn pri',onclick:()=>pedirEnlace()},'Volver')));return;}
+  const p=S.proy,pref=(!S.take||S.take.offline)?(ok.find(q=>p&&q.id===p.act)||ok[0]):null;
+  if(pref)await openTake(pref);else aviso(null);
+  if(pref)alEnlazar();
+  toast((ok.length===1?'1 toma enlazada':ok.length+' tomas enlazadas')+(no.length?'; no están en esa carpeta: '+no.join(', '):'')+'.');}
 /* al enlazar: la pestaña donde ibas y, si «Hacer todo» iba a medias, sigue (una sola vez; si se vuelve a cortar, solo avisa) */
 function alEnlazar(){const tb=S.pendTab,td=S.pendTodo;S.pendTab=S.pendTodo=null;if(tb&&tb!==S.tab&&S.take)setTab(tb);if(td)reanudarTodo(td);}
 function reanudarTodo(T){const puede=T.cola?tomasPR().length>=2:!!(S.take&&S.take.id===T.tid);
@@ -3790,7 +3815,9 @@ function guardarTxt(){return S.split!=null&&!storyView()?'Guardar antes y despu�
   h.addEventListener('pointermove',e=>{if(!dg)return;const r=stage.getBoundingClientRect();S.split=clamp((e.clientX-r.left)/r.width,0.02,0.98);touch();});
   for(const ev of ['pointerup','pointercancel'])h.addEventListener(ev,()=>{dg=false;});
   h.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!d)return;e.preventDefault();S.split=clamp((S.split||0.5)+d*0.02,0.02,0.98);touch();});}
-$('#abrir').addEventListener('click',()=>$('#filev').click());$('#filev').addEventListener('change',e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length>1)abrirVarias(fs);else if(fs[0])openProres(fs[0]);});
+$('#abrir').addEventListener('click',()=>$('#filev').click());$('#abrir-c').addEventListener('click',()=>pedirCarpeta('abrir'));$('#enlazar-c').addEventListener('click',()=>pedirCarpeta('enlazar'));
+$('#filed').addEventListener('change',e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length)enlazarCarpeta(fs,carpetaModo).catch(fail);});
+if(!CARPETA_OK){$('#abrir-c').hidden=true;}$('#filev').addEventListener('change',e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length>1)abrirVarias(fs);else if(fs[0])openProres(fs[0]);});
 D.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#ayuda').hidden)closeAyuda();else if(!$('#proys').hidden&&S.proy)closeProys();else if(!$('#hoja').hidden)closeSheet();}if((e.metaKey||e.ctrlKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();if(e.shiftKey)redo();else undo();}if((e.metaKey||e.ctrlKey)&&e.key==='y'){e.preventDefault();redo();}
   const tg=e.target,typing=tg&&(tg.closest&&tg.closest('input,textarea,select,[role=slider],button,[contenteditable]'));if(typing||e.metaKey||e.ctrlKey||e.altKey||!$('#hoja').hidden||!$('#proys').hidden||!$('#ayuda').hidden||!S.take)return;
   if(e.key===' '&&!S.take.lista){e.preventDefault();if(S.play)stopPlay();else startPlay();}
