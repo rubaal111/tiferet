@@ -7,6 +7,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio).
 - Todo en lineal de escena: exposición, Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, aire de la fuente, tonos (Smooth Tetra) y bloom.
 - Enseña la imagen a través de tu LUT de copia, con el mapa y el histograma de zonas de la 0 a la X.
+- Halación y grano de película: la halación en lineal, justo antes de la copia, y el grano al final, sobre la imagen ya copiada, nuevo en cada cuadro. Sus números vienen en un archivo de película (`.tiferetfx`) que la app pide una vez.
 - Propone las zonas sola y saca historias 9:16 y la toma completa en MP4.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`.
 
@@ -19,7 +20,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 
 ## Lo que no viene aquí
 
-Ni el LUT de copia ni tomas: la app los pide y los guarda solo en tu aparato.
+Ni el LUT de copia, ni el archivo de película (`.tiferetfx`), ni tomas: la app los pide y los guarda solo en tu aparato. El código de la halación y el grano sí viene; sus números y tablas, no.
 
 ## El nombre y la marca
 
