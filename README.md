@@ -25,7 +25,7 @@ Ni el LUT de copia ni tomas: la app los pide y los guarda solo en tu aparato.
 
 Tiferet es la sexta sefirá del Árbol de la Vida: la belleza y la armonía, el centro que equilibra a Chesed (lo que da) y Gevurah (lo que contiene), como el dodge y el burn. Es la sefirá del sol; en la escala de Adams su lugar es la Zona V, el gris medio que rodea la imagen en la app.
 
-La marca es el punto dentro del círculo: el sol y el oro de la alquimia, la mónada hermética, entre las dos paralelas de la masonería. Todas sus medidas salen del radio del anillo con φ: trazo R/φ⁵, punto R/φ³, aire R/φ⁴; en el ícono, el anillo es la sección áurea del lado. La interfaz sigue la misma regla: grises que son zonas de la copia, espacios 3·5·8·13·21·34·55 y letra en pasos de √φ.
+La marca es un sello: el uróboro, la serpiente que se muerde la cola, alrededor de Saturno hecho oro. El uróboro es el emblema más antiguo del arte de Hermes (en la *Crisopea de Cleopatra*, «hacer oro», encierra ἓν τὸ πᾶν: el Todo es Uno). Saturno es Cronos, el tiempo, y en la alquimia el plomo: lo saturnino —la serpiente y el anillo— va en plomo, y lo único de oro es el sol de Tiferet, con su punto al centro; como el log gris que se vuelve copia. Todo sale de φ: el anillo va de φ^¼ a φ^1¼ del radio del sol, aplanado φ⁻² y ladeado 360°/φ⁶; la serpiente adelgaza de la cabeza a la cola con la misma ley y sus rombos se achican a la par, así que el ojo da la vuelta sin fin. La interfaz sigue la misma regla: grises que son zonas de la copia, espacios 3·5·8·13·21·34·55 y letra en pasos de √φ.
 
 ## Licencias
 
