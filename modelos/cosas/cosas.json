@@ -1,7 +1,10 @@
 {
- "version": "cosas-q8-2",
+ "version": "cosas-q8-3",
+ "pesosVer": "cosas-q8-2",
  "modelo": "DINOv2 ViT-S/14 + ADE20K multiescala, 8 bits",
  "salida": "prob",
+ "rasgos": "feat",
+ "categorias": "ade",
  "pesos": [
   {
    "archivo": "cosas.000",
@@ -14,26 +17,26 @@
   "504x378": {
    "archivo": "cosas_504x378.onnx",
    "png": true,
-   "bytes": 1288135,
-   "pngbytes": 1097111
+   "bytes": 1486253,
+   "pngbytes": 1271980
   },
   "378x504": {
    "archivo": "cosas_378x504.onnx",
    "png": true,
-   "bytes": 1288142,
-   "pngbytes": 1097114
+   "bytes": 1486260,
+   "pngbytes": 1271985
   },
   "504x280": {
    "archivo": "cosas_504x280.onnx",
    "png": true,
-   "bytes": 1288142,
-   "pngbytes": 1097126
+   "bytes": 1486260,
+   "pngbytes": 1271990
   },
   "280x504": {
    "archivo": "cosas_280x504.onnx",
    "png": true,
-   "bytes": 1288142,
-   "pngbytes": 1097129
+   "bytes": 1486260,
+   "pngbytes": 1271989
   }
  },
  "clases": [

@@ -1,0 +1,38 @@
+{
+ "version": "pintor-d75df71a",
+ "modelo": "Pintor",
+ "pesos": [
+  {
+   "archivo": "pintor.000",
+   "png": true,
+   "bytes": 6914880,
+   "pngbytes": 6401827
+  }
+ ],
+ "grafos": {
+  "378x504": {
+   "archivo": "pintor_378x504.onnx",
+   "png": true,
+   "bytes": 158055,
+   "pngbytes": 36970
+  },
+  "504x378": {
+   "archivo": "pintor_504x378.onnx",
+   "png": true,
+   "bytes": 158055,
+   "pngbytes": 36896
+  },
+  "280x504": {
+   "archivo": "pintor_280x504.onnx",
+   "png": true,
+   "bytes": 154375,
+   "pngbytes": 36266
+  },
+  "504x280": {
+   "archivo": "pintor_504x280.onnx",
+   "png": true,
+   "bytes": 154375,
+   "pngbytes": 36257
+  }
+ }
+}

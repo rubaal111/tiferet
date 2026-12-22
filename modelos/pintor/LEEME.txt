@@ -1,0 +1,15 @@
+Pintor: cuánta luz va en cada parte del cuadro (modelo propio de Tiferet, 1.7 millones de números, 7 MB)
+
+Qué hace: de cada cuadro lee qué hay (los rasgos de DINOv2 por parche de 14 px, sacados de la escena sin su luz grande), la luz como viene
+(en zonas, contra la mediana del cuadro) y el color, y dice por parche cuánto subir o bajar la luz (en stops) y dónde se junta la mirada.
+
+Con qué aprendió: 8,500 obras y fotografías de dominio público. Se midió en qué se separa la luz de los pintores de la que da una cámara (el cielo,
+las ventanas y las lámparas mucho más arriba; la gente y los objetos más abajo; sin centro) y a cada obra se le quitó justo eso, con fuerza al
+azar; el modelo aprendió a devolverlo. 6 % de las obras se apartaron para medirlo.
+
+De dónde vienen las imágenes (todas CC0 o sin restricciones conocidas): The Metropolitan Museum of Art, National Gallery of Art (Washington),
+The Cleveland Museum of Art, The Art Institute of Chicago, Rijksmuseum, y de la Library of Congress las Kodachrome de la FSA/OWI y las
+fotografías de Manzanar de Ansel Adams. Aquí no viene ninguna imagen.
+
+Para la mesa: ONNX en cuatro tamaños (27x36, 36x27, 20x36 y 36x20 parches) que comparten los pesos, envueltos como PNG de 8 bits en gris.
+Los rasgos salen de DINOv2 ViT-S/14 (Meta, Apache-2.0; ver ../cosas/LEEME.txt).

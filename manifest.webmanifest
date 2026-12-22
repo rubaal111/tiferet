@@ -5,7 +5,7 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#0e0e0e",
+ "background_color": "#000000",
  "theme_color": "#141414",
  "description": "Tiferet: etalonaje por zonas en el aparato, sin internet: ProRes, Gyroflow, dodge and burn, mapas de profundidad y selecci\u00f3n.",
  "icons": [

@@ -4,9 +4,12 @@ https://github.com/facebookresearch/dinov2 (código y pesos bajo Apache License 
 dinov2_vits14_ade20k_ms_head.pth. Categorías de ADE20K (150), agrupadas para la mesa en: cielo, ventanas, lámparas,
 pantallas, letreros y cuadros, personas, techo, piso y suelo, paredes, vegetación, edificios y paisaje, vehículos, animales,
 objetos (botellas, comida, platos, vasos, floreros, libros, juguetes, cajas…), mesas y barras, sillas y bancas, y otros
-(versión cosas-q8-2: los cinco grupos nuevos solo cambian la última capa, la que suma las categorías; los pesos son los mismos).
+(versión cosas-q8-3: los mismos pesos; los grafos sacan además los rasgos de la escena —128 números por parche— y las 150
+categorías, que usan el modelo pintor y las partes de la toma. La red ve la escena sin su luz grande, para que los rasgos no
+digan dónde estaba puesta).
 
 Para la mesa: exportado a ONNX en cuatro tamaños fijos (504x378, 378x504, 504x280, 280x504) que comparten los pesos;
-sale la probabilidad de cada grupo por parche de 14 px (suma de la softmax de sus categorías de ADE20K). MatMul a 8 bits
+sale la probabilidad de cada grupo por parche de 14 px (suma de la softmax de sus categorías de ADE20K); la mesa la sube al
+tamaño de la máscara siguiendo el color del cuadro. En 20 imágenes de ADE20K: acierto 87.9 % (antes 87.0) e IoU 57.8 (antes 55.8). MatMul a 8 bits
 por bloques de 32 (MatMulNBits) y convoluciones a int8 por canal. Contra PyTorch fp32 en tomas de prueba: la categoría
 ganadora coincide en 98.6-99.6 % de los parches. Los binarios van envueltos como PNG de 8 bits en gris.
