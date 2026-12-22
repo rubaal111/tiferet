@@ -14,6 +14,16 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
+## El astrolabio
+
+<p align="center"><img src="marca/tiferet-astrolabio.png" width="550" alt="El astrolabio: el sol al centro, los anillos y la serpiente"></p>
+
+Toda la mesa está en un instrumento que se lee en una sola línea, del sol hacia afuera: qué (la etapa), cuál (el control o la capa), cuánto (su valor) y cuándo (el cuadro). Cada anillo gira con el dedo. El de afuera es la serpiente que se muerde la cola: una vuelta es la toma completa y lo que ya pasó es de oro. Los picos son las once zonas, con lo que hay de cada una en el cuadro. El sol es Tikún.
+
+Para dar luz no hace falta buscar un control: toca una cosa de la imagen y una línea de oro le da la vuelta por su forma real; sin soltar, desliza hacia arriba y le entra luz, hacia abajo y se le quita. Otro toque en el mismo lugar abre a la cosa que la contiene: la taza, la mesa, ese lado del cuarto. De lado, corre el tiempo.
+
+Quien prefiera el panel de siempre lo tiene en «Panel fijo».
+
 ## Tikún: cada cosa con su luz
 
 Es el dodge & burn de Tiferet. En vez de dibujar ventanas, separa la toma en sus partes (la mesa, el coche, el cielo, con su forma real), decide cuánta luz le toca a cada una y la sigue cuadro por cuadro. Todo se suma en un solo mapa de luz, en stops y en lineal, que se pega a los bordes de la imagen. No hay curva: la curva la pone la copia.
