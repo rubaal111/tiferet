@@ -135,13 +135,13 @@ button:disabled{opacity:.38;cursor:default}
 #app.inicio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 0 0 0;grid-template-areas:"bar" "stage" "tira" "ruler" "side"}
 #app.inicio #tira,#app.inicio #ruler,#app.inicio #side,#app.inicio #vista,#app.inicio #dividir,#app.inicio #modo{display:none}
 #app.inicio #stage{background:#000}
-#app.inicio #aviso{inset:0;transform:none;width:auto;max-width:none;padding:0;border:0;border-radius:0;background:#000;display:grid;grid-template-rows:minmax(0,61.8fr) minmax(0,38.2fr);overflow:hidden}
+#app.inicio #aviso{inset:0;transform:none;width:auto;max-width:none;padding:0;border:0;border-radius:0;background:#000;display:grid;grid-template-rows:minmax(0,1fr) minmax(38.2%,auto);overflow:hidden}
 #app.inicio #aviso[hidden]{display:none}
 #app.inicio #aviso .marca-l{display:block;position:relative;grid-row:1;margin:0}
 #app.inicio #aviso .linea{position:absolute;left:50%;top:50%;width:min(161.8vw,108vh);aspect-ratio:1;transform:translate(-50%,-50%);-webkit-mask-image:radial-gradient(closest-side,#000 50%,transparent 96%);mask-image:radial-gradient(closest-side,#000 50%,transparent 96%)}
 #app.inicio #aviso .nombre{position:absolute;left:50%;bottom:calc(-1*var(--s5));transform:translateX(-50%);filter:drop-shadow(0 0 8px #000) drop-shadow(0 0 21px #000)}
 #app.inicio #aviso .nombre svg{display:block;height:44px;width:auto}
-#app.inicio #aviso .txt-l{grid-row:2;position:relative;align-self:start;justify-self:center;margin-top:calc(var(--s5) + var(--s3));max-width:min(86%,377px);max-height:calc(100% - var(--s6));overflow:auto;pointer-events:auto;text-shadow:0 0 5px #000,0 0 13px #000}
+#app.inicio #aviso .txt-l{grid-row:2;position:relative;align-self:start;justify-self:center;margin-top:calc(var(--s5) + var(--s3));max-width:min(86%,377px);max-height:50vh;padding-bottom:var(--s4);overflow:auto;pointer-events:auto;text-shadow:0 0 5px #000,0 0 13px #000}
 @media (max-height:520px){#app.inicio #aviso .nombre svg{height:30px}}
 #modo{position:absolute;left:var(--s2);top:var(--s2);padding:var(--s0) var(--s3);border-radius:13px;background:rgba(14,14,14,.84);border:1px solid var(--line);font-size:var(--t0);line-height:18px;color:var(--hi);pointer-events:none;max-width:calc(100% - 89px)}
 
@@ -2019,7 +2019,7 @@ async function abrirProyecto(id){if(ocupadaMesa()){toast('Espera a que termine l
 /* las tomas del proyecto se vuelven a elegir en Archivos; se reconocen por el nombre */
 function pedirEnlace(q0){const p=S.proy,fl=S.takes.filter(q=>q.offline),a=(q0&&q0.offline&&q0)||fl.find(q=>p&&q.id===p.act)||fl[0];if(!a){if(!S.take)vacio();return;}const ls=[a].concat(fl.filter(q=>q!==a));
   const nota=ls.length>1?(CARPETA_OK?'Si están en una carpeta, elígela y se enlazan todas'+(p&&p.carpeta?' (la de este proyecto se llama «'+p.carpeta+'»)':'')+'. Se reconocen por el nombre.':'Elige las tomas; se reconocen por el nombre.'):'';
-  aviso(p?p.nombre:'Tomas sin enlazar',el('span',{},ls.map(q=>q.nombre).join(', '),nota?el('br'):'',nota?el('small',{text:nota}):'',el('br'),
+  aviso(p?p.nombre:'Tomas sin enlazar',el('span',{},ls.length>4?ls.slice(0,3).map(q=>q.nombre).join(', ')+' y '+(ls.length-3)+' más':ls.map(q=>q.nombre).join(', '),nota?el('br'):'',nota?el('small',{text:nota}):'',el('br'),
     CARPETA_OK&&ls.length>1?el('button',{class:'btn pri',onclick:()=>pedirCarpeta('enlazar')},'Elegir la carpeta'):'',
     el('button',{class:'btn'+(CARPETA_OK&&ls.length>1?'':' pri'),onclick:()=>$('#filev').click()},ls.length>1?'Elegir las tomas':'Enlazar la toma'),
     S.take?el('button',{class:'btn',onclick:()=>aviso(null)},'Cerrar'):el('button',{class:'btn',onclick:openProys},'Proyectos')));}
