@@ -20,6 +20,8 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 
 Toda la mesa está en un instrumento que se lee en una sola línea, del sol hacia afuera: qué (la etapa), cuál (el control o la capa), cuánto (su valor) y cuándo (el cuadro). Cada anillo gira con el dedo. El de afuera es la serpiente que se muerde la cola: una vuelta es la toma completa y lo que ya pasó es de oro. Los picos son las once zonas, con lo que hay de cada una en el cuadro. El sol es Tikún.
 
+Para recortar la toma se gira la serpiente: a los lados del cuadro salen «Entra aquí» y «Sale aquí». Lo que queda fuera se apaga, y sus dos orillas se jalan con el dedo.
+
 Para dar luz no hace falta buscar un control: toca una cosa de la imagen y una línea de oro le da la vuelta por su forma real; sin soltar, desliza hacia arriba y le entra luz, hacia abajo y se le quita. Otro toque en el mismo lugar abre a la cosa que la contiene: la taza, la mesa, ese lado del cuarto. De lado, corre el tiempo.
 
 Quien prefiera el panel de siempre lo tiene en «Panel fijo».
@@ -27,6 +29,10 @@ Quien prefiera el panel de siempre lo tiene en «Panel fijo».
 ## Tikún: cada cosa con su luz
 
 Es el dodge & burn de Tiferet. En vez de dibujar ventanas, separa la toma en sus partes (la mesa, el coche, el cielo, con su forma real), decide cuánta luz le toca a cada una y la sigue cuadro por cuadro. Todo se suma en un solo mapa de luz, en stops y en lineal, que se pega a los bordes de la imagen. No hay curva: la curva la pone la copia.
+
+La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella.
+
+Lo mismo pasa con todo lo que entra y sale de cuadro: cada punto de la imagen se sigue a lo largo de la toma y toda su vida en pantalla vota qué es, así que su luz llega y se va con la cosa, y lo que aparece después en ese lugar no se la queda.
 
 Cuánta luz va en cada parte lo dice un modelo propio, el Pintor (1.7 millones de números, 7 MB), que corre en el aparato junto con las reglas de zonas. Aprendió con 8,500 pinturas y fotografías de dominio público de museos: a cada una se le quitó la intención de la luz, para dejarla como la habría encontrado una cámara, y él aprendió a devolvérsela. En 16 obras que nunca vio devuelve en promedio el 57 % de la luz que se les movió; las reglas de zonas solas, el 21 %.
 

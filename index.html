@@ -1303,14 +1303,14 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=max(texelFetch(uL,ip,0).rgb
   if(uMirOn==1){ vec2 q=(vec2(ip)-uMir.xy)/uMir.zw; float e=clamp(max(length(q)-1.,0.)*sqrt(uMir.z*uMir.w)/uMirP.y,0.,1.); e=e*e*(3.-2.*e);
     float Y=dot(c,LW); c=vec3(Y)+(c-vec3(Y))*(1.-uMirP.x*e); }
   o=vec4(max(c,0.),1.); }`,
-dain:G_YUV+G_TONE+`uniform ivec2 uSsz,uOsz; uniform int uRotD,uMode; uniform float uEv; out vec4 o;
+dain:G_YUV+G_TONE+`uniform ivec2 uSsz,uOsz; uniform int uRotD,uMode; uniform float uEv; uniform vec4 uCor; out vec4 o;
 /* la vista de los modelos de IA (profundidad, selección, caras): fija, sin el LUT de copia, para que no cambien al cambiar de LUT y vean el
    detalle de las sombras. Lineal Rec.2020 -> Rec.709, la mediana ya en 0.18, hombro suave (Reinhard con blanco en 4) y sRGB, como una foto */
 vec3 aiView(vec3 l){ vec3 x=max(vec3(dot(vec3(1.660491002,-0.587641139,-0.072849863),l),dot(vec3(-0.124550475,1.132899897,-0.008349423),l),dot(vec3(-0.018150763,-0.100578898,1.118729661),l)),0.);
   vec3 y=min(x*(1.+x/16.)/(1.+x),vec3(1.)); return mix(12.92*y,1.055*pow(y,vec3(1./2.4))-.055,step(vec3(.0031308),y)); }
 vec2 stn(vec2 u){ if(uRotD==90) return vec2(u.y,1.-u.x); if(uRotD==270) return vec2(1.-u.y,u.x); if(uRotD==180) return vec2(1.)-u; return u; }
 void main(){ vec2 op=gl_FragCoord.xy-.5; vec3 a=vec3(0.);
-  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ vec2 u=(op+(vec2(float(i),float(j))+.5)*.25)/vec2(uOsz); a+=encBil(stn(u)*vec2(uSsz)); }
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ vec2 u=uCor.xy+(op+(vec2(float(i),float(j))+.5)*.25)/vec2(uOsz)*uCor.zw; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) continue; a+=encBil(stn(u)*vec2(uSsz)); }
   vec3 l=toLin(a*.0625); if(uMode==0){ o=vec4(dot(l,vec3(${LW.join(',')})),0.,0.,1.); return; } if(uMode==2){ o=vec4(l,1.); return; }
   o=vec4(clamp(aiView(l*exp2(uEv)),0.,1.),1.); }`,
 dn2c:`uniform sampler2D uT; out vec4 o;
@@ -1585,17 +1585,18 @@ function makeEngine(cv){
   let DP=null;
   function own(o){const k=all.indexOf(o);if(k>=0)all.splice(k,1);return o;}
   function freeDP(){if(!DP)return;for(const k of ['y','u','v','s','o'])if(DP[k]){gl.deleteTexture(DP[k].t);if(DP[k].f)gl.deleteFramebuffer(DP[k].f);}DP=null;}
-  function depthInput(p,rot,Ow,Oh,lin){
+  /* corte: [x, y, ancho, alto] de la ventana, en partes del cuadro derecho; sin él, el cuadro completo. La mediana que va a gris medio es la de lo que se ve */
+  function depthInput(p,rot,Ow,Oh,lin,corte){const co=corte||[0,0,1,1],ax=Math.max(0,co[0]),ay=Math.max(0,co[1]),med=[ax,ay,Math.min(1,co[0]+co[2])-ax,Math.min(1,co[1]+co[3])-ay],todo=med[2]>.999&&med[3]>.999;
     if(!DP||DP.cw!==p.cw||DP.ch!==p.ch||DP.ow!==Ow||DP.oh!==Oh){freeDP();DP={cw:p.cw,ch:p.ch,ow:Ow,oh:Oh,y:own(texU16(p.cw,p.ch)),u:own(texU16(p.cw>>1,p.ch)),v:own(texU16(p.cw>>1,p.ch)),s:own(tex(64,48,FW)),o:own(tex(Ow,Oh,FW))};}
     gl.bindTexture(gl.TEXTURE_2D,DP.y.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,p.cw,p.ch,gl.RED_INTEGER,gl.UNSIGNED_SHORT,p.y);
     gl.bindTexture(gl.TEXTURE_2D,DP.u.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,p.cw>>1,p.ch,gl.RED_INTEGER,gl.UNSIGNED_SHORT,p.u);
     gl.bindTexture(gl.TEXTURE_2D,DP.v.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,p.cw>>1,p.ch,gl.RED_INTEGER,gl.UNSIGNED_SHORT,p.v);
-    const U=(mode,rotd,w,h,ev)=>{tx('uY',DP.y);tx('uU',DP.u);tx('uV',DP.v);tx('uLut',tLut,gl.TEXTURE_3D);f3('uKm',p.km);i1('uWarp',0);f2('uWmax',p.w-1,p.h-1);i2('uSsz',p.w,p.h);i2('uOsz',w,h);i1('uRotD',rotd);i1('uMode',mode);f1('uEv',ev);};
+    const U=(mode,rotd,w,h,ev,cr)=>{const z=cr||[0,0,1,1];gl.uniform4f(cur.l('uCor'),z[0],z[1],z[2],z[3]);tx('uY',DP.y);tx('uU',DP.u);tx('uV',DP.v);tx('uLut',tLut,gl.TEXTURE_3D);f3('uKm',p.km);i1('uWarp',0);f2('uWmax',p.w-1,p.h-1);i2('uSsz',p.w,p.h);i2('uOsz',w,h);i1('uRotD',rotd);i1('uMode',mode);f1('uEv',ev);};
     if(lin){use(P.dain,fb(DP.o),Ow,Oh);U(2,rot||0,Ow,Oh,0);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(DP.o));return {rgba:readF(Ow,Oh),ev:0};}
-    use(P.dain,fb(DP.s),64,48);U(0,0,64,48,0);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(DP.s));const ys=readF(64,48),v=[];for(let i=0;i<ys.length;i+=4)v.push(Math.max(ys[i],1e-6));v.sort((a,b)=>a-b);
+    use(P.dain,fb(DP.s),64,48);if(todo)U(0,0,64,48,0);else U(0,rot||0,64,48,0,med);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(DP.s));const ys=readF(64,48),v=[];for(let i=0;i<ys.length;i+=4)v.push(Math.max(ys[i],1e-6));v.sort((a,b)=>a-b);
     /* la mediana del cuadro va a gris medio antes de la vista de los modelos */
     const ev=Math.min(4,Math.max(-2,Math.log2(AI_MED/v[v.length>>1])));
-    use(P.dain,fb(DP.o),Ow,Oh);U(1,rot||0,Ow,Oh,ev);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(DP.o));return {rgba:readF(Ow,Oh),ev};}
+    use(P.dain,fb(DP.o),Ow,Oh);U(1,rot||0,Ow,Oh,ev,co);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(DP.o));return {rgba:readF(Ow,Oh),ev};}
   function meanLin(){const out=[];let prev=T.lin,first=true,w=T.lin.w,h=T.lin.h;const tmp=[];
     while(w>16||h>16){w=Math.max(1,Math.ceil(w/2));h=Math.max(1,Math.ceil(h/2));const t=tex(w,h,FW);tmp.push(t);use(first?P.dn2c:P.dn2,fb(t),w,h);tx('uT',prev);draw();prev=t;first=false;}
     gl.bindFramebuffer(gl.FRAMEBUFFER,fb(prev));const a=readF(prev.w,prev.h);let r=0,g=0,b=0,c=0;for(let i=0;i<a.length;i+=4){r+=a[i];g+=a[i+1];b+=a[i+2];c+=a[i+3];}
@@ -1958,7 +1959,7 @@ function ondaEditor(c){S.ondaO=S.ondaO||{modo:'baja',amt:0.4,tam:1};const o=S.on
       el('button',{class:'btn',onclick:()=>{ondaEje(c,!hor);c.g=new Array(ONDA_NX*ONDA_NZ).fill(0);touch('mask');commit();buildPanel();}},hor?'De arriba abajo':'De lado')));
   setTimeout(lee,30);return box;}
 /* ───────────── cuadros clave: elipses y formas que se mueven de un cuadro a otro (interpolación lineal, como el motor) ───────────── */
-const lerp=(a,b,t)=>a+(b-a)*t,anim=c=>!!(c.kf&&c.kf.length),ride=c=>!!(c.ride&&c.ride.length);
+const lerp=(a,b,t)=>a+(b-a)*t,anim=c=>!!(c.kf&&c.kf.length),ride=c=>!!(c.ride&&c.ride.length),pres=c=>!!(c.pres&&c.pres.length);
 function rideAt(rd,n){if(rd.length===1||n<=rd[0].n)return +rd[0].d;const L=rd[rd.length-1];if(n>=L.n)return +L.d;let j=1;while(rd[j].n<n)j++;const a=rd[j-1],b=rd[j];return lerp(+a.d,+b.d,(n-a.n)/Math.max(b.n-a.n,1));}
 function kfAt(kf,n){if(kf.length===1||n<=kf[0].n)return kf[0];const L=kf[kf.length-1];if(n>=L.n)return L;let j=1;while(kf[j].n<n)j++;const a=kf[j-1],b=kf[j],t=(n-a.n)/Math.max(b.n-a.n,1);
   if(a.pts)return {pts:a.pts.map((p,i)=>{const q=b.pts[i]||p;return [lerp(p[0],q[0],t),lerp(p[1],q[1],t)];})};
@@ -1973,7 +1974,7 @@ const fuenteAt=(R,n)=>R&&R.luz?(R.luz.sigue&&R.luz.sigue.length?sigueAt(R.luz.si
 function recAt(n,base){const R=base||S.rec;if(!R)return R;const o=Object.assign({},R,{_n:n});
   if(R.luz&&R.luz.sigue&&R.luz.sigue.length)o.luz=Object.assign({},R.luz,{fuente:sigueAt(R.luz.sigue,n)});
   if(R.aire&&R.aire.k&&R.aire.k.length)o.aire=Object.assign({},R.aire,{kn:kAt(R.aire.k,n)});
-  if(R.aire&&R.aire.piso&&R.aire.piso.length)o.aire=Object.assign({},o.aire||R.aire,{pn:kAt(R.aire.piso.map(q=>({n:q.n,k:q.e})),n)});if(R.capas.some(c=>anim(c)||ride(c)))o.capas=R.capas.map(c=>{if(!anim(c)&&!ride(c))return c;const q=Object.assign({},c,anim(c)?kfAt(c.kf,n):{});if(ride(c))q.s=+(+c.s+rideAt(c.ride,n)).toFixed(3);return q;});return o;}
+  if(R.aire&&R.aire.piso&&R.aire.piso.length)o.aire=Object.assign({},o.aire||R.aire,{pn:kAt(R.aire.piso.map(q=>({n:q.n,k:q.e})),n)});if(R.capas.some(c=>anim(c)||ride(c)||pres(c)))o.capas=R.capas.map(c=>{if(!anim(c)&&!ride(c)&&!pres(c))return c;const q=Object.assign({},c,anim(c)?kfAt(c.kf,n):{});if(ride(c))q.s=+(+c.s+rideAt(c.ride,n)).toFixed(3);if(pres(c))q.s=+(q.s*kAt(c.pres,n)).toFixed(3);return q;});return o;}
 function viewRec(){const r=recAt(S.n);return VA.rep?asLuzRep(r):r;}
 
 /* ───────────── tomas y cuadros ───────────── */
@@ -2023,12 +2024,13 @@ function closeSheet(){const h=$('#hoja');if(h.hidden)return;h.hidden=true;$('#pi
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.4.1',VERSION_FECHA='22 de diciembre de 2026';
+const VERSION='1.5',VERSION_FECHA='22 de diciembre de 2026';
 function ayudaTxt(){return [
   ['astro','El astrolabio',['Abajo está el astrolabio. Se lee en una sola línea, del sol hacia arriba: qué (la etapa), cuál (el control o la capa), cuánto (su valor) y cuándo (el cuadro). Cada anillo gira con el dedo; un toque en una palabra la trae al centro.',
     'El sol es Tikún: le da su luz a cada cosa de la toma. Otro toque lo detiene. Mientras trabaja, la toma se vuelve una sola línea que gira; tócala para quitarla y volverla a ver.',
     'Toca una cosa de la imagen y una línea de oro le da la vuelta. Sin soltar, desliza hacia arriba para darle luz y hacia abajo para quitársela. Tocar otra vez en el mismo lugar abre a la cosa que la contiene: la taza, la mesa, ese lado del cuarto.',
     'Desliza de lado sobre la imagen, o gira la serpiente, para moverte en el tiempo: lo que ya pasó es de oro. Un toque en la serpiente reproduce la toma. Pellizca para acercarte.',
+    'Para recortar la toma (el trim), gira la serpiente: a los lados del cuadro salen «Entra aquí» y «Sale aquí». Lo que queda fuera se apaga; sus dos orillas se jalan con el dedo y «Toda» lo quita. Tikún, la estabilización y el video trabajan solo con lo que quedó. En la computadora: I, O y Alt + X.',
     'Los picos de afuera son las once zonas, de la 0 a la X, con lo que hay de cada una en el cuadro. Toca uno para ver solo esa zona.',
     'Toca el nombre de una capa para apagarla o prenderla. Dos toques en su valor lo regresan a como venía. Las tres rayas abren el panel completo; «Panel fijo» lo deja siempre a la vista, como antes, y el sol de la orilla regresa al astrolabio.']],
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El sol de arriba abre tus proyectos.',
@@ -2036,14 +2038,14 @@ function ayudaTxt(){return [
     'Toca la imagen para leer su zona. Mantén «Antes» para ver la toma solo con el LUT.',
     'La imagen siempre se ve a través de tu LUT de copia, un .cube 3D que espera Apple Log (Rec.2020), con interpolación tetraédrica. Todo se trabaja en lineal Rec.2020. El LUT se carga una vez y se queda guardado en este aparato.',
     'Si cierras la mesa, o iOS la cierra, al volver abre el proyecto y enlaza la toma: la receta, el trim, el cuadro, la pestaña y los mapas siguen donde estaban. Si «Hacer todo» iba a medias, sigue solo y se salta lo que ya estaba hecho.']],
-  ['estab','Estabilizar',['Usa el análisis óptico de Gyroflow 1.7.1, sin giroscopio: sigue cerca de 1500 puntos de la imagen cuadro a cuadro y de ahí saca cómo giró la cámara. Analiza solo el trim, con '+GF_COLA+' cuadros de cola: márcalo antes en la tira para analizar menos.',
+  ['estab','Estabilizar',['Usa el análisis óptico de Gyroflow 1.7.1, sin giroscopio: sigue cerca de 1500 puntos de la imagen cuadro a cuadro y de ahí saca cómo giró la cámara. Analiza solo el trim, con '+GF_COLA+' cuadros de cola: márcalo antes para analizar menos.',
     'Son los valores por defecto de Gyroflow: suavidad 50 %, zoom dinámico de 4 s y límite de 130 %. Como Gyroflow sin perfil de lente, supone un lente sin distorsión y no corrige el rolling shutter. Necesita la toma completa en ProRes.',
     '«Fija, como en tripié» deja toda la toma quieta respecto a un cuadro. Las capas se quedan donde las pusiste sobre la imagen estabilizada.']],
   ['luz','Luz',['Exposición sube o baja toda la luz de la escena, en lineal. No hay curva: la curva la da el LUT de copia.',
     'Printer Lights: 25 es neutro y un punto es un sexto de stop por canal. «Medir un neutro»: toca algo que deba ser gris y queda neutro.',
     'Textura es el contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.']],
-  ['zonas','Zonas',['Tikún es el dodge & burn de Tiferet: cada cosa con su luz. «Proponer zonas» separa la toma en sus partes, con su forma real (la mesa, el coche, el cielo), y el modelo pintor, que aprendió a poner la luz con 8,500 pinturas y fotografías, dice cuánta va en cada una; las reglas de zonas ponen la exposición general, el rostro en la V y de dónde viene la luz. Corre en el aparato, sin internet, y todo queda como capas que se pueden mover, ajustar o quitar.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':''),
-    'Las capas siguen a cada cosa cuadro por cuadro y se deslizan con el movimiento. En la cábala, tikún es devolver cada luz a su vasija: aquí la vasija es la forma de cada cosa. «Intención» las hace más fuertes o más discretas a todas juntas. En cada una, «Dónde pesa» la deja en toda la cosa, solo en lo claro, solo en lo oscuro o de un lado.',
+  ['zonas','Zonas',['Tikún es el dodge & burn de Tiferet: cada cosa con su luz. «Proponer zonas» separa la toma en sus partes, con su forma real (la mesa, el coche, el cielo), y el modelo pintor, que aprendió a poner la luz con 8,500 pinturas y fotografías, dice cuánta va en cada una; las reglas de zonas ponen la exposición general, el rostro en la V y de dónde viene la luz. Corre en el aparato, sin internet, y todo queda como capas que se pueden mover, ajustar o quitar. La luz de un rostro va con la persona: la busca en toda la toma, cuadro por cuadro, y donde no se le ve la cara se va suave.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':''),
+    'Las capas siguen a cada cosa cuadro por cuadro y se deslizan con el movimiento, también cuando entra y sale de cuadro: su luz llega y se va con ella, y lo que aparece después no se la queda. En la cábala, tikún es devolver cada luz a su vasija: aquí la vasija es la forma de cada cosa. «Intención» las hace más fuertes o más discretas a todas juntas. En cada una, «Dónde pesa» la deja en toda la cosa, solo en lo claro, solo en lo oscuro o de un lado.',
     '«Hacer todo» estabiliza, calcula la profundidad y qué es cada cosa, propone las zonas en toda la toma, las revisa con el motor y te deja el antes y después para tu visto bueno. Lo que ya está hecho para el trim se salta. Con varias tomas va una tras otra; «Igualar las tomas» lleva el rostro de cada una a la V y, sin rostro, la clave de la escena a la de las demás, con la exposición general (hasta ±0.4 stops). Las historias salen en 9:16, cada una con su trim.',
     'Todas las capas se suman en un solo mapa de stops que se pega a los bordes reales de la imagen. No hay curva: solo se sube o se baja la luz.',
     'Formas: arrastra los puntos; toca un + para añadir uno en ese lado y doble toque en un punto para quitarlo. «Seguir el movimiento solo» busca la zona en cada cuadro, hacia adelante y hacia atrás, y deja la capa pegada a ella; con varias capas, las lee todas de una vez y no toca las que ya tienen claves. Si acomodas una capa en otro cuadro, ahí queda una clave y entre claves se mueve sola.',
@@ -2062,7 +2064,7 @@ function ayudaTxt(){return [
     'Copia: tu LUT de copia, un .cube 3D que espera Apple Log (Rec.2020), con interpolación tetraédrica. Es el único lugar donde está la curva. «Cargar otro LUT» lo cambia para todas las tomas y se queda guardado en este aparato.',
     'Halación y grano: la halación y el grano de tu archivo de película (.tiferetfx), que se carga una vez y se queda en el aparato. La halación va en lineal, justo antes de la copia: un halo rojo que solo se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y el suavizado del detalle fino, que toca los bordes con contraste y casi no las texturas suaves. El grano va al final, sobre la imagen ya copiada, con ruido nuevo en cada cuadro. «Halo» y «Suavidad» parten de ×1, su medida original, y en 0 se apagan. Todo se mide con el lado largo del cuadro, así que se ve igual en la vista, en la historia y en la toma completa.']],
   ['salida','Salida',['Historia 9:16: tu toma en 4:3 dentro de 9:16, con el marco blanco detrás y el fondo desenfocado. Toma completa: la toma etalonada con su encuadre original, a resolución completa.',
-    'Sale el trim, que se marca en la tira de cuadros con Entrada y Salida. Se lee a resolución original y se codifica aquí mismo en H.264; lo que ahí ya no cabe, como una toma 4K de 4:3, sale en HEVC. Deja la pantalla encendida mientras termina. Al acabar te dice cuánto tardó cada cuadro.']],
+    'Sale el trim: en el astrolabio se marca con «Entra aquí» y «Sale aquí», que salen al girar la serpiente; en el panel fijo, con Entrada y Salida, en la tira de cuadros. Se lee a resolución original y se codifica aquí mismo en H.264; lo que ahí ya no cabe, como una toma 4K de 4:3, sale en HEVC. Deja la pantalla encendida mientras termina. Al acabar te dice cuánto tardó cada cuadro.']],
   ['receta','Receta',['La receta son los números de la mesa para esta toma. Cópiala para guardarla o pegarla en otra toma.'+(SOLA?'':' En la mesa de Claude también la puedes pegar en el chat para renderizar la toma completa con las mismas operaciones.'),
     '«Usar el color de otra toma» copia la luz, el color, la óptica, la película y el fondo de la historia; tus capas de esta toma se quedan.',
     '«Exportar», en Proyectos, guarda un archivo .tiferet con las recetas y los trims del proyecto, sin las tomas: sirve de respaldo o para abrirlo en otro aparato.']],
@@ -2296,7 +2298,7 @@ function grpMapas(){const t=S.take,g=el('div',{class:'grp'},el('h3',{text:'Mapas
         el('button',{class:'btn',disabled:s3.busy,onclick:()=>etamClose()},'Cancelar')));
     return g;}
   const d3=(t.mapas||[]).some(q=>q.da3),eng=profEng(),ocupado=!!(S.render||S.track||S.busy),cae=S.iaCayo,rq=rango(),pp=profPaso(t),ps=selPaso(t),kp=Math.ceil(rq.n/pp),ks=Math.ceil(rq.n/ps),
-    trimTxt=rq.n<t.N?'el trim':'toda la toma (marca el trim en la tira para calcular menos)';
+    trimTxt=rq.n<t.N?'el trim':'toda la toma (marca el trim para calcular menos)';
   let avC=false;for(const q of t.mapas||[]){if(!q.data)continue;const c=esCosa(q);if(c&&avC)continue;const [ca,cb]=mapaCubre(q);if(rq.ini<ca-(q.paso||1)||rq.fin>cb+(q.paso||1)){if(c)avC=true;g.append(el('p',{class:'nota aviso-ia',text:'«'+(c?'Qué es cada cosa':q.nombre)+'» cubre los cuadros '+ca+'–'+cb+' y el trim va de '+rq.ini+' a '+rq.fin+': fuera de ahí se queda con el último cuadro que tiene. '+(q.da3?'Calcula la profundidad de nuevo.':c?'Vuélvelo a calcular.':'Haz la selección de nuevo si la necesitas ahí.')}));}}
   if(cae&&cae.que!=='caras')g.append(el('p',{class:'nota aviso-ia',text:iaCaidaTxt(cae)}));
   {const er=S.iaError;if(er&&Date.now()-er.t<36e5)g.append(el('p',{class:'nota aviso-ia',text:'Lo último que falló ('+({prof:'profundidad',cosas:'qué es cada cosa'}[er.que]||er.que)+'): «'+er.msg+'»'+(er.fase?', '+er.fase:'')+(er.nw?', worker '+er.worker+' de '+er.nw:'')+(er.intento?', intento '+er.intento:'')+(er.pagina&&er.pagina.length?'; memoria del lector de ProRes: '+er.pagina.join(' + ')+' MB':'')+'. Si se repite, mándale este texto a Claude.'}));}
@@ -2369,12 +2371,13 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
         if(!E.hasMap(c.mapa))ed.append(el('p',{class:'nota',text:'Este mapa no está cargado en esta toma, así que la capa no hace nada aquí.'}));}
       if(c.t==='campo'||c.t==='sombra')ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const L=S.rec.luz;L.fuente=autoSource(guideOf(S.fr),S.fr.mw,S.fr.mh).map(v=>+v.toFixed(1));delete L.sigue;delete L.fuenteMano;touch('mask');commit();buildPanel();}},'Fuente automática')));
       if((c.t==='elipse'||c.t==='forma')&&(S.take.N||1)>1){
-        ed.append(sw('Sigue el movimiento',()=>anim(c),v=>{if(v)c.kf=[Object.assign({n:S.n},pickG(c,c))];else{Object.assign(c,pickG(c,geom(c)));delete c.kf;}},'mask'));
+        ed.append(sw('Sigue el movimiento',()=>anim(c),v=>{if(v)c.kf=[Object.assign({n:S.n},pickG(c,c))];else{Object.assign(c,pickG(c,geom(c)));delete c.kf;delete c.pres;}},'mask'));
         if(S.take.src==='prores'){if(S.track)ed.append(el('p',{class:'nota',id:'tk-txt',text:'Siguiendo: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener')));
           else ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>seguir(c)},'Seguir el movimiento solo')));}
         if(anim(c)){const has=c.kf.some(k=>k.n===S.n);
           ed.append(el('p',{class:'nota',text:c.kf.length>8?(c.kf.length+' claves, del cuadro '+c.kf[0].n+' al '+c.kf[c.kf.length-1].n+'.'):((c.kf.length>1?'Claves en los cuadros ':'Clave en el cuadro ')+c.kf.map(k=>k.n).join(', ')+'.')}));
           if(has&&c.kf.length>1)ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{c.kf=c.kf.filter(k=>k.n!==S.n);Object.assign(c,pickG(c,geom(c)));touch('mask');commit();buildPanel();}},'Quitar la clave de este cuadro')));}}
+      if(pres(c))ed.append(el('p',{class:'nota',text:'Donde no se le ve la cara, su luz se va suave y luego regresa.'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{delete c.pres;touch('mask');commit();buildPanel();}},'Dejarla siempre prendida')));
       if(ride(c)){const ds=c.ride.map(q=>+c.s+(+q.d));ed.append(el('p',{class:'nota',text:'Luz del rostro en la toma: de '+fStop(Math.min(...ds))+' a '+fStop(Math.max(...ds))+'; en este cuadro '+fStop(+c.s+rideAt(c.ride,S.n))+'.'}),
         el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{delete c.ride;touch('mask');commit();buildPanel();}},'Dejarla fija en toda la toma')));}}
     ed.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const poly=q=>q.t==='forma'||q.t==='mapa';if(poly(c)&&R.capas.filter(poly).length>=MAXP){toast('Caben hasta '+MAXP+' formas y mapas por toma');return;}if(!poly(c)&&R.capas.filter(q=>!poly(q)).length>=24){toast('Caben hasta 24 capas por cuadro');return;}R.capas.splice(S.sel,0,clone(c));S.sel++;touch('mask');commit();buildPanel();}},'Duplicar'),el('button',{class:'btn',onclick:()=>{R.capas.splice(S.sel,1);S.sel=-1;touch('mask');commit();buildPanel();}},'Quitar la capa')));
@@ -2383,6 +2386,7 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     if(tr)p.append(el('div',{class:'grp'},el('h3',{text:'Siguiendo el movimiento'}),el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/S.track.n*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Siguiendo '+S.track.k+' capas: '+S.track.i+' de '+S.track.n+' cuadros'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener'))));
     else if(libres.length>1&&!S.track)p.append(el('div',{class:'grp'},el('div',{class:'fila'},el('button',{class:'btn',disabled:!!S.render,onclick:()=>seguirVarias(libres)},'Que '+(libres.length===2?'las 2':'las '+libres.length)+' elipses y formas sigan el movimiento'))));}
   const mas=el('div',{class:'mas'});for(const t of ['elipse','forma','onda','rampa','banda','vineta','bordes','campo','sombra','clave'])mas.append(el('button',{class:'btn',onclick:()=>addLayer(t)},'+ '+NOMBRE[t]));
+  if(S.track&&S.track.kind==='caras'&&!S.propBusy)p.append(el('div',{class:'grp'},el('h3',{text:'Siguiendo el rostro'}),el('div',{class:'prog'},el('i',{id:'tk-bar',style:'width:'+(S.track.i/Math.max(S.track.n,1)*100).toFixed(1)+'%'})),el('p',{id:'tk-txt',text:'Buscando los rostros de la toma'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(S.track)S.track.stop=true;}},'Detener'))));
   if(S.take&&S.take.src==='prores')mas.append(el('button',{class:'btn',disabled:!!(S.busy||S.track||S.render),onclick:()=>buscarCaras()},'+ Caras'));
   p.append(el('div',{class:'grp'},el('h3',{text:'Añadir una capa'}),mas));
   p.append(grpMapas());
@@ -2636,7 +2640,7 @@ stage.addEventListener('pointerdown',e=>{if(e.target.closest('#vista')||e.target
 stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!G)return;const [x,y]=local(e);ptrs.set(e.pointerId,[x,y]);
   if(G.k==='pinch'&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;S.view.zoom=clamp(G.z0*d/G.d0,1,12);const s=fit()*S.view.zoom;S.view.cx=G.anchor[0]-(mx-CW/2)/s;S.view.cy=G.anchor[1]-(my-CH/2)/s;touch();return;}
   if(G.k==='luz'){if(G.listo)vaLuz(G.s0-(y-G.y0)/100);G.y=y;return;}
-  if(G.k==='tiempo'){const N=S.take.N;gotoFrame(clamp(Math.round(G.n0+(x-G.x0)/CW*Math.min(N,144)),0,N-1));return;}
+  if(G.k==='tiempo'){const N=S.take.N;asMarcas();gotoFrame(clamp(Math.round(G.n0+(x-G.x0)/CW*Math.min(N,144)),0,N-1));return;}
   if(G.k==='tap'&&G.va&&!G.pan&&Math.hypot(x-G.x0,y-G.y0)>6){const vert=Math.abs(y-G.y0)>Math.abs(x-G.x0),[ix,iy]=vaRejPt(G.x0,G.y0),dentro=VA.M&&(VA.v||S.sel>=0)&&ix>=0&&VA.M[iy*vaRej().Gw+ix]>.5&&VA.L;
     if(S.view.zoom<=1.001||dentro){if(vert){const g=G={k:'luz',x0:G.x0,y0:y,y,listo:false};VA.luz=true;const va=()=>{if(G===g){g.s0=vaS();g.listo=true;vaLuz(g.s0-(g.y-g.y0)/100);vaPide();}else if(!VA.v)return;};if(dentro)va();else vaToca(g.x0,G.y0).then(ok=>{if(ok)va();else if(G===g){VA.luz=false;}});return;}
       if((S.take.N||1)>1&&!S.take.lista){if(S.play)stopPlay();G={k:'tiempo',x0:x,n0:S.n};return;}}}
@@ -2941,7 +2945,7 @@ async function calcularProfundidad(o){o=o||{};await stopPlay();const t=S.take;if
 /* cuánto pesa cada uno de los 128 números de los rasgos (su desviación en las pinturas) */
 const PCA_ESC=Float32Array.from([0.290329,0.218788,0.20491,0.195998,0.185057,0.181519,0.165534,0.156362,0.148202,0.141596,0.132706,0.131505,0.127181,0.121149,0.116383,0.115302,0.113737,0.113797,0.106795,0.109282,0.103505,0.104863,0.0998409,0.0990587,0.0973679,0.0979841,0.092868,0.0941607,0.0910361,0.0891025,0.0901098,0.0886952,0.0899888,0.0865299,0.0835434,0.0826726,0.0822854,0.0837281,0.0829551,0.0806904,0.0812571,0.0802006,0.0800338,0.0788393,0.0769342,0.0756637,0.077566,0.0730497,0.0750969,0.0746946,0.0809742,0.0700505,0.0769566,0.0716488,0.0700316,0.0702838,0.0680959,0.069553,0.0706355,0.0667587,0.0685124,0.0687239,0.0655865,0.0652753,0.0670983,0.064133,0.0640616,0.0632228,0.0627369,0.0619404,0.0619022,0.0617244,0.0618434,0.060504,0.0626879,0.0570751,0.0600614,0.0581798,0.0591502,0.060702,0.0575732,0.0578318,0.0577971,0.0568156,0.0571276,0.0559729,0.0561298,0.0539886,0.0552273,0.0561331,0.0550222,0.0549069,0.0543764,0.0547336,0.0537409,0.0524866,0.0533761,0.0534065,0.0531386,0.0527984,0.0543682,0.0527214,0.0509931,0.0515597,0.0511309,0.0500969,0.0508411,0.0506677,0.0505598,0.048802,0.0499446,0.0488623,0.0500181,0.0482875,0.0489439,0.0482258,0.046979,0.0473087,0.0470153,0.04773,0.047113,0.0461541,0.0478047,0.0462134,0.0457287,0.0464252,0.0455341,0.0455488]);
 const zonaParche=(z,gw,gh)=>{const o=new Float32Array(gw*gh);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let a=0;for(let j=0;j<4;j++)for(let i=0;i<4;i++)a+=z[(4*y+j)*4*gw+4*x+i];o[y*gw+x]=a/16;}return o;};
-const PARTES={K:30,vueltas:12,pos:1.1,zona:0.35,temp:0.10,NF:128};
+const PARTES={K:30,vueltas:12,pos:1.1,zona:0.35,temp:0.10,NF:128,paso:0.03,piso:0.25};
 const reflI=(i,n)=>{if(n<2)return 0;for(;;){if(i<0)i=-i;else if(i>=n)i=2*n-2-i;else return i;}};
 /* peso de cada vecino de un parche: del mismo color (en la vista plana) y cerca */
 const PV_={};function vecinos(r){if(PV_[r])return PV_[r];const K=[];for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if((i||j)&&i*i+j*j<=r*r+1)K.push([j,i]);return PV_[r]=K;}
@@ -2964,7 +2968,7 @@ function limpiaRasgos(f,esc,c,gh,gw){const D=esc.length,N=gh*gw,q=new Float32Arr
     norma(o,D);q.set(o);}
   return q;}
 /* rasgos limpios, más dónde está (poco) y qué tan claro es (poco) */
-function vectoresPartes(q,z,gh,gw){const D=PARTES.NF,E=D+3,N=gh*gw,L=Math.max(gh,gw),o=new Float32Array(N*E);for(let p=0;p<N;p++){const x=p%gw,y=(p-x)/gw;o.set(q.subarray(p*D,p*D+D),p*E);o[p*E+D]=PARTES.pos*(x+.5-gw/2)/L;o[p*E+D+1]=PARTES.pos*(y+.5-gh/2)/L;o[p*E+D+2]=PARTES.zona*(z[p]-5)/5;}return o;}
+function vectoresPartes(q,z,gh,gw,pos){const D=PARTES.NF,E=D+3,N=gh*gw,L=Math.max(gh,gw),o=new Float32Array(N*E);for(let p=0;p<N;p++){const x=p%gw,y=(p-x)/gw;o.set(q.subarray(p*D,p*D+D),p*E);o[p*E+D]=PARTES.pos*(pos?(pos[2*p]-.5)*gw:x+.5-gw/2)/L;o[p*E+D+1]=PARTES.pos*(pos?(pos[2*p+1]-.5)*gh:y+.5-gh/2)/L;o[p*E+D+2]=PARTES.zona*(z[p]-5)/5;}return o;}
 const dist2=(A,a,B,b,E)=>{let s=0;for(let k=0;k<E;k++){const d=A[a+k]-B[b+k];s+=d*d;}return s;};
 function kMedias(V,E,K,vueltas){const N=V.length/E,m=new Float32Array(E);for(let p=0;p<N;p++)for(let k=0;k<E;k++)m[k]+=V[p*E+k]/N;let i0=0,b0=Infinity;for(let p=0;p<N;p++){const d=dist2(V,p*E,m,0,E);if(d<b0){b0=d;i0=p;}}
   const C=new Float32Array(K*E),d=new Float32Array(N);C.set(V.subarray(i0*E,i0*E+E),0);for(let p=0;p<N;p++)d[p]=dist2(V,p*E,V,i0*E,E);
@@ -2973,29 +2977,32 @@ function kMedias(V,E,K,vueltas){const N=V.length/E,m=new Float32Array(E);for(let
   for(let v=0;v<vueltas;v++){const S=new Float64Array(K*E),n=new Int32Array(K);for(let p=0;p<N;p++){let bj=0,bd=Infinity;for(let k=0;k<K;k++){const q=dist2(V,p*E,C,k*E,E);if(q<bd){bd=q;bj=k;}}a[p]=bj;n[bj]++;for(let e=0;e<E;e++)S[bj*E+e]+=V[p*E+e];}
     for(let k=0;k<K;k++)if(n[k])for(let e=0;e<E;e++)C[k*E+e]=S[k*E+e]/n[k];}
   return {C,a};}
-/* junta grupos vecinos de menos a más distintos (Ward, y lo que se toca se junta antes) -> nodos {h: grupos} */
-function arbolPartes(a,C0,E,K,G){const n=new Float64Array(K),C=Float64Array.from(C0),F=new Float64Array(K*K);for(const k of a)n[k]++;let o=0;
-  const pon=(p,q)=>{if(p!==q){F[p*K+q]++;F[q*K+p]++;}};for(const [gh,gw] of G){for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const p=o+y*gw+x;if(x)pon(a[p],a[p-1]);if(y)pon(a[p],a[p-gw]);}o+=gh*gw;}
+/* junta grupos vecinos de menos a más distintos (Ward, y lo que se toca se junta antes) -> nodos {h: grupos}. Cs: el color por parche: donde entre dos grupos no
+   se ve ninguna orilla (una pared lisa que la red partió sola), se juntan antes */
+const saltoC=(c,p,q)=>{const a=c[3*p]-c[3*q],b=c[3*p+1]-c[3*q+1],d=c[3*p+2]-c[3*q+2];return Math.sqrt(a*a+b*b+d*d);};
+function arbolPartes(a,C0,E,K,G,Cs){const sal=new Float64Array(K*K);const n=new Float64Array(K),C=Float64Array.from(C0),F=new Float64Array(K*K);for(const k of a)n[k]++;let o=0;
+  const pon=(p,q,s)=>{if(p!==q){F[p*K+q]++;F[q*K+p]++;sal[p*K+q]+=s;sal[q*K+p]+=s;}};G.forEach(([gh,gw],i)=>{const c=Cs&&Cs[i];for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const z=y*gw+x,p=o+z;if(x)pon(a[p],a[p-1],c?saltoC(c,z,z-1):0);if(y)pon(a[p],a[p-gw],c?saltoC(c,z,z-gw):0);}o+=gh*gw;});
   let viv=[];for(let k=0;k<K;k++)if(n[k]>0)viv.push(k);const hoj={},N=[],per=new Float64Array(K);for(const k of viv){hoj[k]=[k];N.push({h:[k],n:n[k]});}for(let i=0;i<K;i++)for(let j=0;j<K;j++)per[i]+=F[i*K+j];
-  while(viv.length>1){let bd=Infinity,bp=0,bq=0;for(let i=0;i<viv.length;i++)for(let j=i+1;j<viv.length;j++){const p=viv[i],q=viv[j],w=n[p]*n[q]/(n[p]+n[q]);let d=w*dist2(C,p*E,C,q*E,E);const f=F[p*K+q]/Math.max(1,Math.min(per[p],per[q]));d*=f>0?1.6-f:2.2;if(d<bd){bd=d;bp=p;bq=q;}}
-    const p=bp,q=bq,s=n[p]+n[q];for(let e=0;e<E;e++)C[p*E+e]=(C[p*E+e]*n[p]+C[q*E+e]*n[q])/s;n[p]=s;for(let j=0;j<K;j++)F[p*K+j]+=F[q*K+j];for(let j=0;j<K;j++)F[j*K+p]+=F[j*K+q];F[p*K+p]=0;per[p]=0;for(let j=0;j<K;j++)per[p]+=F[p*K+j];
+  while(viv.length>1){let bd=Infinity,bp=0,bq=0;for(let i=0;i<viv.length;i++)for(let j=i+1;j<viv.length;j++){const p=viv[i],q=viv[j],w=n[p]*n[q]/(n[p]+n[q]);let d=w*dist2(C,p*E,C,q*E,E);const f=F[p*K+q]/Math.max(1,Math.min(per[p],per[q]));d*=f>0?(1.6-f)*(Cs?Math.min(1,Math.max(PARTES.piso,sal[p*K+q]/F[p*K+q]/PARTES.paso)):1):2.2;if(d<bd){bd=d;bp=p;bq=q;}}
+    const p=bp,q=bq,s=n[p]+n[q];for(let e=0;e<E;e++)C[p*E+e]=(C[p*E+e]*n[p]+C[q*E+e]*n[q])/s;n[p]=s;for(let j=0;j<K;j++){F[p*K+j]+=F[q*K+j];sal[p*K+j]+=sal[q*K+j];}for(let j=0;j<K;j++){F[j*K+p]+=F[j*K+q];sal[j*K+p]+=sal[j*K+q];}F[p*K+p]=0;sal[p*K+p]=0;per[p]=0;for(let j=0;j<K;j++)per[p]+=F[p*K+j];
     viv=viv.filter(k=>k!==q);hoj[p]=hoj[p].concat(hoj[q]);N.push({h:hoj[p].slice().sort((x,y)=>x-y),n:s});}
   return N;}
 /* qué tan de verdad es la orilla de cada nodo (0 a 1): cuánto cambia lo que hay o el color de un lado al otro de su frontera. Una parte cortada
-   a la mitad de un cielo o de un campo no sirve de máscara: dejaría una mancha */
-function calidadPartes(Q,Cs,a,N,K,G){const D=PARTES.NF,E=D+3,A=new Float64Array(K*K*E),L=new Float64Array(K*K);let o=0;
-  Q.forEach((f,i)=>{const [gh,gw]=G[i],c=Cs[i],mete=(x,p,q)=>{const b=(p*K+q)*E;for(let d=0;d<D;d++)A[b+d]+=f[x*D+d];for(let d=0;d<3;d++)A[b+D+d]+=c[3*x+d];L[p*K+q]++;},par=(x,y)=>{const p=a[o+x],q=a[o+y];if(p!==q){mete(x,p,q);mete(y,q,p);}};
+   a la mitad de un cielo o de un campo no sirve de máscara: dejaría una mancha. Y si en la frontera no se ve ningún salto de color, que los rasgos cambien no cuenta.
+   ciega: qué tanto de su frontera cruza por donde no se ve nada (ahí su luz se notaría como una mancha) */
+function calidadPartes(Q,Cs,a,N,K,G){const D=PARTES.NF,E=D+3,A=new Float64Array(K*K*E),L=new Float64Array(K*K),sal=new Float64Array(K*K);let o=0;
+  Q.forEach((f,i)=>{const [gh,gw]=G[i],c=Cs[i],mete=(x,p,q)=>{const b=(p*K+q)*E;for(let d=0;d<D;d++)A[b+d]+=f[x*D+d];for(let d=0;d<3;d++)A[b+D+d]+=c[3*x+d];L[p*K+q]++;},par=(x,y)=>{const p=a[o+x],q=a[o+y];if(p!==q){mete(x,p,q);mete(y,q,p);const s=saltoC(c,x,y);sal[p*K+q]+=s;sal[q*K+p]+=s;}};
     for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const p=y*gw+x;if(x)par(p,p-1);if(y)par(p,p-gw);}o+=gh*gw;});
-  for(const n of N){const d=new Uint8Array(K);for(const h of n.h)d[h]=1;const x=new Float64Array(E),y=new Float64Array(E);let l=0;
-    for(let i=0;i<K;i++)for(let j=0;j<K;j++){if(d[i]===d[j]||!L[i*K+j])continue;const b=(i*K+j)*E,t=d[i]?x:y;if(d[i])l+=L[i*K+j];for(let e=0;e<E;e++)t[e]+=A[b+e];}
-    if(!l){n.orilla=1;continue;}let xy=0,xx=0,yy=0,dc=0;for(let e=0;e<D;e++){xy+=x[e]*y[e];xx+=x[e]*x[e];yy+=y[e]*y[e];}for(let e=D;e<E;e++)dc+=((x[e]-y[e])/l)**2;n.orilla=Math.min(1,Math.max(0,Math.max((1-xy/Math.max(Math.sqrt(xx*yy),1e-6*l*l))/.4,Math.sqrt(dc)/.14)));}
+  for(const n of N){const d=new Uint8Array(K);for(const h of n.h)d[h]=1;const x=new Float64Array(E),y=new Float64Array(E);let l=0,st=0,ci=0;
+    for(let i=0;i<K;i++)for(let j=0;j<K;j++){if(d[i]===d[j]||!L[i*K+j])continue;const b=(i*K+j)*E,t=d[i]?x:y;if(d[i]){const z=L[i*K+j],s=sal[i*K+j];l+=z;st+=s;ci+=z*(1-clamp((s/z-.008)/.022,0,1));}for(let e=0;e<E;e++)t[e]+=A[b+e];}
+    if(!l){n.orilla=1;continue;}let xy=0,xx=0,yy=0,dc=0;for(let e=0;e<D;e++){xy+=x[e]*y[e];xx+=x[e]*x[e];yy+=y[e]*y[e];}for(let e=D;e<E;e++)dc+=((x[e]-y[e])/l)**2;n.orilla=Math.min(1,Math.max(0,Math.max((1-xy/Math.max(Math.sqrt(xx*yy),1e-6*l*l))/.4*Math.min(1,st/l/PARTES.paso),Math.sqrt(dc)/.14)));n.ciega=ci/l;n.orilla*=1-clamp((n.ciega-.1)/.5,0,1);}
   return N;}
 /* cuánto es de cada grupo cada parche, suave en la frontera entre grupos parecidos, y parejo entre vecinos del mismo color -> K mapas (K·gh·gw) */
 function pertenecePartes(V,C,E,K,c,gh,gw){const N=gh*gw,M=new Float32Array(N*K),d=new Float64Array(K);for(let p=0;p<N;p++){let mn=Infinity;for(let k=0;k<K;k++){d[k]=dist2(V,p*E,C,k*E,E);if(d[k]<mn)mn=d[k];}let s=0;for(let k=0;k<K;k++){d[k]=Math.exp(-(d[k]-mn)/PARTES.temp);s+=d[k];}for(let k=0;k<K;k++)M[p*K+k]=d[k]/s;}
   const {n,W,J}=pesosVec(c,gh,gw,2,.09,1.3),o=new Float32Array(K*N);for(let p=0;p<N;p++){let t=1;for(let k=0;k<K;k++)o[k*N+p]=M[p*K+k];for(let v=0;v<n;v++){const w=W[p*n+v],q=J[p*n+v]*K;t+=w;for(let k=0;k<K;k++)o[k*N+p]+=M[q+k]*w;}for(let k=0;k<K;k++)o[k*N+p]/=t;}return o;}
 /* X: [{f, z (zonas por parche), c, gh, gw}] -> {C, N (nodos), M: [K mapas por parche de cada cuadro]} */
-function partesDeToma(X,esc,Q0){const E=PARTES.NF+3,K=PARTES.K,G=X.map(x=>[x.gh,x.gw]),Q=Q0||X.map(x=>limpiaRasgos(x.f,esc,x.c,x.gh,x.gw)),Vs=X.map((x,i)=>vectoresPartes(Q[i],x.z,x.gh,x.gw)),V=new Float32Array(Vs.reduce((s,v)=>s+v.length,0));let o=0;for(const v of Vs){V.set(v,o);o+=v.length;}
-  const {C,a}=kMedias(V,E,K,PARTES.vueltas),N=calidadPartes(Q,X.map(x=>x.c),a,arbolPartes(a,C,E,K,G),K,G);return {C,N,M:X.map((x,i)=>pertenecePartes(Vs[i],C,E,K,x.c,x.gh,x.gw))};}
+function partesDeToma(X,esc,Q0){const E=PARTES.NF+3,K=PARTES.K,G=X.map(x=>[x.gh,x.gw]),Q=Q0||X.map(x=>limpiaRasgos(x.f,esc,x.c,x.gh,x.gw)),Vs=X.map((x,i)=>vectoresPartes(Q[i],x.z,x.gh,x.gw,x.pos)),V=new Float32Array(Vs.reduce((s,v)=>s+v.length,0));let o=0;for(const v of Vs){V.set(v,o);o+=v.length;}
+  const {C,a}=kMedias(V,E,K,PARTES.vueltas),N=calidadPartes(Q,X.map(x=>x.c),a,arbolPartes(a,C,E,K,G,X.map(x=>x.c)),K,G);return {C,N,M:X.map((x,i)=>pertenecePartes(Vs[i],C,E,K,x.c,x.gh,x.gw))};}
 /* ── Lo que la red vio en cada cuadro ── los rasgos por parche, las zonas, el color y la vista plana chica se guardan junto con los mapas de
    «qué es cada cosa» (por trozos de 32 cuadros). Con eso el modelo pintor y las partes de la toma salen sin volver a correr la red grande. */
 const RAS={ver:'rasgos-1',trozo:32,max:120,q:0.05,z:512};
@@ -3131,14 +3138,74 @@ async function flujoDeCuadros(gs,w,h,rot,onp){const K=gs.length,cree=[];let F=nu
     cree.push(+creeFlujo(f,b,w,h).toFixed(3));if(cree[k]>=FLU.cree){mete(F,k,x.d);mete(B,k,y.d);}onp&&onp(k+1,K-1);if(S.track&&S.track.stop||S.propStop)return null;if(k%3===2)await sleep(0);}
   return F?{n:K,gw,gh,F,B,cree}:null;}
 /* dónde cae en el cuadro vecino cada pixel de una baldosa w×h, y qué tanto se le cree (va y regresa al mismo lugar) */
-function caeFlujo(fl,k,atras,w,h){const {gw,gh}=fl,m=2*gw*gh,G=(atras?fl.B:fl.F).subarray((atras?k-1:k)*m),Q=(atras?fl.F:fl.B).subarray((atras?k-1:k)*m),n=w*h,I=new Int32Array(n),X=new Float32Array(n),Y=new Float32Array(n),C=new Float32Array(n);
+function caeFlujo(fl,k,atras,w,h){const {gw,gh}=fl,m=2*gw*gh,G=(atras?fl.B:fl.F).subarray((atras?k-1:k)*m),Q=(atras?fl.F:fl.B).subarray((atras?k-1:k)*m),n=w*h,I=new Int32Array(n),X=new Float32Array(n),Y=new Float32Array(n),C=new Float32Array(n),es=Math.max(1,160/Math.max(w,h));
   const lee=(A,u,v)=>{const x=clamp(u*gw-.5,0,gw-1),y=clamp(v*gh-.5,0,gh-1),i=Math.min(gw-2,x|0),j=Math.min(gh-2,y|0),s=x-i,t=y-j,q=2*(j*gw+i);return [0,1].map(c=>((A[q+c]*(1-s)+A[q+2+c]*s)*(1-t)+(A[q+2*gw+c]*(1-s)+A[q+2*gw+2+c]*s)*t)/16384);};
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=(x+.5)/w,v=(y+.5)/h,d=lee(G,u,v),e=lee(Q,u+d[0],v+d[1]),er=Math.hypot((d[0]+e[0])*w,(d[1]+e[1])*h),a=(u+d[0])*w-.5,b=(v+d[1])*h-.5,dentro=a>-1&&b>-1&&a<w&&b<h,ax=clamp(a,0,w-1.001),by=clamp(b,0,h-1.001);I[p]=(by|0)*w+(ax|0);X[p]=ax-(ax|0);Y[p]=by-(by|0);C[p]=dentro?1/(1+Math.pow(er/1.2,4)):0;}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=(x+.5)/w,v=(y+.5)/h,d=lee(G,u,v),e=lee(Q,u+d[0],v+d[1]),er=Math.hypot((d[0]+e[0])*w,(d[1]+e[1])*h)*es,a=(u+d[0])*w-.5,b=(v+d[1])*h-.5,dentro=a>-1&&b>-1&&a<w&&b<h,ax=clamp(a,0,w-1.001),by=clamp(b,0,h-1.001);I[p]=(by|0)*w+(ax|0);X[p]=ax-(ax|0);Y[p]=by-(by|0);C[p]=dentro?1/(1+Math.pow(er/1.2,4)):0;}
   return {I,X,Y,C,w};}
 const enCae=(a,q,p)=>{const i=q.I[p],s=q.X[p],t=q.Y[p],w=q.w;return (a[i]*(1-s)+a[i+1]*s)*(1-t)+(a[i+w]*(1-s)+a[i+w+1]*s)*t;};
 /* cada baldosa se junta con sus dos vecinas (1, 2, 1) SIGUIENDO el movimiento: lo que tiembla de una lectura a otra se quita sin barrer lo que se mueve */
 function suaveMov(T,k,fl,w,h){const K=T.length;if(!fl||K<2)return T[k];const A=k>0?caeFlujo(fl,k,true,w,h):null,B=k<K-1?caeFlujo(fl,k,false,w,h):null;return T[k].map((a,c)=>{const o=new Float32Array(a.length),x=A&&T[k-1][c],y=B&&T[k+1][c];
     for(let p=0;p<o.length;p++){let s=2*a[p],t=2;if(A){s+=A.C[p]*enCae(x,A,p);t+=A.C[p];}if(B){s+=B.C[p]*enCae(y,B,p);t+=B.C[p];}o[p]=s/t;}return o;});}
+/* La misma cosa, la misma luz ── lo que un punto pesa en una máscara es el promedio de lo que pesó en todo su camino (de ida y de vuelta, con pesos que caen
+   con el tiempo: PERS segundos). Así, lo que entra, cruza y sale de cuadro no cambia de dueño a la mitad cuando aparece algo parecido. Donde el camino se
+   corta (algo lo tapa, sale del cuadro, un barrido que no se puede seguir) ahí empieza o termina su promedio. */
+const PERS=2;
+function caminos(fl,K,w,h,dt,se){const lam=Math.exp(-dt/PERS),n=w*h,va=(k,atras,j)=>{const q=caeFlujo(fl,k,atras,w,h),z=fl.cree&&fl.cree[j]<FLU.cree?0:lam,e=se?bilR(atras?se.B[j]:se.F[j],se.w,se.h,w,h):null;for(let p=0;p<n;p++)q.C[p]*=e?z*e[p]:z;return q;},A=[],B=[];for(let k=0;k<K;k++){A.push(k>0?va(k,true,k-1):null);B.push(k<K-1?va(k,false,k):null);}
+  const uno=Array.from({length:K},()=>new Float32Array(n).fill(1)),c={A,B,K,n};c.wa=recorre(uno,A,1,n);c.wb=recorre(uno,B,-1,n);return c;}
+function recorre(T,Q,s,n){const K=T.length,o=[];let ant=null;for(let i=0;i<K;i++){const k=s>0?i:K-1-i,q=Q[k],a=Float32Array.from(T[k]);if(q)for(let p=0;p<n;p++)if(q.C[p]>1e-3)a[p]+=q.C[p]*enCae(ant,q,p);o[k]=a;ant=a;}return o;}
+function persiste(T,c){const X=recorre(T,c.A,1,c.n),Y=recorre(T,c.B,-1,c.n);return T.map((t,k)=>{const o=new Float32Array(c.n),a=c.wa[k],b=c.wb[k],x=X[k],y=Y[k];for(let p=0;p<c.n;p++)o[p]=(x[p]+y[p]-t[p])/(a[p]+b[p]-1);return o;});}
+/* un paso del camino de un punto (fracciones del cuadro como lo grabó la cámara), del cuadro leído k al de junto (s = ±1): a dónde llega y cuánto se le cree */
+const FP=[0,0,0];
+function pasoCamino(fl,k,s,u,v){const {gw,gh}=fl,j=2*gw*gh*(s>0?k:k-1),G=s>0?fl.F:fl.B,Q=s>0?fl.B:fl.F,L=Math.max(gw,gh)/160,lee=(A,x,y)=>{x=x*gw-.5;y=y*gh-.5;x=x<0?0:x>gw-1?gw-1:x;y=y<0?0:y>gh-1?gh-1:y;const i=x>=gw-1?gw-2:x|0,r=y>=gh-1?gh-2:y|0,a=x-i,b=y-r,q=j+2*(r*gw+i),z=2*gw,p=(1-a)*(1-b),e=a*(1-b),f=(1-a)*b,g=a*b;FP[0]=(A[q]*p+A[q+2]*e+A[q+z]*f+A[q+z+2]*g)/16384;FP[1]=(A[q+1]*p+A[q+3]*e+A[q+z+1]*f+A[q+z+3]*g)/16384;};
+  lee(G,u,v);const dx=FP[0],dy=FP[1],a=u+dx,b=v+dy;lee(Q,a,b);const er=Math.hypot((dx+FP[0])*gw/L,(dy+FP[1])*gh/L)/1.2,e2=er*er;FP[0]=a;FP[1]=b;FP[2]=a<-.01||b<-.01||a>1.01||b>1.01||fl.cree&&fl.cree[s>0?k:k-1]<FLU.cree?0:1/(1+e2*e2);}
+/* El lugar de cada parche visto desde el cuadro de referencia ── los grupos también saben dónde está cada cosa, para no juntar dos que se parecen. En una toma que se
+   mueve, «dónde» es dónde estaría en el cuadro de referencia siguiendo su camino (y donde se corta, el movimiento de la cámara): lo que entra, cruza y sale de
+   cuadro es lo mismo todo el tiempo, y lo que aparece del otro lado no toma su lugar. -> [x, y] por parche, derecho; null: el lugar en el cuadro */
+const LUG=new WeakMap();
+function lugares(fl,m,ref,j){if(!fl||ref==null||j===ref)return null;let L=LUG.get(fl);if(!L||L.ref!==ref)LUG.set(fl,L={ref,P:{},cam:{}});if(L.P[j])return L.P[j];const {gw,gh,rot}=m,o=new Float32Array(2*gw*gh),s=ref>j?1:-1;
+  const cam=k=>{const c=k+':'+s;if(L.cam[c])return L.cam[c];const X=[],Y=[],T=[[],[]];for(let y=0;y<fl.gh;y++)for(let x=0;x<fl.gw;x++){const u=(x+.5)/fl.gw,v=(y+.5)/fl.gh;pasoCamino(fl,k,s,u,v);if(FP[2]>.5){X.push(FP[0]-u);Y.push(FP[1]-v);}T[0].push(FP[0]-u);T[1].push(FP[1]-v);}const md=a=>a.sort((p,q)=>p-q)[a.length>>1];return L.cam[c]=X.length>40?[md(X),md(Y)]:[md(T[0]),md(T[1])];};
+  for(let q=0;q<gh;q++)for(let p=0;p<gw;p++){const X=(p+.5)/gw,Y=(q+.5)/gh;let u=X,v=Y,viva=true;if(rot===90){u=Y;v=1-X;}else if(rot===270){u=1-Y;v=X;}else if(rot===180){u=1-X;v=1-Y;}
+    for(let k=j;k!==ref;k+=s){if(viva){pasoCamino(fl,k,s,u,v);if(FP[2]>.3){u=FP[0];v=FP[1];viva=u>0&&v>0&&u<1&&v<1;continue;}viva=false;}const c=cam(k);u+=c[0];v+=c[1];}
+    const i=2*(q*gw+p);if(rot===90){o[i]=1-v;o[i+1]=u;}else if(rot===270){o[i]=v;o[i+1]=1-u;}else if(rot===180){o[i]=1-u;o[i+1]=1-v;}else{o[i]=u;o[i+1]=v;}}
+  return L.P[j]=o;}
+/* ¿Sigue siendo lo mismo? ── donde algo pasa rápido el flujo no lo alcanza a ver, y el camino del fondo se seguía por encima del que pasó: la máscara de una persona
+   quedaba como fantasma en el lugar a donde iba a llegar. Por eso cada paso se revisa con lo que la red ve ahí (sus primeros 48 números): si de un cuadro al otro ya
+   no se parece, el camino se corta. Qué tanto es normal que cambie depende de la toma (un barrido, más que un tripié): la vara sale de cada par de cuadros */
+const SEMEJ={nc:48,baja:.04,ancho:.15,min:.55,max:.93},SEM=new WeakMap();
+/* lee(p, k): el número k del parche p, derecho -> los primeros nc con su peso y de largo 1, en el cuadro como lo grabó la cámara */
+function rasgosCortos(lee,gw,gh,rot){const nc=SEMEJ.nc,W=rot===90||rot===270?gh:gw,H=rot===90||rot===270?gw:gh,o=new Float32Array(W*H*nc);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const p=rot===90?x*gw+H-1-y:rot===270?(W-1-x)*gw+y:rot===180?(H-1-y)*gw+W-1-x:y*gw+x,b=(y*W+x)*nc;let s=0;for(let k=0;k<nc;k++){const v=lee(p,k)*PCA_ESC[k];o[b+k]=v;s+=v*v;}s=1/Math.max(Math.sqrt(s),1e-6);for(let k=0;k<nc;k++)o[b+k]*=s;}return o;}
+/* A y B: los rasgos del cuadro k y del de junto (s = ±1) -> por parche del cuadro k, cuánto se le cree a que su paso cae en lo mismo */
+function semejanza(fl,k,s,A,B,w,h){const nc=SEMEJ.nc,n=w*h,o=new Float32Array(n),z=[],t=new Float32Array(nc);
+  for(let p=0;p<n;p++){pasoCamino(fl,k,s,(p%w+.5)/w,(Math.floor(p/w)+.5)/h);let x=FP[0]*w-.5,y=FP[1]*h-.5;x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const X=x|0,Y=y|0,e=x-X,f=y-Y,g=(Y*w+X)*nc,W=w*nc;let l=0,d=0;for(let i=0;i<nc;i++){const v=(B[g+i]*(1-e)+B[g+nc+i]*e)*(1-f)+(B[g+W+i]*(1-e)+B[g+W+nc+i]*e)*f;l+=v*v;d+=v*A[p*nc+i];}o[p]=d/Math.max(Math.sqrt(l),1e-6);if(FP[2]>.6)z.push(o[p]);}
+  z.sort((a,b)=>a-b);const hi=clamp((z.length>40?z[Math.floor(.25*(z.length-1))]:.8)-SEMEJ.baja,SEMEJ.min,SEMEJ.max);for(let p=0;p<n;p++){const u=clamp((o[p]-hi)/SEMEJ.ancho+1,0,1);o[p]=u*u*(3-2*u);}return o;}
+/* R(k): los rasgos cortos del cuadro leído k -> {F: de cada uno al siguiente, B: de regreso}, y se queda junto al flujo mientras dure la sesión */
+async function semejas(fl,R,w,h){const F=[],B=[];let a=await R(0);for(let k=0;k+1<fl.n;k++){const b=await R(k+1);if(!a||!b)return null;F.push(semejanza(fl,k,1,a,b,w,h));B.push(semejanza(fl,k+1,-1,b,a,w,h));a=b;if(k%6===5)await sleep(0);}const S_={F,B,w,h};SEM.set(fl,S_);return S_;}
+async function semejaLista(t,m,fl){if(!fl)return null;const s=SEM.get(fl);if(s)return s;const giro=m.rot===90||m.rot===270;return semejas(fl,async k=>{const x=await rasCuadro(t,k);return x&&rasgosCortos((p,i)=>x.f[p*PARTES.NF+i],m.gw,m.gh,m.rot);},giro?m.gh:m.gw,giro?m.gw:m.gh);}
+/* Los votos ── en cada cuadro la red vuelve a decir qué es cada parche, y a veces duda (sobre todo cuando la cosa está cortada por la orilla). Aquí vota todo su
+   camino: cada parche se sigue de uno en uno hacia adelante y hacia atrás, y pesa lo que pesó en promedio (los votos lejanos, menos: VOTO segundos).
+   T: por cuadro, nc máscaras de w×h como lo grabó la cámara */
+const VOTO=2;
+async function votos(T,nc,fl,w,h,dt,alto,se){const K=T.length,n=w*h,W=Math.max(2,Math.min(K-1,Math.ceil(2*VOTO/dt))),o=[],U=new Float32Array(n),V=new Float32Array(n),C=new Float32Array(n),t=new Float32Array(n);
+  for(let k=0;k<K;k++){const S_=Float32Array.from(T[k]);t.fill(1);
+    for(const s of [1,-1]){for(let p=0;p<n;p++){U[p]=(p%w+.5)/w;V[p]=(Math.floor(p/w)+.5)/h;C[p]=1;}
+      for(let i=1;i<=W;i++){const a=k+s*(i-1),b=a+s;if(b<0||b>=K)break;const M=T[b],q=Math.exp(-i*dt/VOTO),E_=se&&(s>0?se.F[a]:se.B[b]);let vivos=0;
+        for(let p=0;p<n;p++){if(!C[p])continue;let r=1;if(E_){let x=U[p]*w-.5,y=V[p]*h-.5;x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const X=x|0,Y=y|0,e=x-X,f=y-Y,g=Y*w+X;r=(E_[g]*(1-e)+E_[g+1]*e)*(1-f)+(E_[g+w]*(1-e)+E_[g+w+1]*e)*f;}
+          pasoCamino(fl,a,s,U[p],V[p]);const c=C[p]*FP[2]*r;if(c<.02){C[p]=0;continue;}C[p]=c;U[p]=FP[0];V[p]=FP[1];vivos++;
+          let x=FP[0]*w-.5,y=FP[1]*h-.5;x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const X=x|0,Y=y|0,e=x-X,f=y-Y,z=c*q,g=Y*w+X,k0=z*(1-e)*(1-f),k1=z*e*(1-f),k2=z*(1-e)*f,k3=z*e*f;t[p]+=z;for(let j=0;j<nc;j++){const r=j*n+g;S_[j*n+p]+=M[r]*k0+M[r+1]*k1+M[r+w]*k2+M[r+w+1]*k3;}}
+        if(!vivos)break;}}
+    for(let j=0;j<nc;j++)for(let p=0;p<n;p++)S_[j*n+p]/=t[p];o.push(S_);if(k%6===5){await sleep(0);if(alto&&alto())return null;}}
+  return o;}
+/* en una toma larga los rasgos se guardan cada c lecturas: c pasos encadenados hacen uno */
+function juntaFlujo(f,c,K){const {gw,gh}=f,n=gw*gh,m=2*n,F=new Int16Array(m*(K-1)),B=new Int16Array(m*(K-1)),cree=[],q=v=>Math.round(clamp(v,-1.9,1.9)*16384);
+  for(let k=0;k<K-1;k++){let z=1;for(let i=0;i<c;i++)z=Math.min(z,f.cree?f.cree[k*c+i]:1);cree.push(z);if(z<FLU.cree)continue;
+    for(const s of [1,-1]){const o=s>0?F:B;for(let p=0;p<n;p++){const x=(p%gw+.5)/gw,y=(Math.floor(p/gw)+.5)/gh;let u=x,v=y;for(let i=0;i<c;i++){pasoCamino(f,s>0?k*c+i:(k+1)*c-i,s,u,v);u=FP[0];v=FP[1];}o[k*m+2*p]=q(u-x);o[k*m+2*p+1]=q(v-y);}}}
+  return {n:K,gw,gh,F,B,cree};}
+/* el movimiento de la toma: el que se guardó al leerla; si se leyó con una versión de antes, se saca de lo que ya se leyó */
+const FLR=new WeakMap();
+async function flujoListo(t,m){if(!m||t.lista||m.K<2||OPT.sinflujo)return null;const va=f=>f&&f.F&&f.n===m.K&&f.paso===m.paso&&f.ini===m.ini,f=t.flujo&&t.flujo.F?t.flujo:null;if(va(f))return f;const g=FLR.get(t);if(va(g))return g;
+  let fl=null;const c=f&&f.ini===m.ini?m.paso/f.paso:0;if(c>1&&Number.isInteger(c)&&(m.K-1)*c<f.n)fl=juntaFlujo(f,c,m.K);
+  else{const gs=[];for(let j=0;j<m.K;j++){const x=await rasCuadro(t,j);if(!x)return null;gs.push(grisV(x.v));if(j%8===7)await sleep(0);}fl=await flujoDeCuadros(gs,m.w,m.h,m.rot);}
+  if(!fl)return null;Object.assign(fl,{paso:m.paso,ini:m.ini});if(!f&&(t.mapas||[]).every(q=>!esCosa(q)||q.n===m.K&&q.paso===m.paso)){t.flujo=fl;try{await IDB.put('mapas',flujoKey(t),fl);}catch(e){}}else FLR.set(t,fl);return fl;}
 const flujoKey=t=>'flujo:'+(t.lista?'lista:'+t.id:(t.toma||t.id))+':'+(t.N||1);
 const grisV=v=>{const n=v.length/3,o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=.3*v[3*i]+.59*v[3*i+1]+.11*v[3*i+2];return o;};
 const COSAS={json:OPT.cosasdir?OPT.cosasdir+'cosas.json':'modelos/cosas/cosas.json',nombre:'DINOv2 ViT-S/14 con ADE20K',out:['prob'],mb:32};
@@ -3164,12 +3231,12 @@ async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||S
   let ses=null;
   try{const M=await cosasM(),C=M.clases.length-1,nw=Math.max(1,Math.min(profWorkers(),K));
     const onp=(g,tot)=>{if(g<0){iaFase('preparando el modelo');txt('Preparando el modelo…');bar(done/K);return;}txt('Bajando el modelo: '+Math.round(g/1e6)+' de '+Math.round(tot/1e6)+' MB');bar(g/tot);};
-    const tiles=new Array(K),gs=new Array(K);let t0=0,done=0,lock=Promise.resolve();
+    const tiles=new Array(K),gs=new Array(K),cortos=new Array(K);let t0=0,done=0,lock=Promise.resolve();
     const prep=async k=>{const [L,st]=await linCuadro(t,frames[k],W,H);return Object.assign(vistaPlana(L,W,H,st),{L,st});};
     /* los rasgos de cada cuadro (o de uno de cada tantos en tomas muy largas) se guardan para el modelo pintor y las partes */
     const cada=Math.ceil(K/RAS.max),wd=giro?th:tw,hd=giro?tw:th,ras=rasGuarda(t,{K:Math.ceil(K/cada),ini:rg.ini,paso:paso*cada,W,H,gw,gh,w:wd,h:hd,rot,cosas:M.version||null});
     const una=k=>{const q=lock.then(()=>prep(k));lock=q.catch(()=>{});return q;};
-    const cuadro=async(ses,j,k)=>{const V=await una(k),xd=OPT.cosasdebug&&k===0?V.x.slice():null,rs=await ses.run(j,V.x,H,W,k%cada?['prob']:['prob','feat','ade']),pr=rs.prob,Fi=conFilo(pr,C,gw,gh,V.v,W,H,TL),tl=Fi.T.map(a=>aGuardado(a,Fi.w,Fi.h,rot).a);gs[k]=grisV(areaR(V.v,W,H,3,wd,hd));if(!(k%cada))ras.mete(k/cada,rasgosCuadro(rs,V.L,V.st,V,W,H,wd,hd));
+    const cuadro=async(ses,j,k)=>{const V=await una(k),xd=OPT.cosasdebug&&k===0?V.x.slice():null,rs=await ses.run(j,V.x,H,W,k%cada?['prob','feat']:['prob','feat','ade']),pr=rs.prob,Fi=conFilo(pr,C,gw,gh,V.v,W,H,TL),tl=Fi.T.map(a=>aGuardado(a,Fi.w,Fi.h,rot).a);gs[k]=grisV(areaR(V.v,W,H,3,wd,hd));if(!t.lista)cortos[k]=rasgosCortos((p,i)=>rs.feat[i*gw*gh+p],gw,gh,rot);if(!(k%cada))ras.mete(k/cada,rasgosCuadro(rs,V.L,V.st,V,W,H,wd,hd));
         if(xd)window.__cosasdbg={x0:xd,p0:pr.slice(),W,H,gw,gh,rot,tw,th,frames};
         tiles[k]=tl;done++;S.track.i=done;const sec=(performance.now()-t0)/1000/done,min=(K-done)*sec/60;
         txt('Qué es cada cosa: '+done+' de '+K+' cuadros · '+sec.toFixed(1)+' s por cuadro'+(min>=1?' · faltan unos '+Math.round(min)+' min':''));bar(done/K);await sleep(0);};
@@ -3179,7 +3246,7 @@ async function calcularCosas(o){o=o||{};await stopPlay();const t=S.take;if(!t||S
     ses.close();ses=null;iaMarca(null);
     /* cómo se movió la imagen de un cuadro leído al siguiente: las máscaras se deslizan con eso, sin fundirse ni temblar */
     const fl=t.lista||K<2||OPT.sinflujo?null:await flujoDeCuadros(gs,wd,hd,rot,(a,b)=>{txt('Siguiendo el movimiento: '+a+' de '+b);bar(a/b);});if(S.track.stop){toast('Detenido');return false;}
-    txt('Armando los mapas…');await sleep(20);if(fl){const T0=tiles.slice();for(let k=0;k<K;k++){tiles[k]=suaveMov(T0,k,fl,tw,th);if(k%4===3)await sleep(0);}}
+    txt('Armando los mapas…');await sleep(20);if(fl){const se=await semejas(fl,async k=>cortos[k],giro?gh:gw,giro?gw:gh),cm=caminos(fl,K,tw,th,paso/gfFps(t),se);cortos.length=0;await sleep(0);for(let c=0;c<C;c++){if(!tiles.some(q=>q[c].some(v=>v>.3)))continue;const X=persiste(tiles.map(q=>q[c]),cm);for(let k=0;k<K;k++)tiles[k][c]=X[k];await sleep(0);}}
     /* cada grupo que aparece en la toma (más de 0.4 % del cuadro en algún cuadro; personas, vehículos, animales y objetos desde 0.1 %: lo chico también cuenta) queda como atlas de 8 bits, suavizado en el tiempo (1, 2, 1) */
     const n1=tw*th,rows=Math.ceil(K/COSAS_COLS),AW=COSAS_COLS*tw,AH=rows*th,clases=[],datas=[];
     for(let c=0;c<C;c++){let hay=0;for(let k=0;k<K;k++){const a=tiles[k][c];let m=0;for(let i=0;i<n1;i++)if(a[i]>0.5)m++;hay=Math.max(hay,m/n1);}
@@ -3271,28 +3338,120 @@ const YUNW="let ort=null,s=null;\nonmessage=async e=>{const m=e.data;try{\n if(m
 const YUN={url:'modelos/caras/yunet.onnx.png',png:true,bytes:232589,pngbytes:202693};
 /* caras del cuadro actual, en px del cuadro derecho, de la más grande a la más chica */
 /* una caja vista en el cuadro sin estabilizar, pasada al cuadro estabilizado que se ve (si la estabilización está prendida) */
-function cajaEstab(b){const f=S.fr,est=f&&f.wk?estabW():null;if(!est)return b;
-  const pts=[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(([x,y])=>{const a=d2s(x,y),q=hmap(est.Hi,S.n,a[0],a[1],f.w,f.h);return s2d(q[0],q[1]);});
+function cajaEstab(b,n){n=n==null?S.n:n;const f=S.fr,est=f&&f.wk?estabW():null;if(!est)return b;
+  const pts=[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(([x,y])=>{const a=d2s(x,y),q=hmap(est.Hi,n,a[0],a[1],f.w,f.h);return s2d(q[0],q[1]);});
   const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);return Object.assign({},b,{x:x0,y:y0,w:Math.max(...xs)-x0,h:Math.max(...ys)-y0});}
-async function detectaCaras(){const t=S.take,f=S.fr,rot=t.rot||0,up=rot===90||rot===270,dw=up?f.h:f.w,dh=up?f.w:f.h,sc=640/Math.max(dw,dh),nw=Math.round(dw*sc),nh=Math.round(dh*sc);let w=null;
-  try{const O=await ortM(),OE=O.cpu;iaMarca({que:'caras',eng:'cpu',fase:'preparando el detector'});
-    const wasm=await iaGuarda(OE.wasm,urlDe(ORT.dir,OE.wasm),O.version||'ort'),g=await iaGuarda(YUN,urlDe('',YUN),'yunet-1');
-    w=mkWorker(IAWLIB+YUNW);let r=await iaInit(w,{cmd:'init',ortUrl:new URL(ORT.dir+OE.bundle,location.href).href,wasm,g,ep:'wasm',so:OPT.so},[wasm,g]);if(!r||r.error)throw new Error((r&&r.error)||'worker');
-    const p=planesOf(await t.raw(S.n)),{rgba}=E.depthInput(p,rot,nw,nh),x=new Float32Array(3*640*640);
-    for(let y=0;y<nh;y++)for(let i=0;i<nw;i++){const s4=4*(y*nw+i),d=y*640+i;x[d]=rgba[s4+2]*255;x[409600+d]=rgba[s4+1]*255;x[819200+d]=rgba[s4]*255;}
-    r=await w.call({cmd:'run',x:x.buffer,thr:0.6,nms:0.3},[x.buffer]);if(!r||r.error)throw new Error((r&&r.error)||'worker');
-    return r.caras.map(q=>cajaEstab({x:q.x/sc,y:q.y/sc,w:q.w/sc,h:q.h/sc,sc:q.sc})).filter(q=>q.w>=Math.max(dw,dh)*0.02).sort((a,b)=>b.w*b.h-a.w*a.h);}
-  finally{if(IA_ACT&&IA_ACT.que==='caras')iaMarca(null);if(w)w.close();}}
+async function detectaCaras(){const c=await abreCaras();try{return (await c.ve(planesOf(await S.take.raw(S.n)))).filter(q=>q.sc>=ROS.fuerte&&q.w>=c.LD*ROS.minima).map(q=>cajaEstab(q)).sort((a,b)=>b.w*b.h-a.w*a.h);}finally{c.cierra();}}
+/* ── Los rostros de la toma ── la luz de un rostro va con la persona, no con lo que tenía detrás. YuNet busca caras en toda la toma; se unen en personas
+   por dónde van y de qué tamaño son, y donde una se pierde (de perfil, chica, movida) se vuelve a buscar de cerca, a la resolución de la toma, donde
+   debería estar. Donde de veras no se ve, su luz se va suave y regresa con ella. (Antes la seguía una plantilla de imagen: si la persona se volteaba o
+   caminaba, se quedaba pegada al fondo.) ── */
+const ROS={v:2,fuerte:.6,flojo:.45,minima:.02,quieto:.2,ido:.5},rcx=b=>b.x+b.w/2,rcy=b=>b.y+b.h/2,rosKey=t=>'caras:'+(t.toma||t.id)+':'+(t.N||1);
+/* el detector, abierto para muchos cuadros. ve(p,c): caras del cuadro completo o, con c = {x,y,l}, de una ventana cuadrada; en px del cuadro derecho */
+async function abreCaras(){const O=await ortM(),OE=O.cpu;iaMarca({que:'caras',eng:'cpu',fase:'preparando el detector'});let w=null;const suelta=()=>{if(w)w.close();w=null;if(IA_ACT&&IA_ACT.que==='caras')iaMarca(null);};
+  try{const wasm=await iaGuarda(OE.wasm,urlDe(ORT.dir,OE.wasm),O.version||'ort'),g=await iaGuarda(YUN,urlDe('',YUN),'yunet-1');
+    w=mkWorker(IAWLIB+YUNW);const r=await iaInit(w,{cmd:'init',ortUrl:new URL(ORT.dir+OE.bundle,location.href).href,wasm,g,ep:'wasm',so:OPT.so},[wasm,g]);if(!r||r.error)throw new Error((r&&r.error)||'worker');}
+  catch(e){suelta();throw e;}
+  const f=S.fr,rot=S.take.rot||0,up=rot===90||rot===270,dw=up?f.h:f.w,dh=up?f.w:f.h,LD=Math.max(dw,dh);
+  return {dw,dh,LD,cierra:suelta,async ve(p,c){const l=c?c.l:LD,x0=c?c.x:0,y0=c?c.y:0,{rgba}=E.depthInput(p,rot,640,640,false,[x0/dw,y0/dh,l/dw,l/dh]),x=new Float32Array(1228800);
+      for(let i=0,j=0;i<409600;i++,j+=4){x[i]=rgba[j+2]*255;x[409600+i]=rgba[j+1]*255;x[819200+i]=rgba[j]*255;}
+      const r=await w.call({cmd:'run',x:x.buffer,thr:ROS.flojo,nms:.3},[x.buffer]);if(!r||r.error)throw new Error((r&&r.error)||'worker');const k=l/640;
+      return r.caras.map(q=>({x:x0+q.x*k,y:y0+q.y*k,w:q.w*k,h:q.h*k,sc:q.sc}));}};}
+const rosIou=(a,b)=>{const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),I=x*y;return I/(a.w*a.h+b.w*b.h-I);};
+/* cuánto se separa una cara de donde iba la persona, en anchos de cara, más cuánto cambió de tamaño */
+const rosCosto=(b,px,py,w)=>Math.hypot(rcx(b)-px,rcy(b)-py)/Math.sqrt(w*b.w)+1.2*Math.abs(Math.log(b.w/w));
+/* cajas sueltas por cuadro (D: Map n -> cajas) -> personas: [{P:[{n,x,y,w,h,sc}…]}] */
+function unePersonas(ns,D,fps){const T=[],va=(q,b,n)=>{const h=Math.min(n-q.n,8);return rosCosto(b,rcx(q.b)+q.v[0]*h,rcy(q.b)+q.v[1]*h,q.b.w);};
+  const toma=(q,b,n)=>{const h=Math.max(1,n-q.n),a=q.P.length>1?.4:1;q.v=[q.v[0]*(1-a)+a*(rcx(b)-rcx(q.b))/h,q.v[1]*(1-a)+a*(rcy(b)-rcy(q.b))/h];q.b=b;q.n=n;q.P.push(Object.assign({n},b));};
+  for(const n of ns){const B=D.get(n)||[],par=[],ui=new Set(),uj=new Set();T.forEach((q,i)=>{if(n-q.n<=.6*fps)B.forEach((b,j)=>{const c=va(q,b,n);if(c<(q.P.length>1?.9:1.3)+.04*(n-q.n))par.push([c,i,j]);});});par.sort((a,b)=>a[0]-b[0]);
+    for(const [,i,j] of par)if(!ui.has(i)&&!uj.has(j)){ui.add(i);uj.add(j);toma(T[i],B[j],n);}
+    B.forEach((b,j)=>{if(!uj.has(j)&&b.sc>=ROS.fuerte)T.push({b,n,v:[0,0],P:[Object.assign({n},b)]});});}
+  /* un parpadeo del detector no parte a la persona en dos. Los huecos largos no se unen aquí (otra persona puede llegar al mismo lugar): los resuelve la búsqueda de cerca */
+  for(;;){let m=null;for(const a of T)for(const b of T){if(a===b)continue;const y=b.P[0],g=y.n-a.n;if(g<=0||g>.4*fps)continue;const c=va(a,y,y.n);if(c<1&&(!m||c<m[0]))m=[c,a,b];}
+    if(!m)break;const [,a,b]=m;a.P=a.P.concat(b.P);a.b=b.b;a.n=b.n;a.v=b.v;T.splice(T.indexOf(b),1);}
+  return T.map(q=>({P:q.P}));}
+/* quién es el protagonista de la toma: quien más se ve, más grande y más al centro (hasta dos) */
+function protagonistas(T,ns,dw,dh,fps){const LD=Math.max(dw,dh),paso=ns.length>1?(ns[ns.length-1]-ns[0])/(ns.length-1):1,v=T.map((q,i)=>{let s=0,f=0;for(const b of q.P){s+=b.sc*b.w/LD*(1-.5*Math.min(1,1.4*Math.hypot(rcx(b)/dw-.5,rcy(b)/dh-.5)));if(b.sc>=ROS.fuerte)f++;}
+    const w=q.P.map(b=>b.w).sort((a,b)=>a-b);return {i,s,f,w:w[Math.floor((w.length-1)*.8)]};}).filter(z=>z.w>=ROS.minima*LD&&z.f>=Math.min(3,Math.ceil(ns.length/2))&&z.f*paso>=Math.min(.75*fps,.12*ns.length*paso)).sort((a,b)=>b.s-a.s);
+  return v.filter((z,k)=>k<2&&z.s>=.5*v[0].s).map(z=>z.i);}
+/* mínimos cuadrados locales con pesos de campana: el valor parejo en xs[i] (sin retraso); g: grado */
+function ajusteLocal(xs,v,p,i,sig,g){const m=[0,0,0,0,0],r=[0,0,0];let c=0;for(let j=0;j<xs.length;j++){const d=(xs[j]-xs[i])/sig;if(Math.abs(d)>3)continue;const w=p[j]*Math.exp(-.5*d*d);c++;let z=w;for(let k=0;k<5;k++){m[k]+=z;if(k<3)r[k]+=z*v[j];z*=d;}}
+  if(g>=2&&c>=5){const [a,b,q,d,e]=m,D=a*(q*e-d*d)-b*(b*e-d*q)+q*(b*d-q*q);if(D>1e-6*a*q*e)return (r[0]*(q*e-d*d)-b*(r[1]*e-d*r[2])+q*(r[1]*d-q*r[2]))/D;}
+  if(g>=1&&c>=3){const D=m[0]*m[2]-m[1]*m[1];if(D>1e-6*m[0]*m[2])return (r[0]*m[2]-m[1]*r[1])/D;}return r[0]/m[0];}
+/* el camino de una persona, parejo: el lugar con una parábola corta y el tamaño con una recta más larga; lo que brinca (una caja mal puesta) pesa menos */
+function suavePista(P,fps){const k=fps/24,xs=P.map(b=>b.n),paso=xs.length>1?(xs[xs.length-1]-xs[0])/(xs.length-1):1,s1=Math.max(3*k,1.5*paso),s2=Math.max(8*k,3*paso),X=P.map(rcx),Y=P.map(rcy),W=P.map(b=>b.w),H=P.map(b=>b.h);let p=P.map(b=>b.sc);
+  const x0=xs.map((_,i)=>ajusteLocal(xs,X,p,i,s1,1)),y0=xs.map((_,i)=>ajusteLocal(xs,Y,p,i,s1,1));p=p.map((q,i)=>q/(1+(Math.hypot(X[i]-x0[i],Y[i]-y0[i])/(.35*W[i]))**2));
+  return P.map((b,i)=>{const w=ajusteLocal(xs,W,p,i,s2,1),h=ajusteLocal(xs,H,p,i,s2,1),x=ajusteLocal(xs,X,p,i,s1,2),y=ajusteLocal(xs,Y,p,i,s1,2);return {n:b.n,x:x-w/2,y:y-h/2,w,h,sc:b.sc};});}
+/* la caja de una persona en el cuadro n (en línea recta entre lo visto; antes y después, el extremo) y qué tan lejos está de haberse visto, en segundos */
+function pistaAt(P,n){const L=P[P.length-1];if(n<=P[0].n)return P[0];if(n>=L.n)return L;let j=1;while(P[j].n<n)j++;const a=P[j-1],b=P[j],t=(n-a.n)/(b.n-a.n),o={n};for(const k of ['x','y','w','h'])o[k]=lerp(a[k],b[k],t);return o;}
+const pistaLejos=(P,n,fps)=>{let m=Infinity;for(const b of P)m=Math.min(m,Math.abs(b.n-n));return m/fps;},pistaVe=(P,n,fps)=>1-sstJ((pistaLejos(P,n,fps)-ROS.quieto)/(ROS.ido-ROS.quieto));
+/* busca de cerca a la persona q donde no se vio: los huecos, entre sus dos orillas; antes y después, hacia afuera, por donde iba, hasta un segundo sin
+   verla. Las caras de quien aparece al mismo tiempo que ella son de otra persona */
+async function deCerca(q,T,ns,cara,t,fps,avisa){const f=S.fr,de=q.P[0].n,a_=q.P[q.P.length-1].n,otros=T.filter(o=>o!==q&&o.P.some(z=>z.n>=de&&z.n<=a_)),lmin=640/1.5/Math.max(1,(t.W||f.w)/f.w),{dw,dh,LD}=cara,hay=new Map(q.P.map(b=>[b.n,b]));
+  const mira=async(n,px,py,w,tope)=>{const l=clamp(w*640/56,lmin,LD),p=planesOf(await t.raw(n)),en=(v,L)=>l>=L?(L-l)/2:clamp(v-l/2,0,L-l);let m=null;
+    for(const b of await cara.ve(p,{x:en(px,dw),y:en(py,dh),l})){const c=rosCosto(b,px,py,w);if(c<tope&&(!m||c<m[0])&&!otros.some(o=>o.P.some(z=>z.n===n&&rosIou(z,b)>.4)))m=[c,b];}
+    if(avisa)avisa();return m?Object.assign({n},m[1]):null;};
+  const Q=q.P.slice();for(let i=1;i<Q.length;i++){const a=Q[i-1],b=Q[i];for(const n of ns)if(n>a.n&&n<b.n&&!hay.has(n)&&!S.track.stop){const z=pistaAt([a,b],n),r=await mira(n,rcx(z),rcy(z),z.w,1);if(r)hay.set(n,r);}}
+  for(const s of [-1,1]){const O=[...hay.values()].sort((a,b)=>s*(b.n-a.n));let u=O[0],v=[0,0];const z=O.find(b=>Math.abs(b.n-u.n)>=.15*fps);if(z&&Math.abs(z.n-u.n)<=.6*fps)v=[(rcx(u)-rcx(z))/(u.n-z.n),(rcy(u)-rcy(z))/(u.n-z.n)];
+    for(const n of (s>0?ns:[...ns].reverse())){if(s*(n-u.n)<=0)continue;const h=n-u.n;if(Math.abs(h)>fps||S.track.stop)break;const r=await mira(n,rcx(u)+v[0]*h,rcy(u)+v[1]*h,u.w,.85+.05*Math.abs(h));if(r){v=[v[0]*.6+.4*(rcx(r)-rcx(u))/h,v[1]*.6+.4*(rcy(r)-rcy(u))/h];u=r;hay.set(n,r);}}}
+  q.P=[...hay.values()].sort((a,b)=>a.n-b.n);q.cerca=true;}
+/* donde el detector ya no la ve, la imagen dice a dónde se fue: se sigue lo que queda a la vista, hasta segundo y medio. Si iba saliendo de cuadro, sigue de
+   largo hasta salir completa (y al entrar, igual, para atrás): su luz entra y sale con ella, sin prenderse ni apagarse. q.ex: [antes, después], cada uno
+   {P: camino, cruza: si cruzó la orilla} */
+async function sigueFuera(q,ns,cara,t,fps){const {dw,dh}=cara,f=S.fr;
+  /* una cara cortada por la orilla engaña al detector (la caja se encoge o brinca a otra cosa): en las puntas del camino, donde toca la orilla, manda la imagen */
+  {const toca=b=>b.x<.03*b.w||b.y<.03*b.h||b.x+b.w>dw-.03*b.w||b.y+b.h>dh-.03*b.h;let i=0,j=q.P.length;while(i<j&&toca(q.P[i]))i++;while(j>i&&toca(q.P[j-1]))j--;if(j-i>=3)q.P=q.P.slice(i,j);}
+  const P0=suavePista(q.P,fps),luma=async n=>{const A=lumaRaw(await t.raw(n));return {A,A2:halfL(A)};},rot=t.rot||0,gir=rot===90||rot===270;
+  const aL=(X,x,y)=>{const a=d2s(x,y);return [(a[0]+.5)*X.A.w/f.w-.5,(a[1]+.5)*X.A.h/f.h-.5];},deL=(X,x,y)=>s2d((x+.5)*f.w/X.A.w-.5,(y+.5)*f.h/X.A.h-.5),vis=b=>Math.max(0,Math.min(dw,b.x+b.w)-Math.max(0,b.x))*Math.max(0,Math.min(dh,b.y+b.h)-Math.max(0,b.y))/(b.w*b.h);
+  const lejos=b=>rcx(b)<-1.2*b.w||rcx(b)>dw+1.2*b.w||rcy(b)<-1.2*b.h||rcy(b)>dh+1.2*b.h;q.ex=[];
+  for(const s of [-1,1]){const O=s>0?P0:[...P0].reverse(),u=O[O.length-1],z=[...O].reverse().find(b=>Math.abs(b.n-u.n)>=.2*fps)||O[0],E={P:[],cruza:false};q.ex.push(E);let v=z.n!==u.n?[(rcx(u)-rcx(z))/Math.abs(u.n-z.n),(rcy(u)-rcy(z))/Math.abs(u.n-z.n)]:[0,0];
+    const F=(s>0?ns:[...ns].reverse()).filter(n=>s*(n-u.n)>0&&Math.abs(n-u.n)<=1.5*fps);if(!F.length)continue;let b=u,ant=await luma(u.n),na=u.n,malo=0,ult=1;
+    for(const n of F){if(S.track&&S.track.stop)return;const h=Math.abs(n-na),cur=await luma(n),k=ant.A.w/f.w,p=aL(ant,rcx(b),rcy(b)),r=aL(ant,rcx(b)+v[0]*h,rcy(b)+v[1]*h),m=pasoImagen(ant,cur,p[0],p[1],clamp(Math.round((gir?b.h:b.w)*k),16,160),clamp(Math.round((gir?b.w:b.h)*k),16,160),[r[0]-p[0],r[1]-p[1]]);
+      let dx=v[0]*h,dy=v[1]*h;if(m.score>.42){const c=deL(cur,p[0]+m.dx,p[1]+m.dy);dx=c[0]-rcx(b);dy=c[1]-rcy(b);malo=0;}else malo++;
+      b=Object.assign({},b,{n,x:b.x+dx,y:b.y+dy,sc:.35});v=[.5*v[0]+.5*dx/h,.5*v[1]+.5*dy/h];ant=cur;na=n;E.P.push(b);ult=vis(b);if(ult<.02||malo>=3)break;}
+    E.cruza=ult<.5&&E.P.length>0;
+    /* lo que falta para que salga completa, al paso que iba */
+    if(E.cruza){const V=Math.hypot(v[0],v[1]);if(V>.0012*Math.max(dw,dh)){for(let i=0;i<60&&!lejos(b);i++){b=Object.assign({},b,{n:b.n+2*s,x:b.x+2*v[0],y:b.y+2*v[1]});E.P.push(b);}}else E.cruza=false;}
+    if(s<0)E.P.reverse();}}
+/* el camino completo, con lo que se siguió por imagen en las puntas, y los cuadros donde cuenta como vista */
+function caminoDe(q,fps){if(q.S)return q.S;const [a,b]=q.ex||[];return q.S=suavePista([...(a?a.P:[]),...q.P,...(b?b.P:[])],fps);}
+const vistaDe=q=>{const [a,b]=q.ex||[];return [...(a&&a.cruza?a.P:[]),...q.P,...(b&&b.cruza?b.P:[])];};
+/* todo junto: {T: personas, sel: los protagonistas, ns}. o.quien(T): cuáles buscar de cerca (si no, los protagonistas). Se guarda con la toma */
+async function rostrosDeToma(t,o){o=o||{};if(!t||t.src!=='prores'||t.lista||(t.N||1)<2||S.track||S.render)return null;const rg=rango(),fps=gfFps(t),paso=Math.max(1,Math.round(Math.max(fps/12,rg.n/150)));
+  const sirve=g=>g&&g.v===ROS.v&&g.ini<=rg.ini&&g.fin>=rg.fin&&g.paso<=paso&&g.dw>0;let R=sirve(t.ros)?t.ros:null;if(!R){const g=await IDB.get('mapas',rosKey(t));if(sirve(g))R=g;}
+  const f=S.fr,rot=t.rot||0,up=rot===90||rot===270,dw=up?f.h:f.w,dh=up?f.w:f.h;if(R&&R.dw!==dw){const k=dw/R.dw;for(const q of R.T)for(const b of [...q.P,...(q.ex||[]).flatMap(e=>e.P)])for(const z of ['x','y','w','h'])b[z]*=k;for(const q of R.T)delete q.S;R.dw=dw;R.dh=dh;}   // otra resolución de trabajo: las mismas cajas
+  let cara=null,cambio=false;const tk={i:0,n:1,stop:false,kind:'caras'},di=x=>{if(o.fase)o.fase(x);};
+  try{if(!R){di('Buscando los rostros de la toma');cara=await abreCaras();const ns=[];for(let n=rg.ini;n<rg.fin;n+=paso)ns.push(n);ns.push(rg.fin);tk.n=ns.length;S.track=tk;const D=new Map();
+      for(const n of ns){if(tk.stop)return null;D.set(n,(await cara.ve(planesOf(await t.raw(n)))).filter(b=>b.w>=.011*cara.LD));tk.i++;if(tk.i%4===0){di('Buscando los rostros de la toma: '+tk.i+' de '+ns.length+' cuadros');await sleep(0);}}
+      const T=unePersonas(ns,D,fps);R={v:ROS.v,ini:rg.ini,fin:rg.fin,paso,ns,dw,dh,T,sel:protagonistas(T,ns,dw,dh,fps)};cambio=true;}
+    const falta=(o.quien?o.quien(R.T):R.sel.map(i=>R.T[i])).filter(q=>q&&!q.cerca);
+    if(falta.length){let n=0;for(const q of falta)n+=R.ns.length-q.P.length;S.track=tk;tk.i=0;tk.n=Math.max(1,n);di('Siguiendo el rostro en toda la toma');if(n&&!cara)cara=await abreCaras();
+      for(const q of falta){if(n)await deCerca(q,R.T,R.ns,cara,t,fps,()=>{tk.i=Math.min(tk.n,tk.i+1);if(tk.i%4===0)di('Siguiendo el rostro en toda la toma: '+tk.i+' de '+tk.n);});if(tk.stop)return null;await sigueFuera(q,R.ns,cara||{dw,dh,LD:Math.max(dw,dh)},t,fps);if(tk.stop)return null;q.cerca=true;}cambio=true;
+      /* dos pedazos que resultaron la misma persona: se queda el más largo, para no darle su luz dos veces */
+      const mismo=(a,b)=>{let c=0,k=0;for(const z of b.P){const y=a.P.find(y=>y.n===z.n);if(y){c++;if(rosIou(y,z)>.3)k++;}}return c>0&&k>.5*c&&c>.3*b.P.length;};
+      R.sel=R.sel.filter((i,j)=>!R.sel.some((h,g)=>g!==j&&(R.T[h].P.length>R.T[i].P.length||(R.T[h].P.length===R.T[i].P.length&&g<j))&&mismo(R.T[h],R.T[i])));}
+    t.ros=R;if(cambio)await IDB.put('mapas',rosKey(t),R);return R;}
+  finally{if(cara)cara.cierra();if(S.track===tk)S.track=null;}}
+/* la persona k en el cuadro que se ve, como la da el detector (en el cuadro estabilizado, si lo está), o null si ahí no se ve */
+function rostroEn(R,k,n){const q=R.T[k],fps=gfFps(S.take);return pistaLejos(q.P,n,fps)>ROS.quieto+1e-6?null:Object.assign(cajaEstab(Object.assign({sc:1},pistaAt(caminoDe(q,fps),n)),n),{tr:k});}
+const rosElipse=b=>({cx:rcx(b),cy:rcy(b),rx:b.w*.62,ry:b.h*.66});
+/* el camino de la persona, a la capa c: dónde va y de qué tamaño (kf) y, si en algún tramo no se le ve la cara, cuánta de su luz queda (pres). rel: el lugar y el
+   tamaño que ya tenía la capa sobre la cara, en anchos de cara */
+function rostroACapa(R,k,c,rel){const q=R.T[k],fps=gfFps(S.take),P=caminoDe(q,fps),V=vistaDe(q),g=P.map(b=>{const z=cajaEstab(b,b.n);return elipseM(rel?{cx:rcx(z)+rel.dx*z.w,cy:rcy(z)+rel.dy*z.w,rx:rel.kx*z.w,ry:rel.ky*z.w}:rosElipse(z));}),ns=P.map(b=>b.n),i0=0;
+  if(P.length>1){const a=rdpKeep(ns,g.map(z=>z.c),i0,.3),b=rdpKeep(ns,g.map(z=>z.r),i0,.35);c.kf=ns.map((n,i)=>a[i]||b[i]?{n,c:g[i].c,r:g[i].r}:null).filter(Boolean);}else{c.c=g[0].c;c.r=g[0].r;delete c.kf;}
+  const m=[];for(let n=R.ini;n<=R.fin;n++){const v=n<V[0].n&&q.ex&&q.ex[0].cruza||n>V[V.length-1].n&&q.ex&&q.ex[1].cruza?1:pistaVe(V,n,fps);m.push(v>.97?1:v<.03?0:v);}delete c.pres;if(m.some(v=>v<.98)){const ks=m.map((_,i)=>R.ini+i),kp=rdpKeep(ks,m.map(v=>[v*30,0]),0,.6);c.pres=ks.map((n,i)=>kp[i]?{n,k:+m[i].toFixed(3)}:null).filter(Boolean);}
+  Object.assign(c,pickG(c,geom(c)));return c;}
 async function buscarCaras(){const t=S.take,f=S.fr,R=S.rec;if(!t||t.src!=='prores'||S.track||S.render||S.busy)return;await stopPlay();
   const up=f.rot===90||f.rot===270;S.busy=true;toast('Buscando caras…');
-  try{const caras=(await detectaCaras()).slice(0,4);
+  try{const n0=S.n,fps=gfFps(t),dice=x=>{const e=$('#tk-txt'),b=$('#tk-bar');if(e)e.textContent=x;else buildPanel();if(b&&S.track)b.style.width=(S.track.i/Math.max(S.track.n,1)*100).toFixed(1)+'%';};let RT=null,ks=[],caras=[];
+    if(t.N>1&&!t.lista){const LD=Math.max(f.w,f.h),aqui=T=>T.filter(q=>pistaLejos(q.P,n0,fps)<=ROS.quieto&&pistaAt(q.P,n0).w>=ROS.minima*LD).sort((a,b)=>pistaAt(b.P,n0).w-pistaAt(a.P,n0).w).slice(0,4);
+      RT=await rostrosDeToma(t,{quien:aqui,fase:dice});if(!RT)return;ks=aqui(RT.T).map(q=>RT.T.indexOf(q));caras=ks.map(k=>rostroEn(RT,k,n0));}
+    else caras=(await detectaCaras()).slice(0,4);
     if(!caras.length){toast('No encontré caras en este cuadro');return;}
     const libres=24-R.capas.filter(q=>q.t!=='forma').length;if(libres<=0){toast('Caben hasta 24 capas por cuadro');return;}
-    const nuevas=[];caras.slice(0,libres).forEach((q,i)=>{const cx=q.x+q.w/2,cy=q.y+q.h/2,[sx,sy]=d2s(cx,cy),ww=q.w*0.62,hh=q.h*0.66,[rw,rh]=up?[hh,ww]:[ww,hh];
-      nuevas.push({t:'elipse',n:'Cara '+(i+1),c:[Math.round((sx*f.mw/f.w-0.5)*10)/10,Math.round((sy*f.mh/f.h-0.5)*10)/10],r:[Math.max(4,Math.round(rw*f.mw/f.w)),Math.max(4,Math.round(rh*f.mh/f.h))],s:0.3,pluma:0.8});});
+    const nuevas=caras.slice(0,libres).map((q,i)=>{const g=elipseM(rosElipse(q)),c={t:'elipse',n:'Cara '+(i+1),c:g.c,r:g.r,s:0.3,pluma:0.8};if(RT)rostroACapa(RT,ks[i],c);return c;});
     for(const c of nuevas)R.capas.push(c);S.sel=R.capas.length-1;touch('mask');commit();buildPanel();
-    toast(nuevas.length===1?'Una cara: la elipse la va a seguir':nuevas.length+' caras: las elipses las van a seguir');
-    S.busy=false;if(t.N>1)await seguirVarias(nuevas);}
+    toast(nuevas.length===1?'Una cara: su luz la sigue en toda la toma':nuevas.length+' caras: la luz sigue a cada una en toda la toma');}
   catch(e){console.error(e);const m=String(e&&e.message||e);toast(/modelo-http/.test(m)?'No se pudo bajar el detector de caras; revisa la conexión':'No se pudieron buscar caras: '+m.slice(0,80));}
   finally{S.busy=false;buildPanel();}}
 /* ── Proponer zonas en el aparato, sin Claude ni internet: el método de zonas de las recetas a mano de la mesa. Primero qué es cada
@@ -3431,7 +3590,7 @@ function planear(Rj,CL,prof,caras,srcM,fijo,sol){const o=PLAN_O,{N,Gw,Gh,dw,dh,c
       if(k<0){let b=-1,bn=0;comps.forEach((c,j)=>{if(c.n>bn){bn=c.n;b=j;}});k=b;}for(const i of comps[k].cel)luz[i]=1;}}
   const luzD=new Uint8Array(N);for(let i=0;i<N;i++){if(dist(i)<0.1*LD){luzD[i]=1;continue;}const x=i%Gw,y=(i-x)/Gw;for(let dy=-2;dy<=2&&!luzD[i];dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<Gw&&Y<Gh&&luz[at(X,Y)]){luzD[i]=1;break;}}}
   /* 2) el protagonista sube */
-  const faces=caras.map((b,i)=>({n:'Rostro'+(caras.length>1?' '+(i+1):''),b,cx:b.x+b.w/2,cy:b.y+b.h/2,rx:b.w*0.62,ry:b.h*0.66,pl:0.8,s:0.12}));
+  const faces=caras.map((b,i)=>({n:b.nom||'Rostro'+(caras.length>1?' '+(i+1):''),b,cx:b.x+b.w/2,cy:b.y+b.h/2,rx:b.w*0.62,ry:b.h*0.66,pl:0.8,s:0.12}));
   const heroe=new Uint8Array(N);for(let i=0;i<N;i++)if(caras.some(b=>enCaja(i,b,-0.15)))heroe[i]=1;
   const sube=[],mk=W=>Float32Array.from(W,p=>sstJ((p-0.3)/0.4));
   if((tipo==='personas'||tipo==='rostro')&&per&&per.fr>0.015){for(let i=0;i<N;i++)if(CL.persona[i]>0.5)heroe[i]=1;
@@ -3595,10 +3754,13 @@ function iaPone(R,clave,firma,esDef,poner){R.ia=R.ia||{};if(!(esDef()||R.ia[clav
 /* Las partes escogidas quedan como mapas que siguen la toma (uno por parte): en cada cuadro guardado cada parche busca su grupo y la máscara se
    ajusta a las orillas de ese cuadro. sel: [{id, nombre, h: grupos}] -> mapas listos para la mesa */
 const esParte=m=>!!(m&&m.grupo==='partes'),parteKey=t=>'partes:'+(t.lista?'lista:'+t.id:(t.toma||t.id))+':'+(t.N||1)+':';
-async function mapasDePartes(t,C,sel,onp,op){const m=await rasMeta(t);if(!m||!sel.length)return [];const {K,gw,gh,w,h,rot}=m,giro=rot===90||rot===270,tw=giro?h:w,th=giro?w:h,n=gw*gh,E_=PARTES.NF+3,G=PARTES.K,cols=Math.max(1,Math.min(32,Math.floor(4096/tw))),AW=cols*tw,AH=Math.ceil(K/cols)*th,T=[],gs=[];
-  for(let j=0;j<K;j++){const x=await rasCuadro(t,j);if(!x)return [];const ya=op&&op.P&&op.P[j],P=ya?deU8(ya):pertenecePartes(vectoresPartes(limpiaRasgos(x.f,PCA_ESC,x.c,gh,gw),zonaParche(x.z4,gw,gh),gh,gw),C,E_,G,x.c,gh,gw),S_=new Float32Array(sel.length*n);if(op&&op.P&&!ya)op.P[j]=aU8(P);
-    sel.forEach((s,i)=>{for(const g of s.h)for(let p=0;p<n;p++)S_[i*n+p]+=P[g*n+p];});T.push(conFilo(S_,sel.length,gw,gh,x.v,w,h,Math.max(w,h)).T.map(a=>aGuardado(a,w,h,rot).a));gs.push(grisV(x.v));onp&&onp(j+1,K);if(op&&op.para?op.para():S.propStop)return [];await sleep(0);}
-  const f0=t.flujo,fl=t.lista||K<2||OPT.sinflujo?null:f0&&f0.n===K&&f0.paso===m.paso&&f0.ini===m.ini?f0:await flujoDeCuadros(gs,w,h,rot);if(fl){const T0=T.slice();for(let k=0;k<K;k++)T[k]=suaveMov(T0,k,fl,tw,th);}
+async function mapasDePartes(t,C,sel,onp,op){const m=await rasMeta(t);if(!m||!sel.length)return [];const fl=await flujoListo(t,m),ref=op&&op.ref,alto=()=>op&&op.para?op.para():S.propStop;if(alto())return [];const {K,gw,gh,w,h,rot}=m,giro=rot===90||rot===270,tw=giro?h:w,th=giro?w:h,n=gw*gh,E_=PARTES.NF+3,G=PARTES.K,cols=Math.max(1,Math.min(32,Math.floor(4096/tw))),AW=cols*tw,AH=Math.ceil(K/cols)*th,T=[],SG=[],vs=[];
+  for(let j=0;j<K;j++){const x=await rasCuadro(t,j);if(!x)return [];const ya=op&&op.P&&op.P[j],P=ya?deU8(ya):pertenecePartes(vectoresPartes(limpiaRasgos(x.f,PCA_ESC,x.c,gh,gw),zonaParche(x.z4,gw,gh),gh,gw,lugares(fl,m,ref,j)),C,E_,G,x.c,gh,gw),S_=new Float32Array(sel.length*n);if(op&&op.P&&!ya)op.P[j]=aU8(P);
+    sel.forEach((s,i)=>{for(const g of s.h)for(let p=0;p<n;p++)S_[i*n+p]+=P[g*n+p];});SG.push(S_);vs.push(x.v);onp&&onp(j+1,K);if(alto())return [];await sleep(0);}
+  /* primero, quién es de quién a lo largo de la toma (por parche); luego la orilla, con la imagen de cada cuadro */
+  if(fl){const gW=giro?gh:gw,gH=giro?gw:gh,nc=sel.length,X=await votos(SG.map(q=>{const o=new Float32Array(nc*n);for(let i=0;i<nc;i++)o.set(aGuardado(q.subarray(i*n,(i+1)*n),gw,gh,rot).a,i*n);return o;}),nc,fl,gW,gH,m.paso/gfFps(t),alto,await semejaLista(t,m,fl));if(!X)return [];for(let k=0;k<K;k++)for(let i=0;i<nc;i++)SG[k].set(aDerecho(X[k].subarray(i*n,(i+1)*n),gW,gH,rot,1,1).a,i*n);}
+  for(let k=0;k<K;k++){T.push(conFilo(SG[k],sel.length,gw,gh,vs[k],w,h,Math.max(w,h)).T.map(a=>aGuardado(a,w,h,rot).a));if(k%6===5)await sleep(0);}
+  if(fl){const T0=T.slice();for(let k=0;k<K;k++)T[k]=suaveMov(T0,k,fl,tw,th);}
   return sel.map((s,i)=>{const d=new Uint8Array(AW*AH);for(let k=0;k<K;k++){const ox=(k%cols)*tw,oy=Math.floor(k/cols)*th,a=T[k][i],b=T[Math.max(k-1,0)][i],c=T[Math.min(k+1,K-1)][i],mid=k>0&&k<K-1&&!t.lista&&!fl;
       for(let y=0;y<th;y++)for(let x=0;x<tw;x++){const q=y*tw+x,v=mid?(b[q]+2*a[q]+c[q])/4:a[q];d[(oy+y)*AW+ox+x]=Math.round(255*Math.min(1,Math.max(0,v)));}}
     return {id:s.id,nombre:s.nombre,grupo:'partes',w:tw,h:th,cols,n:K,paso:m.paso,ini:m.ini,data:d,aw:AW,ah:AH,modelo:'Pintor'};});}
@@ -3667,6 +3829,12 @@ function ajusta7(Q,N,iR,sigue,fijas){const C=P7.costo,A=candidatas7(Q,N),nT=Q.re
     for(let v=0;v<6;v++){const f=b.map((x,i)=>i>0&&Math.abs(x)>P7.smax);if(!f.some(Boolean))break;const t=b.map((x,i)=>f[i]?Math.sign(x)*P7.smax:0),li=b.map((_,i)=>i).filter(i=>!f[i]),x=resuelve7(li.map(i=>li.map(j=>G[i][j])),li.map(i=>h[i]-t.reduce((s,q,j)=>s+(f[j]?G[i][j]*q:0),0)));const b2=t.slice();li.forEach((i,j)=>b2[i]=x[j]);b=b2;}return b;};
   let b=resuelve(sel);const Z=sel.filter((a,i)=>i===0||Math.abs(b[i])>=P7.chico);b=resuelve(Z);const P=new Float32Array(nT);Z.forEach((a,i)=>{for(let j=0;j<nT;j++)P[j]+=a.v[j]*b[i];});let e2=0;for(let j=0;j<nT;j++)e2+=(ys[j]-P[j])**2;
   return {ev:b[0],capas:Z.slice(1).map((a,i)=>({k:a.k,s:b[i+1],M:a.M,E:a.E||null})),r2:1-e2/base,P:Q.map((q,j)=>{const o=new Float32Array(q.n);for(let i=0;i<q.n;i++)o[i]=P[of[j]+i]/sw[of[j]+i];return o;})};}
+/* el camino de una elipse que siguió la imagen, anclado a donde el modelo vuelve a ver la misma cosa en cada cuadro leído (guia): si se separan de más, manda
+   el modelo ahí y la imagen solo pone el movimiento de en medio. Con la máscara de la cosa basta un tercio del radio; por parecido, un radio entero (casi
+   siempre es que la imagen se fue con lo de atrás). El tamaño, el que el modelo ve en cada uno */
+function anclaPista(c){const dud=c.dud,G=c.guia&&c.guia.g,tope=c.guia&&c.guia.tope;delete c.guia;delete c.dud;if(!G||G.length<2||(tope>=1&&!dud))return 0;/* por parecido, solo si la imagen se perdió */const at=n=>c.kf&&c.kf.length?kfAt(c.kf,n):c,df=G.map(g=>{const p=at(g.n);return {n:g.n,x:g.c[0]-p.c[0],y:g.c[1]-p.c[1],r:g.r};}),lejos=Math.max(...df.map((d,i)=>Math.hypot(d.x,d.y)/Math.min(...G[i].r)));
+  if(OPT.verguia||OPT.p7debug)c.sep=+lejos.toFixed(2);if(OPT.verguia)(window.__guias=window.__guias||[]).push({n:c.n,sep:c.sep,guia:G,antes:(c.kf||[]).map(k=>({n:k.n,c:k.c,r:k.r})),get despues(){return c.kf;}});if(lejos<tope)return lejos;const D=n=>{if(n<=df[0].n)return df[0];const L=df[df.length-1];if(n>=L.n)return L;let j=1;while(df[j].n<n)j++;const a=df[j-1],b=df[j],t=sstJ((n-a.n)/(b.n-a.n));return {x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),r:[lerp(a.r[0],b.r[0],t),lerp(a.r[1],b.r[1],t)]};};
+  const ns=[...new Set((c.kf||[]).map(k=>k.n).concat(G.map(g=>g.n)))].sort((a,b)=>a-b),r1=v=>Math.round(v*10)/10;c.kf=ns.map(n=>{const p=at(n),d=D(n);return {n,c:[r1(p.c[0]+d.x),r1(p.c[1]+d.y)],r:d.r.map(r1)};});Object.assign(c,pickG(c,geom(c)));return lejos;}
 /* las 150 categorías de ADE20K en español, para ponerle nombre a las partes */
 const ADE_ES=["pared","edificio","cielo","piso","árbol","techo","calle","cama","ventana","pasto","mueble","banqueta","persona","tierra","puerta","mesa","montaña","planta","cortina","silla","coche","agua","cuadro","sofá","repisa","casa","mar","espejo","tapete","campo","sillón","asiento","cerca","escritorio","roca","ropero","lámpara","tina","barandal","cojín","base","caja","columna","letrero","cómoda","mostrador","arena","lavabo","rascacielos","chimenea","refrigerador","gradas","camino","escaleras","pista","vitrina","mesa de billar","almohada","puerta de malla","escalera","río","puente","librero","persiana","mesa de centro","excusado","flor","libro","cerro","banca","cubierta","estufa","palmera","isla de cocina","computadora","silla giratoria","lancha","barra","maquinita","cobertizo","autobús","toalla","luz","camión","torre","candil","toldo","farol","caseta","televisión","avión","brecha","ropa","poste","terreno","pasamanos","escalera eléctrica","taburete","botella","bufé","póster","escenario","camioneta","barco","fuente","banda","marquesina","lavadora","juguete","alberca","banco","barril","canasta","cascada","carpa","bolsa","moto","cuna","horno","pelota","comida","escalón","tanque","marca","microondas","olla","animal","bicicleta","lago","lavavajillas","pantalla","cobija","escultura","campana","arbotante","florero","semáforo","charola","bote de basura","ventilador","muelle","monitor viejo","plato","monitor","tablero","regadera","radiador","vaso","reloj","bandera"];
 const ADE_PESA={12:2.5,20:2,80:2,83:2,102:2,103:2,116:2,126:2,127:2};
@@ -3680,8 +3848,8 @@ function sigue7(e,A,B,dw,dh){if(A===B)return Object.assign({},e);const {q:F,gw,g
   const kx=Math.max(1,Math.floor(e.rx/px)),ky=Math.max(1,Math.floor(e.ry/py)),LD=Math.max(dw,dh);let best=-Infinity,bx=0,by=0;const S_=(x,y)=>{let a=0,w=0;for(let j=-ky;j<=ky;j++)for(let i=-kx;i<=kx;i++){if(Math.hypot(i/Math.max(e.rx/px,.8),j/Math.max(e.ry/py,.8))>1.05)continue;const X=clamp(x+i,0,gw-1),Y=clamp(y+j,0,gh-1);a+=s[Y*gw+X];w++;}return a/w-0.6*(Math.hypot((x+.5)*px-e.cx,(y+.5)*py-e.cy)/LD)**2;};
   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const q=S_(x,y);if(q>best){best=q;bx=x;by=y;}}const jx=clamp(Math.floor(e.cx/px),0,gw-1),jy=clamp(Math.floor(e.cy/py),0,gh-1);if(best-S_(jx,jy)<.04||Math.hypot(bx-jx,by-jy)<1.5)return Object.assign({},e);return Object.assign({},e,{cx:e.cx+(bx-jx)*px,cy:e.cy+(by-jy)*py});}
 /* nombres de las capas; el protagonista es, de lo que sube, donde el modelo espera que se junte la mirada */
-function nombra7(R,N,Q,xs,Ms,iR){const q=Q[iR],n=[],cen=m=>{let s=0,a=0,b=0;for(let i=0;i<q.n;i++){const x=i%q.Gw;s+=m[i];a+=m[i]*(x+.5)/q.Gw;b+=m[i]*((i-x)/q.Gw+.5)/q.Gh;}s=Math.max(s,1e-6);return [a/s,b/s];},area=m=>{let c=0;for(const v of m)if(v>.5)c++;return c/m.length;};let pro=-1,bp=0;
-  R.capas.forEach((c,i)=>{if(!(c.s>0)||!['elipse','parte','mapa'].includes(c.k[0]))return;const m=c.M[iR],a=area(m);if(!(a>0&&a<.3))return;let s=0,w=0;for(let j=0;j<q.n;j++){s+=m[j]*Math.min(q.e[j],6);w+=m[j];}const v=c.s*s/Math.max(w,1e-6);if(v>bp){bp=v;pro=i;}});
+function nombra7(R,N,Q,xs,Ms,iR,cara){const q=Q[iR],n=[],cen=m=>{let s=0,a=0,b=0;for(let i=0;i<q.n;i++){const x=i%q.Gw;s+=m[i];a+=m[i]*(x+.5)/q.Gw;b+=m[i]*((i-x)/q.Gw+.5)/q.Gh;}s=Math.max(s,1e-6);return [a/s,b/s];},area=m=>{let c=0;for(const v of m)if(v>.5)c++;return c/m.length;};let pro=-1,bp=0;
+  R.capas.forEach((c,i)=>{if(cara||!(c.s>0)||!['elipse','parte','mapa'].includes(c.k[0]))return;const m=c.M[iR],a=area(m);if(!(a>0&&a<.3))return;let s=0,w=0;for(let j=0;j<q.n;j++){s+=m[j]*Math.min(q.e[j],6);w+=m[j];}const v=c.s*s/Math.max(w,1e-6);if(v>bp){bp=v;pro=i;}});
   R.capas.forEach((c,i)=>{const k=c.k,m=c.M[iR];let t;
     if(k[0]==='vineta')t='Viñeta';else if(k[0]==='campo')t='Luz de la fuente';else if(k[0]==='rampa')t=k[1]==='y'?(k[3]?'Abajo':'Arriba'):(k[3]?'Lado derecho':'Lado izquierdo');else if(k[0]==='prof')t=k[1]>.5?'Lo cercano':'Lo lejano';
     else{let b;if(k[0]==='mapa')b=COSA_N[k[1]];else if(k[0]==='parte'){const [a,p]=nombreParte(N[k[1]].h,xs,Ms);b=p>=.18?mayus(a):'Parte';if(!(p>=.18&&area(m)>.25))b+=', '+lugar7(...cen(m));}else b=(c.s>0?'Luz, ':'Sombra, ')+lugar7(...cen(m));
@@ -3693,24 +3861,25 @@ async function propuesta7(o){const {t,L,xs,X,iR,srcs,sig,esc,fase}=o,rot=t.rot||
   fase('El modelo pintor lee la luz');
   /* el modelo lee cada cuadro ya a la exposición general que ponen las reglas (la de la receta, el balance y lo que suben) */
   const evs=L.map((q,i)=>npMed(q.Rj.D)-npMed(xs[i].z4)+o.dEv),pin=await correPintor(xs,sig,esc,null,evs);if(pin.length<xs.length)return null;fase('Separando las partes de la toma');await sleep(20);
-  const qs=xs.map(x=>({q:limpiaRasgos(x.f,PCA_ESC,x.c,x.gh,x.gw),gw:x.gw,gh:x.gh})),part=partesDeToma(xs.map(x=>({f:x.f,c:x.c,gw:x.gw,gh:x.gh,z:zonaParche(x.z4,x.gw,x.gh)})),PCA_ESC,qs.map(x=>x.q));{const m7=await rasMeta(t);if(m7)vaPon(t,m7,part,xs);}fase('Armando las capas');await sleep(20);
+  const qs=xs.map(x=>({q:limpiaRasgos(x.f,PCA_ESC,x.c,x.gh,x.gw),gw:x.gw,gh:x.gh})),part=partesDeToma(xs.map((x,i)=>({f:x.f,c:x.c,gw:x.gw,gh:x.gh,z:zonaParche(x.z4,x.gw,x.gh),pos:o.js?lugares(o.fl,o.m,o.js[iR],o.js[i]):null})),PCA_ESC,qs.map(x=>x.q));if(o.m)vaPon(t,o.m,part,xs,o.fl,o.js?o.js[iR]:null);fase('Armando las capas');await sleep(20);
   const soles=L.map(q=>{if(!q.sol)return null;const k=f.w/f.mw,p=s2d((q.sol[0]+.5)*k,(q.sol[1]+.5)*k);return [p[0]/dw,p[1]/dh];}),ds=porPartes7(pin.map(x=>x.d.map(v=>v*P7.fuerza)),part.M,part.N,xs[0].gw,xs[0].gh,soles);
   const Q=L.map((q,i)=>{const s=cuadro7(q,xs[i],ds[i],pin[i].en,part.M[i],srcs[i],q.cm,rot),p=X[i],r=p.P.map((v,j)=>v-p.D[j]);let m=0;for(const v of r)m+=v/r.length;
     /* la luz que se quiere: la del pintor y, a la mitad, la de las reglas (de dónde viene la luz, la caída a las orillas, el protagonista) */
     const g=media7(r,q.Rj.Gw,q.Rj.Gh,s.F);let mg=0;for(const v of g)mg+=v/g.length;s.y=s.y.map((v,j)=>v+m+P7.reglas*(g[j]-mg));return s;});
-  const caras=o.caras||[],fijas=caras.map((c,k)=>({s:c.s,M:Q.map((q,i)=>{const e=X[i].faces.filter(z=>z.b)[k];return e?elipM7(q,e):new Float32Array(q.n);})}));
+  const caras=o.caras||[],fijas=caras.map((c,k)=>({s:c.s,M:Q.map((q,i)=>{const e=c.tr==null?X[i].faces.filter(z=>z.b)[k]:X[i].faces.find(z=>z.b&&z.b.tr===c.tr);return e?elipM7(q,e):new Float32Array(q.n);})}));
   const R=ajusta7(Q,part.N,iR,(e,i)=>sigue7(e,qs[iR],qs[i],dw,dh),fijas);if(OPT.p7debug){const li=a=>Array.from(a);window.__p7dbg={mw:f.mw,mh:f.mh,w:f.w,h:f.h,rot:f.rot||0,iR,r2:R.r2,ev:R.ev,N:part.N,E:R.capas.filter(c=>c.E).map(c=>c.E),capas:R.capas.map(c=>({k:c.k,s:c.s})),Q:Q.map(q=>({Gw:q.Gw,Gh:q.Gh,cs:q.cs,dw:q.dw,dh:q.dh,srcM:q.srcM,D:li(q.D),CL:Object.fromEntries(Object.entries(q.CL).map(([k,v])=>[k,li(v)])),prof:q.prof?li(q.prof):null,y:li(q.y),w:li(q.w),e:li(q.e),P:q.P.map(li)}))};}
-  const {n,pro}=nombra7(R,part.N,Q,xs,part.M,iR),r1=v=>Math.round(v*10)/10,sel=[],capas=[];
+  const {n,pro}=nombra7(R,part.N,Q,xs,part.M,iR,caras.length>0),r1=v=>Math.round(v*10)/10,sel=[],capas=[];
   const corte=(eje,a,b)=>{const p=eje==='x'?[d2s(a*dw,0),d2s(b*dw,0)]:[d2s(0,a*dh),d2s(0,b*dh)],e=ex(eje),i=e==='x'?0:1;return {eje:e,u0:Math.round(p[0][i]*km-.5),u1:Math.round(p[1][i]*km-.5)};};
   R.capas.forEach((c,i)=>{const k=c.k,s=rnd(c.s,2);let q;if(k[0]==='vineta'||k[0]==='campo')q={t:k[0],s};else if(k[0]==='rampa')q=Object.assign({t:'rampa'},corte(k[1],k[2],k[3]),{s0:0,s1:s});else if(k[0]==='prof')q={t:'mapa',mapa:'profundidad',desde:k[1],hasta:k[2],s};
-    else if(k[0]==='elipse'){const g=elipseM(c.E[iR]);q={t:'elipse',c:g.c,r:g.r,pluma:c.E[iR].pl,s};if(t.lista&&c.E.length>1)q.kf=c.E.map((e,j)=>Object.assign({n:L[j].n},elipseM(e)));}
+    else if(k[0]==='elipse'){const g=elipseM(c.E[iR]);q={t:'elipse',c:g.c,r:g.r,pluma:c.E[iR].pl,s};if(c.E.length>1){const g=c.E.map((e,j)=>Object.assign({n:L[j].n},elipseM(e)));if(t.lista)q.kf=g;else q.guia={g,tope:1};}}
     else{let id='cosa-'+k[1];if(k[0]==='parte'){const y=sel.find(z=>z.i===k[1]);if(y)id=y.id;else{id='parte-'+sello+'-'+sel.length;sel.push({i:k[1],id,h:part.N[k[1]].h,nombre:n[i].replace(/^Protagonista: /,'').replace(/: (lo|lado|arriba|abajo).*$/,'')});}}
       q={t:'mapa',mapa:id,desde:.3,hasta:.7,s};if(k.length>2)q.zona=k[2]==='clave'?{t:'clave',desde:k[3],hasta:k[4]}:Object.assign({t:'lado'},corte(k[2],k[3],k[4]));}
     q.n=n[i];q.ia=true;capas.push({q,i,a:Math.abs(c.s),g:['vineta','rampa','campo'].includes(q.t)?1:0});});
   capas.sort((a,b)=>(b.i===pro)-(a.i===pro)||a.g-b.g||b.a-a.a);for(const s of sel)s.nombre=mayus(s.nombre);
   /* dónde está el protagonista: para que el color lo siga */
-  let heroe=null;if(pro>=0){const q=Q[iR],m=R.capas[pro].M[iR];let s=0,a=0,b=0,aa=0,bb=0;for(let i=0;i<q.n;i++){const x=(i%q.Gw+.5)*q.cs,y=(((i/q.Gw)|0)+.5)*q.cs;s+=m[i];a+=m[i]*x;b+=m[i]*y;aa+=m[i]*x*x;bb+=m[i]*y*y;}a/=s;b/=s;const LD=Math.max(dw,dh);heroe={n:'Protagonista',cx:a,cy:b,rx:clamp(1.7*Math.sqrt(Math.max(aa/s-a*a,0)),.05*LD,.4*LD),ry:clamp(1.7*Math.sqrt(Math.max(bb/s-b*b,0)),.05*LD,.4*LD),pl:.8};}
-  return {ev:R.ev,r2:R.r2,capas:capas.map(c=>c.q),R:capas.map(c=>({q:c.q,M:R.capas[c.i].M})),pro:pro>=0?capas[0].q:null,sel,sello,C:part.C,heroe,pin,Q};}
+  const donde=j=>{const q=Q[j],m=R.capas[pro].M[j];let s=0,a=0,b=0,aa=0,bb=0;for(let i=0;i<q.n;i++){const x=(i%q.Gw+.5)*q.cs,y=(((i/q.Gw)|0)+.5)*q.cs;s+=m[i];a+=m[i]*x;b+=m[i]*y;aa+=m[i]*x*x;bb+=m[i]*y*y;}if(!(s>1e-3*q.n))return null;a/=s;b/=s;const LD=Math.max(dw,dh);return {n:'Protagonista',cx:a,cy:b,rx:clamp(1.7*Math.sqrt(Math.max(aa/s-a*a,0)),.05*LD,.4*LD),ry:clamp(1.7*Math.sqrt(Math.max(bb/s-b*b,0)),.05*LD,.4*LD),pl:.8};};let heroe=pro>=0?donde(iR):null;
+  if(heroe&&Q.length>1)heroe.guia=Q.map((_,j)=>{const e=donde(j);return e&&Object.assign({n:L[j].n},elipseM(e));}).filter(Boolean);
+  return {ev:R.ev,r2:R.r2,capas:capas.map(c=>c.q),R:capas.map(c=>({q:c.q,M:R.capas[c.i].M})),pro:pro>=0?capas[0].q:null,sel,sello,C:part.C,ref:o.js?o.js[iR]:null,heroe,pin,Q};}
 /* ── Proponer en toda la toma: el plan se lee en varios cuadros del trim (el actual y otros repartidos), se junta con medianas (una sola
    exposición general para la toma, cada elemento con su fuerza mediana), las elipses siguen la toma (los rostros con el seguimiento de la
    mesa; la luz, las orillas y lo que brilla al centro con claves en los cuadros leídos) y al final todo se mide otra vez con el motor:
@@ -3719,16 +3888,20 @@ async function irA(n){const t=S.take;if(!t)return;n=allowed(t,n);if(S.n!==n||see
 function cuadrosMuestra(t,k,n0){const rg=rango();let ns;if(t.lista){ns=t.lista.filter(n=>n>=rg.ini&&n<=rg.fin);if(!ns.length)ns=t.lista.slice();}
   else{ns=[];for(let i=0;i<k;i++)ns.push(allowed(t,Math.round(rg.ini+(rg.fin-rg.ini)*(k===1?0.5:0.08+0.84*i/(k-1)))));}
   if(n0!=null&&n0>=rg.ini&&n0<=rg.fin)ns.push(allowed(t,n0));return [...new Set(ns)].sort((a,b)=>a-b);}
-async function leerCuadro(n,conCaras){await irA(n);const Rj=planRejilla(4),CL={};
+async function leerCuadro(n,conCaras,RT){await irA(n);const Rj=planRejilla(4),CL={};
   for(const m of S.mapas||[])if(esCosa(m)&&E.hasMap(m.id)){const g=planMapa(m.id,Rj);if(g)CL[m.clase||m.id.replace(/^cosa-/,'')]=g;}
   const prof=E.hasMap('profundidad')?planMapa('profundidad',Rj):null;let caras=[];
-  if(conCaras){S.busy=true;try{caras=(await detectaCaras()).slice(0,2);}catch(e){console.warn('caras',e);}finally{S.busy=false;}}
+  if(RT)caras=RT.sel.map((k,i)=>{const b=rostroEn(RT,k,S.n);return b&&Object.assign(b,{nom:'Rostro'+(RT.sel.length>1?' '+(i+1):'')});}).filter(Boolean);
+  else if(conCaras){S.busy=true;try{caras=(await detectaCaras()).slice(0,2);}catch(e){console.warn('caras',e);}finally{S.busy=false;}}
   const f=S.fr,g=guideOf(f),gn=totalGain(S.rec.luz);
   return {n:S.n,Rj,CL,prof,caras,cm:E.warpCm(),sol:solCompacto(g,f.mw,f.mh,gn),ys:yStats(g,f.mw,f.mh,gn)};}
 /* juntar los planes de los cuadros leídos en uno para toda la toma */
 function juntarPlan(X,ns,n0){const k=X.length,iR=Math.max(0,ns.indexOf(n0)),xr=X[iR],med=a=>npMed(a);
   const out={tipo:xr.tipo,dEv:xr.dEv,CAMPO:xr.CAMPO,claroscuro:xr.claroscuro,fuenteCuadro:xr.fuenteCuadro,prota:xr.prota,faces:xr.faces.filter(q=>q.b).map(q=>Object.assign({},q)),sube:[],els:[],cerca:null,VIN:0,BOR:0,rampa:null,abajo:null,claro:null,elipses:[],nLeidos:k};
-  if(out.faces.length){const ss=X.map(x=>x.faces.find(q=>q.b)).filter(Boolean).map(q=>q.s);if(ss.length)out.faces.forEach(q=>q.s=roundH(clamp(med(ss),0.05,PLAN_O.cara_max),2));}
+  /* los que se siguieron en toda la toma: cada persona con su fuerza (la mediana de donde se ve), aunque no se vea en el cuadro de referencia */
+  const por_=new Map();X.forEach((x,i)=>{for(const q of x.faces)if(q.b&&q.b.tr!=null){if(!por_.has(q.b.tr))por_.set(q.b.tr,[]);por_.get(q.b.tr).push([i,q]);}});
+  if(por_.size){out.tipo='rostro';out.faces=[...por_].sort((a,b)=>a[1][0][1].n<b[1][0][1].n?-1:1).map(([tr,v])=>Object.assign({},v.reduce((m,z)=>Math.abs(z[0]-iR)<Math.abs(m[0]-iR)?z:m)[1],{tr,s:roundH(clamp(med(v.map(z=>z[1].s)),0.05,PLAN_O.cara_max),2)}));}
+  else if(out.faces.length){const ss=X.map(x=>x.faces.find(q=>q.b)).filter(Boolean).map(q=>q.s);if(ss.length)out.faces.forEach(q=>q.s=roundH(clamp(med(ss),0.05,PLAN_O.cara_max),2));}
   {const ss=X.map(x=>x.sube[0]).filter(Boolean);if(ss.length>=Math.ceil(k*0.4))out.sube=[Object.assign({},ss[0],{s:roundH(med(ss.map(e=>e.s)),2)})];}
   const cls=[];for(const x of X)for(const e of x.els)if(!cls.includes(e.c))cls.push(e.c);
   for(const c of cls){const es=X.map(x=>x.els.find(e=>e.c===c)).filter(Boolean),s=roundH(med(es.map(e=>e.s))*20,0)/20;if(Math.abs(s)>=0.15)out.els.push(Object.assign({},es[0],{s,quem:es.some(e=>e.quem)}));}
@@ -3775,20 +3948,22 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     if(M7){const rg=rango(),nj=j=>t.lista?t.lista[j]:M7.ini+j*M7.paso,ok=[];for(let j=0;j<M7.K;j++)if(t.lista||(nj(j)>=rg.ini&&nj(j)<=rg.fin))ok.push(j);
       if(ok.length){const k=Math.min(ok.length,OPT.plancuadros||(ok.length>=12?7:5)),e=new Set();for(let i=0;i<k;i++)e.add(ok[Math.round((ok.length-1)*(k===1?0.5:0.08+0.84*i/(k-1)))]);let b=ok[0];for(const j of ok)if(Math.abs(nj(j)-n0)<Math.abs(nj(b)-n0))b=j;e.add(b);js=[...e].sort((a,b)=>a-b);n0=nj(b);ns=js.map(nj);}}
     if(!ns)ns=cuadrosMuestra(t,OPT.plancuadros||(!t.lista&&(t.N||1)>=96?7:5),n0);
-    for(const n of ns){if(S.propStop)break;fase('Leyendo la toma: cuadro '+n+' ('+(L.length+1)+' de '+ns.length+')');L.push(await leerCuadro(n,pr&&!OPT.sincaras));}
+    /* quién sale en la toma y por dónde va, en toda la toma: la propuesta no depende del cuadro donde se corra */
+    let RT=null;if(pr&&!OPT.sincaras&&!t.lista&&t.N>1){try{RT=await rostrosDeToma(t,{fase});}catch(e){console.warn('caras',e);}if(S.propStop)return false;}
+    for(const n of ns){if(S.propStop)break;fase('Leyendo la toma: cuadro '+n+' ('+(L.length+1)+' de '+ns.length+')');L.push(await leerCuadro(n,pr&&!OPT.sincaras,RT));}
     await irA(n0);if(S.propStop||!L.length)return false;
     /* si hay un sol compacto (y la fuente no se movió a mano), la fuente es él, en cada cuadro leído */
     const kmS=S.fr.w/S.fr.mw,solD=q=>q.sol?s2d((q.sol[0]+.5)*kmS,(q.sol[1]+.5)*kmS):null,srcF=q=>(!R.luz.fuenteMano&&q.sol)?q.sol:R.luz.fuente;
     {const q0=L[Math.max(0,L.map(q=>q.n).indexOf(n0))];if(q0&&q0.sol&&!R.luz.fuenteMano)R.luz.fuente=q0.sol.map(v=>+v.toFixed(1));}
     const nsL=L.map(q=>q.n),X1=L.map(q=>planear(q.Rj,q.CL,q.prof,q.caras,srcF(q),null,solD(q))),iR=Math.max(0,nsL.indexOf(n0)),xr=X1[iR];
-    const dvs=(xr.tipo==='rostro'?X1.filter(x=>x.tipo==='rostro'):X1).map(x=>x.dEv),dEv=roundH(npMed(dvs)*10,0)/10;
+    const conR=xr.tipo==='rostro'||!!RT&&X1.some(x=>x.tipo==='rostro'),dvs=(conR?X1.filter(x=>x.tipo==='rostro'):X1).map(x=>x.dEv),dEv=roundH(npMed(dvs)*10,0)/10;
     const X=L.map(q=>planear(q.Rj,q.CL,q.prof,q.caras,srcF(q),{dEv},solD(q))),J=juntarPlan(X,nsL,n0),CL=L[iR].CL,{dw,dh}=L[iR].Rj,km=S.fr.w/S.fr.mw;
     const XE=()=>L.map((q,i)=>planExtras(q.ys,ev0+dEv,X[i].tipo,X[i].P,q.sol,X[i]));
     /* el modelo pintor: cuánta luz en cada parte, y las capas que lo explican; si no se puede, las reglas de siempre */
     let P7_=null,sin7='';if(js){const xs=[];for(const j of js)xs.push(await rasCuadro(t,j));
-      if(xs.every(Boolean)&&js.length===L.length)try{P7_=await propuesta7({t,L,xs,X,iR,dEv,srcs:L.map(srcF),sig:R.ia&&R.ia.sig||P7.sig,esc:R.ia&&R.ia.esc||0,caras:J.faces.filter(q=>q.b),fase});}catch(e){console.error('pintor',e);iaFallo('pintor',e);sin7='El modelo pintor no pudo correr aquí: propuse con las reglas de siempre.';}
+      if(xs.every(Boolean)&&js.length===L.length)try{const m7=await rasMeta(t),fl7=await flujoListo(t,m7);P7_=await propuesta7({t,js,m:m7,fl:fl7,L,xs,X,iR,dEv,srcs:L.map(srcF),sig:R.ia&&R.ia.sig||P7.sig,esc:R.ia&&R.ia.esc||0,caras:J.faces.filter(q=>q.b),fase});}catch(e){console.error('pintor',e);iaFallo('pintor',e);sin7='El modelo pintor no pudo correr aquí: propuse con las reglas de siempre.';}
       if(S.propStop)return false;}
-    let dEvT=dEv;if(P7_){dEvT=roundH((dEv+P7_.ev)*10,0)/10;if(P7_.sel.length){const ms=await mapasDePartes(t,P7_.C,P7_.sel,(k,K)=>fase('Haciendo la máscara de cada parte: cuadro '+k+' de '+K));if(ms.length<P7_.sel.length)return false;
+    let dEvT=dEv;if(P7_){dEvT=roundH((dEv+P7_.ev)*10,0)/10;if(P7_.sel.length){const ms=await mapasDePartes(t,P7_.C,P7_.sel,(k,K)=>fase('Haciendo la máscara de cada parte: cuadro '+k+' de '+K),{ref:P7_.ref});if(ms.length<P7_.sel.length)return false;
         const usa=new Set(R.capas.filter(c=>c.t==='mapa').map(c=>c.mapa));t.mapas=(t.mapas||[]).filter(q=>!esParte(q)||usa.has(q.id)).concat(ms);await partesGuarda(t,P7_.sello,ms);await loadMaps(t);E.dirty('all');}await irA(n0);}
     /* las capas */
     const capas=[],el2=q=>({t:'elipse',nombre:q.n,cx:q.cx,cy:q.cy,rx:q.rx,ry:q.ry,pluma:q.pl,s:+(+q.s).toFixed(2)});
@@ -3806,8 +3981,9 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     for(const q of J.elipses){if(!q.kf||!t.lista)continue;const c=nuevas.find(z=>z.t==='elipse'&&z.n===q.n);if(!c)continue;c.kf=q.kf.map(z=>Object.assign({n:z.n},elipseM(z)));Object.assign(c,pickG(c,kfAt(c.kf,n0)));}
     if(!P7_)nuevas.unshift({t:'campo',s:J.CAMPO,n:'Luz de la fuente',ia:true});
     {const he=P7_&&P7_.heroe,cr=J.faces.filter(q=>q.b),mi=keep.some(c=>c.col)?null:planMirada(P7_?{faces:cr,elipses:cr.length||!he?[]:[he]}:J,L[iR].Rj,dEv);let c=mi&&nuevas.find(z=>z.t==='elipse'&&z.n===mi.n);
-      if(mi&&!c&&he&&mi.n===he.n){const g=elipseM(he);c={t:'elipse',n:'El color sigue al protagonista',c:g.c,r:g.r,pluma:0.8,s:0,ia:true};nuevas.push(c);}if(c)c.col={cant:mi.cant,alcance:mi.alcance};S.mira=mi;}
-    R.luz.ev=+(ev0+dEvT).toFixed(1);R.capas=keep.concat(nuevas);S.sel=-1;
+      if(mi&&!c&&he&&mi.n===he.n){const g=elipseM(he);c={t:'elipse',n:'El color sigue al protagonista',c:g.c,r:g.r,pluma:0.8,s:0,ia:true};if(he.guia&&!t.lista)c.guia={g:he.guia,tope:.34};nuevas.push(c);}if(c)c.col={cant:mi.cant,alcance:mi.alcance};S.mira=mi;}
+    R.luz.ev=+(ev0+dEvT).toFixed(1);R.capas=keep.concat(nuevas);S.sel=-1;const conLugar=new Set();
+    if(RT)for(const q of J.faces){const c=q.tr!=null&&nuevas.find(z=>z.t==='elipse'&&z.n===q.n);if(c){rostroACapa(RT,q.tr,c);conLugar.add(c);}}
     const JX=juntarExtras(XE(),iR,J.tipo);
     /* textura, aire, bloom, color y fondo: solo si están como venían o como los dejó la propuesta anterior */
     const puso={};
@@ -3819,10 +3995,10 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     if(!(R.aire&&R.aire.on)||(puso.aire&&!R.luz.fuenteMano))delete R.luz.sigue;
     touch('mask');touch('all');commit();
     /* los rostros siguen la toma */
-    const rs=R.capas.filter(c=>c.ia&&c.t==='elipse'&&/^Rostro/.test(c.n||'')),sig=R.capas.filter(c=>c.ia&&c.t==='elipse');
+    const rs=R.capas.filter(c=>c.ia&&c.t==='elipse'&&/^Rostro/.test(c.n||'')),sig=R.capas.filter(c=>c.ia&&c.t==='elipse'&&!conLugar.has(c));
     const sF=(pr&&t.N>1&&!t.lista&&R.aire&&R.aire.on&&puso.aire)?seguidorFuente(R):null;let sigF=null;
-    if(pr&&t.N>1&&(sig.length||sF)&&!t.lista){fase(rs.length?'Siguiendo el rostro y las capas en la toma':sig.length?'Siguiendo las capas'+(sF?' y la fuente':'')+' en la toma':'Siguiendo la fuente en la toma');buildPanel();
-      await seguirVarias(sig,sF?{porCuadro:sF.porCuadro,callado:!sig.length}:null);
+    if(pr&&t.N>1&&(sig.length||sF)&&!t.lista){fase(rs.some(c=>!conLugar.has(c))?'Siguiendo el rostro y las capas en la toma':sig.length?'Siguiendo las capas'+(sF?' y la fuente':'')+' en la toma':'Siguiendo la fuente en la toma');buildPanel();
+      await seguirVarias(sig,sF?{porCuadro:sF.porCuadro,callado:!sig.length}:null);for(const c of sig)anclaPista(c);
       if(sF&&!S.propStop){sigF=sF.terminar(n0);if(R.ia)R.ia.aire=aireSig(R.aire);touch('mask');touch('all');commit();}buildPanel();}
     /* revisión con el motor; si el rostro no quedó en la V en promedio, se corrige una vez */
     /* un rostro cuenta en un cuadro leído solo si ahí el detector lo vio (de espaldas o fuera del cuadro no se mide) */
@@ -4068,6 +4244,14 @@ function climb(A,B,x0,y0,tw,th,bx,by,steps){const sc=new Map(),g=(dx,dy)=>{const
 function matchStep(P,C,cx,cy,tw,th){const tw2=Math.max(12,Math.round(tw/2)),th2=Math.max(12,Math.round(th/2)),x2=Math.round(cx/2-tw2/2),y2=Math.round(cy/2-th2/2);let best=-2,bx=0,by=0;
   for(let dy=-8;dy<=8;dy++)for(let dx=-8;dx<=8;dx++){const s=ncc(P.A2,C.A2,x2,y2,tw2,th2,dx,dy);if(s>best){best=s;bx=dx;by=dy;}}
   return climb(P.A,C.A,Math.round(cx-tw/2),Math.round(cy-th/2),tw,th,2*bx,2*by,3);}
+/* un paso del seguimiento: dónde quedó en C lo que había en P alrededor de (cx, cy). Busca cerca y también por donde venía (v). Si casi todo ya salió del
+   cuadro, lo mueve lo que hay en la orilla por donde salió (la cámara): así sale completo y, si la cámara regresa, regresa. vis: cuánto se ve */
+function pasoImagen(P,C,cx,cy,tw,th,v){const W=C.A.w,H=C.A.h,lado=(c,t,L)=>Math.max(0,Math.min(L,c+t/2)-Math.max(0,c-t/2))/t,vis=lado(cx,tw,W)*lado(cy,th,H);
+  if(vis<.35){const m=(c,t,L)=>L<=t+2?L/2:clamp(c,t/2+1,L-t/2-1);cx=m(cx,tw,W);cy=m(cy,th,H);}
+  const tw2=Math.max(12,Math.round(tw/2)),th2=Math.max(12,Math.round(th/2)),x2=Math.round(cx/2-tw2/2),y2=Math.round(cy/2-th2/2),cab=(a,t,L,d)=>Math.max(0,Math.min(a+t,L,L-d)-Math.max(a,0,-d))/t;let best=-2,bx=0,by=0;
+  const busca=(ox,oy)=>{for(let dy=-8;dy<=8;dy++)for(let dx=-8;dx<=8;dx++){const X=ox+dx,Y=oy+dy,s=ncc(P.A2,C.A2,x2,y2,tw2,th2,X,Y)-.3*(1-cab(x2,tw2,C.A2.w,X)*cab(y2,th2,C.A2.h,Y));if(s>best){best=s;bx=X;by=Y;}}};
+  busca(0,0);const ox=Math.round((v?v[0]:0)/2),oy=Math.round((v?v[1]:0)/2);if(Math.abs(ox)>2||Math.abs(oy)>2)busca(ox,oy);
+  return Object.assign(climb(P.A,C.A,Math.round(cx-tw/2),Math.round(cy-th/2),tw,th,2*bx,2*by,3),{vis});}
 function rdpKeep(ns,P,i0,tol){const keep=new Uint8Array(ns.length),st=[];keep[0]=keep[ns.length-1]=keep[i0]=1;if(i0>0)st.push([0,i0]);if(i0<ns.length-1)st.push([i0,ns.length-1]);
   while(st.length){const [a,b]=st.pop();let im=-1,dm=tol;for(let i=a+1;i<b;i++){const t=(ns[i]-ns[a])/(ns[b]-ns[a]),ex=P[a][0]+(P[b][0]-P[a][0])*t,ey=P[a][1]+(P[b][1]-P[a][1])*t,d=Math.hypot(P[i][0]-ex,P[i][1]-ey);if(d>dm){dm=d;im=i;}}
     if(im>=0){keep[im]=1;st.push([a,im],[im,b]);}}
@@ -4120,16 +4304,19 @@ async function seguirVarias(cs,op){op=op||{};await stopPlay();const t=S.take;cs=
       const cx0=((x0+x1)/2+0.5)/qx-0.5,cy0=((y0+y1)/2+0.5)/qy-0.5,tw=clamp(Math.round((x1-x0)/qx),24,160),th=clamp(Math.round((y1-y0)/qy),24,160);
       let cxr=cx0,cyr=cy0;if(est)[cxr,cyr]=hmap(est.Hn,n0,cx0,cy0,lw,lh);
       return {c,g0,cx0,cy0,tw,th,cxr,cyr,ax:Math.round(cxr-tw/2),ay:Math.round(cyr-th/2),off:new Map([[n0,[0,0]]]),low:0};});
-    const run=async dir=>{let prev=R0;const st=L.map(()=>[0,0]);
+    const run=async dir=>{let prev=R0;const st=L.map(()=>[0,0]),vel=L.map(()=>[0,0]);
       for(let n=n0+dir;n>=nA&&n<=nB&&!S.track.stop;n+=dir){const cur=await getL(n);if(op.porCuadro)op.porCuadro(n,cur.A,est);
-        L.forEach((l,j)=>{const o=st[j],m=matchStep(prev,cur,l.cxr+o[0],l.cyr+o[1],l.tw,l.th);
-          if(m.score>0.4){o[0]+=m.dx;o[1]+=m.dy;const a=climb(R0.A,cur.A,l.ax,l.ay,l.tw,l.th,Math.round(o[0]),Math.round(o[1]),2);if(a.score>0.8&&Math.hypot(a.dx-o[0],a.dy-o[1])<1.5){o[0]=a.dx;o[1]=a.dy;}}else l.low++;
+        L.forEach((l,j)=>{const o=st[j],v=vel[j],m=pasoImagen(prev,cur,l.cxr+o[0],l.cyr+o[1],l.tw,l.th,v);let dx=v[0]*.8,dy=v[1]*.8;
+          if(m.score>0.4){dx=m.dx;dy=m.dy;}else if(m.vis>=.35)l.low++;else{dx=v[0];dy=v[1];}
+          o[0]+=dx;o[1]+=dy;v[0]=.6*v[0]+.4*dx;v[1]=.6*v[1]+.4*dy;
+          /* anclada a como se veía en el cuadro de partida, para que no se corra poco a poco; al regresar al cuadro, para volver a su lugar */
+          if(m.vis>=.35){const r=l.fue?3:2,a=climb(R0.A,cur.A,l.ax,l.ay,l.tw,l.th,Math.round(o[0]),Math.round(o[1]),l.fue?12:2);if(a.score>0.8&&Math.hypot(a.dx-o[0],a.dy-o[1])<(l.fue?14:1.5)){o[0]=a.dx;o[1]=a.dy;l.fue=false;}}else l.fue=true;
           l.off.set(n,[o[0],o[1]]);});
         prev=cur;S.track.i++;
         if(S.track.i%4===0){const e=$('#tk-txt'),b=$('#tk-bar');if(e)e.textContent='Siguiendo'+(L.length>1?' '+L.length+' capas':L.length?'':' la fuente')+': '+S.track.i+' de '+S.track.n+' cuadros';if(b)b.style.width=(S.track.i/S.track.n*100).toFixed(1)+'%';await sleep(0);}}};
     await run(1);await run(-1);
     if(!S.track.stop){let dud=0;const W5=[1,2,3,2,1],r1=v=>Math.round(v*10)/10;
-      for(const l of L){const {c,g0,off,cx0,cy0,cxr,cyr}=l;if(off.size<3)continue;if(l.low>(nB-nA+1)*0.2)dud++;
+      for(const l of L){const {c,g0,off,cx0,cy0,cxr,cyr}=l;if(off.size<3)continue;if(l.low>(nB-nA+1)*0.2){dud++;c.dud=true;}
         if(est)for(const [n,o] of off){const q=hmap(est.Hi,n,cxr+o[0],cyr+o[1],lw,lh);off.set(n,[q[0]-cx0,q[1]-cy0]);}
         const ns=[...off.keys()].sort((a,b)=>a-b),i0=ns.indexOf(n0);
         const sm=ns.map((n,i)=>{let sw=0,st=0,sx=0,sy=0;const pts=[];for(let j=-2;j<=2;j++){const q=ns[i+j];if(q===undefined)continue;const o=off.get(q),w=W5[j+2];pts.push([q-n,o[0],o[1],w]);sw+=w;st+=w*(q-n);sx+=w*o[0];sy+=w*o[1];}
@@ -4141,7 +4328,14 @@ async function seguirVarias(cs,op){op=op||{};await stopPlay();const t=S.take;cs=
       touch('mask');commit();if(L.length&&!op.callado)toast(dud?(L.length>1?dud+' de '+L.length+' capas con tramos dudosos: revísalas':'Listo, con tramos dudosos: revisa la capa'):(L.length>1?'Las '+L.length+' capas ya siguen el movimiento':'La capa ya sigue el movimiento'));}
   }catch(e){console.error(e);toast('No se pudo seguir el movimiento');}
   S.track=null;buildPanel();touch();}
-const seguir=c=>seguirVarias([c]);
+/* una elipse puesta sobre una cara sigue a la persona (con el lugar y el tamaño que tiene sobre ella); lo demás, a la imagen que tiene adentro */
+async function sigueCara(c){const t=S.take;if(c.t!=='elipse'||!t||t.src!=='prores'||t.lista||(t.N||1)<2||S.track||S.busy||S.render||!(await IDB.has('pesos','yunet-1/'+urlDe('',YUN))))return false;await stopPlay();
+  try{const n0=S.n,fps=gfFps(t),e=elipseD(c,n0),dice=x=>{const p=$('#tk-txt');if(p)p.textContent=x;else buildPanel();},en=b=>b&&Math.abs(e.x-rcx(b))<.6*b.w&&Math.abs(e.y-rcy(b))<.7*b.h&&e.rx>.3*b.w&&e.rx<1.5*b.w?1:0;
+    if(!(t.ros&&t.ros.T.length)){S.busy=true;let hay=false;try{hay=(await detectaCaras()).some(en);}finally{S.busy=false;}if(!hay)return false;}
+    const donde=T=>T.filter(q=>pistaLejos(q.P,n0,fps)<=ROS.quieto&&en(cajaEstab(pistaAt(q.P,n0),n0))),RT=await rostrosDeToma(t,{quien:donde,fase:dice});if(!RT)return false;const q=donde(RT.T)[0];if(!q)return false;
+    const k=RT.T.indexOf(q),b=rostroEn(RT,k,n0);if(!b)return false;rostroACapa(RT,k,c,{dx:(e.x-rcx(b))/b.w,dy:(e.y-rcy(b))/b.w,kx:e.rx/b.w,ky:e.ry/b.w});touch('mask');commit();buildPanel();toast('La capa sigue a la persona en toda la toma');return true;}
+  catch(x){console.warn('cara',x);return false;}finally{buildPanel();touch();}}
+const seguir=async c=>(await sigueCara(c))||seguirVarias([c]);
 
 /* ───────────── proponer zonas: Claude dentro de la mesa ───────────── */
 function toCanvas(im){const c=el('canvas');c.width=im.w;c.height=im.h;const x=c.getContext('2d'),d=x.createImageData(im.w,im.h);d.data.set(im.data);x.putImageData(d,0,0);return c;}
@@ -4257,7 +4451,7 @@ new ResizeObserver(resize).observe(stage);
    interruptores), así que no hay dos listas que mantener; «Ver todo» abre el panel completo. */
 const TAU=Math.PI*2,FI=(1+Math.sqrt(5))/2,ORO=['#fff1cf','#f3b956','#a8631a'];
 const ETAPAS=[['luz','Luz'],['zonas','Zonas'],['tonos','Color'],['bloom','Óptica'],['pelicula','Película'],['salida','Salida'],['receta','Receta'],['estab','Estabilizar']];
-const AS={on:false,H:268,R:[37,74,114,157,189],cv:null,x:null,W:0,cx:0,cy:0,re:0,rp:0,rv:0,giro:0,items:[],ip:0,mem:{},an:{},raf:0,t:0,dr:null,vt:0,anc:new Map(),brillo:0};
+const AS={on:false,H:268,R:[37,74,114,157,189],cv:null,x:null,W:0,cx:0,cy:0,re:0,rp:0,rv:0,giro:0,items:[],ip:0,mem:{},an:{},raf:0,t:0,dr:null,vt:0,anc:new Map(),brillo:0,ma:0,us:null};
 const suelto=t=>1-(1+6.6*t)*Math.exp(-6.6*t),SU1=suelto(1),muelle=t=>t>=1?1:suelto(t)/SU1,quieto=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function asPide(){if(AS.on&&!AS.raf)AS.raf=requestAnimationFrame(asCuadro);}
 function asVa(k,a,ms){if(quieto()){AS[k]=a;asPide();return;}AS.an[k]={de:AS[k],a,t0:performance.now(),ms:ms||377};asPide();}
@@ -4277,7 +4471,7 @@ function asItems(){const R=S.rec,pn=$('#panel'),o=[],acc=(n,fn,k)=>o.push({k:k||
     if(S.tab==='luz')for(const b of pn.querySelectorAll('.btn'))if(!b.disabled&&/^Medir un neutro/.test(b.textContent))acc('Medir un neutro',()=>b.click());
     if(S.tab==='pelicula')for(const b of pn.querySelectorAll('.btn'))if(!b.disabled&&!b.classList.contains('pri')&&/^Cargar/.test(b.textContent))acc(b.textContent.replace(/ \(.*\)$/,''),()=>b.click());
     if(S.tab==='estab')for(const b of [...pn.querySelectorAll('.btn')].slice(0,3))if(!b.disabled&&!b.classList.contains('pri'))acc(b.textContent,()=>b.click());
-    if(S.tab==='salida'){if(S.take&&S.take.src==='prores'){acc('Entrada aquí',()=>{setTrim('in');toast('La toma entra en el cuadro '+S.n);});acc('Salida aquí',()=>{setTrim('out');toast('La toma sale en el cuadro '+S.n);});acc('Toda la toma',()=>setTrim('all'));}}
+    if(S.tab==='salida'){if(S.take&&S.take.src==='prores'){acc('Entra aquí',()=>asTrim('in'));acc('Sale aquí',()=>asTrim('out'));acc('Toda la toma',()=>asTrim('all'));}}
     for(const b of pn.querySelectorAll('.btn.pri'))if(!b.disabled)acc(b.textContent,()=>b.click());}
   acc('Ver todo',()=>asLista(true),'ver');return o;}
 const asBar=(o,x)=>o.log?Math.log(x/o.min)/Math.log(o.max/o.min):(x-o.min)/(o.max-o.min),asDe=(o,u)=>o.log?o.min*Math.pow(o.max/o.min,u):o.min+u*(o.max-o.min);
@@ -4302,16 +4496,17 @@ function asMide(){const [r0,r1,r2]=AS.R,ra=(r0+r1)/2+1,rb=(r1+r2)/2+1,A=ETAPAS.m
   const n=AS.items.map(i=>i.n.length>24?i.n.slice(0,23)+'…':i.n),B=n.map(q=>ancho(q,F2).t);t=0;AS.pp={r:rb,n,w:B.map(w=>w/rb),c:B.map((w,i)=>{const h=(w/2+13)/rb;t+=i?h:0;const c=t;t+=h;return c;})};}
 /* ── el fondo grabado: una sola línea que da 34 vueltas; gira despacio con los anillos y sola mientras algo trabaja ── */
 function asGrabado(){const d=AS.d,R=AS.R[4]+2,n=Math.round(2*R*d);if(AS.gr&&AS.gr.width===n)return AS.gr;const c=el('canvas');c.width=c.height=n;const x=c.getContext('2d');x.scale(d,d);x.translate(R,R);x.strokeStyle=ORO[1];x.lineCap='round';const V=34,p=R/V;x.beginPath();for(let i=0;i<=V*90;i++){const a=i/90*TAU,r=p*i/90;if(i)x.lineTo(Math.cos(a)*r,Math.sin(a)*r);else x.moveTo(0,0);}x.lineWidth=.9;x.stroke();return AS.gr=c;}
-function sierpe(x,r,g0,cab,oro){const N=233,P=[],Q=[];for(let i=0;i<=N;i++){const s=i/N,a=cab+s*TAU*.988,g=g0*Math.pow(FI,-2.6*s);P.push([Math.sin(a)*(r+g/2),-Math.cos(a)*(r+g/2)]);Q.push([Math.sin(a)*(r-g/2),-Math.cos(a)*(r-g/2)]);}
+function sierpe(x,r,g0,cab,oro,rg){const N=233,P=[],Q=[];for(let i=0;i<=N;i++){const s=i/N,a=cab+s*TAU*.988,g=g0*Math.pow(FI,-2.6*s);P.push([Math.sin(a)*(r+g/2),-Math.cos(a)*(r+g/2)]);Q.push([Math.sin(a)*(r-g/2),-Math.cos(a)*(r-g/2)]);}
   const tira=(i0,i1)=>{x.beginPath();for(let i=i0;i<=i1;i++)i===i0?x.moveTo(...P[i]):x.lineTo(...P[i]);for(let i=i1;i>=i0;i--)x.lineTo(...Q[i]);x.closePath();};
   /* s crece hacia adelante en el tiempo (en el sentido del reloj): lo que ya pasó, de oro */
-  tira(0,N);x.fillStyle='#6b6b6b';x.fill();const k=Math.round(clamp(oro,0,1)*N);if(k>0){tira(0,k);x.fillStyle=ORO[1];x.fill();}
+  const i0=rg?Math.round(rg[0]*N):0,i1=rg?Math.max(i0+1,Math.round(rg[1]*N)):N;if(rg){tira(0,N);x.fillStyle='#262626';x.fill();}      // con trim, lo que queda fuera se apaga
+  tira(i0,i1);x.fillStyle='#6b6b6b';x.fill();const k=Math.min(i1,Math.round(clamp(oro,0,1)*N));if(k>i0){tira(i0,k);x.fillStyle=ORO[1];x.fill();}
   x.fillStyle='#0e0e0e';for(let i=0;i<55;i++){const s=(i+.5)/55,a=cab+s*TAU*.988,g=g0*Math.pow(FI,-2.6*s),w=g*.62,h=g*.30;if(g<3)break;x.save();x.rotate(a);x.translate(0,-r);x.beginPath();x.moveTo(-w*.62,0);x.lineTo(0,-h);x.lineTo(w*.62,0);x.lineTo(0,h);x.closePath();x.fill();x.restore();}
   /* la cabeza, que muerde la punta */
-  x.save();x.rotate(cab);x.translate(0,-r);x.fillStyle=oro>0?ORO[1]:'#8c8c8c';x.beginPath();x.moveTo(g0*.9,-g0*.5);x.quadraticCurveTo(-g0*.1,-g0*.95,-g0*1.15,-g0*.10);x.lineTo(-g0*.55,0);x.lineTo(-g0*1.15,g0*.10);x.quadraticCurveTo(-g0*.1,g0*.95,g0*.9,g0*.5);x.closePath();x.fill();x.fillStyle='#0e0e0e';for(const q of [-1,1]){x.beginPath();x.arc(-g0*.12,q*g0*.33,g0*.10,0,TAU);x.fill();}x.restore();}
+  x.save();x.rotate(cab);x.translate(0,-r);x.fillStyle=rg&&rg[0]>0?'#3a3a3a':oro>0?ORO[1]:'#8c8c8c';x.beginPath();x.moveTo(g0*.9,-g0*.5);x.quadraticCurveTo(-g0*.1,-g0*.95,-g0*1.15,-g0*.10);x.lineTo(-g0*.55,0);x.lineTo(-g0*1.15,g0*.10);x.quadraticCurveTo(-g0*.1,g0*.95,g0*.9,g0*.5);x.closePath();x.fill();x.fillStyle='#0e0e0e';for(const q of [-1,1]){x.beginPath();x.arc(-g0*.12,q*g0*.33,g0*.10,0,TAU);x.fill();}x.restore();}
 /* ── dibujar ── */
 function asCuadro(ts){AS.raf=0;if(!AS.on)return;const dt=Math.min(.05,AS.t?(ts-AS.t)/1000:0);AS.t=ts;let sigue=false;
-  for(const k in AS.an){const q=AS.an[k],u=(ts-q.t0)/q.ms;AS[k]=q.de+(q.a-q.de)*muelle(Math.max(0,u));if(u>=1){AS[k]=q.a;delete AS.an[k];}else sigue=true;}
+  for(const k in AS.an){const q=AS.an[k],u=(ts-q.t0)/q.ms;AS[k]=q.de+(q.a-q.de)*muelle(Math.max(0,u));if(u>=1){AS[k]=k==='us'?null:q.a;delete AS.an[k];}else sigue=true;}
   if(AS.vt){const n0=AS.nt;AS.nt=clamp(n0+AS.vt*dt,0,(S.take.N||1)-1);AS.vt*=Math.exp(-dt*3.2);gotoFrame(Math.round(AS.nt));if(Math.abs(AS.vt)<3||AS.nt===n0){AS.vt=0;vaPide();}sigue=true;}
   const tr=asTrabaja();if(tr&&!quieto()){AS.giro-=dt*.55;sigue=true;}AS.brillo+=((tr?1:0)-AS.brillo)*Math.min(1,dt*4);if(Math.abs((tr?1:0)-AS.brillo)>.01)sigue=true;else AS.brillo=tr?1:0;
   if(tr||AS.paso)asPaso(tr,ts);try{asPinta();}catch(e){console.error('astrolabio',e);}if(sigue||tr)asPide();else AS.t=0;}
@@ -4341,11 +4536,14 @@ function asPinta(){if(!AS.pe)asMide();const c=AS.cv,b=c.parentNode.getBoundingCl
   else if(it&&it.k==='sw'){const on=!!it.sw.get();for(const [a,s,v] of [[-.36,'Apagado',!on],[.36,'Encendido',on]]){x.globalAlpha=v?1:.6;x.fillStyle=v?hi:mu;arco(s,F2,rc,a-AS.rv);}x.globalAlpha=1;}
   else if(it){x.fillStyle=ORO[1];arco(it.k==='ver'?'Toca para abrir el panel':it.k==='dice'?'y desliza: arriba entra luz':'Toca para hacerlo',F2,rc,0);}
   /* cuándo */
-  const N=S.take?(S.take.N||1):1,tr=asTrabaja(),pr=tr?(S.track&&S.track.n?S.track.i/S.track.n:S.render&&S.render.n?S.render.i/S.render.n:null):null,u=N>1?S.n/(N-1):0,cab=pr!=null?0:-u*TAU*.988;sierpe(x,(r3+r4)/2+1,17,tr&&pr==null?AS.giro*1.6:cab,pr!=null?pr:N>1?u:1);
-  if(!tr&&N>1){const sa=S.rec&&S.rec.salida;if(sa&&(sa.ini!=null||sa.fin!=null)){const a=((sa.ini||0)/(N-1)-u)*TAU*.988,b_=((sa.fin==null?N-1:sa.fin)/(N-1)-u)*TAU*.988;x.beginPath();x.arc(0,0,r4+1.5,-Math.PI/2+a,-Math.PI/2+b_);x.strokeStyle=ORO[0];x.lineWidth=1.6;x.stroke();}
+  const N=S.take?(S.take.N||1):1,tr=asTrabaja(),pr=tr?(S.track&&S.track.n?S.track.i/S.track.n:S.render&&S.render.n?S.render.i/S.render.n:null):null,va=N>1?S.n/(N-1):0,u=AS.us!=null&&N>1?AS.us:va,cab=pr!=null?0:-u*TAU*.988,rg=tr?null:asRango();sierpe(x,(r3+r4)/2+1,17,tr&&pr==null?AS.giro*1.6:cab,pr!=null?pr:N>1?va:1,rg);
+  if(!tr&&N>1){if(rg){const [a,b_]=rg.map(v=>(v-u)*TAU*.988),ra=r3+1.5,rb=r4-.5;x.strokeStyle=ORO[0];x.lineWidth=1.6;x.beginPath();x.arc(0,0,r4+1.5,-Math.PI/2+a,-Math.PI/2+b_);x.stroke();
+      /* las dos orillas del trim, como corchetes: se jalan con el dedo */
+      x.lineWidth=2.6;x.lineCap='round';x.lineJoin='round';for(const [z,s_,k] of [[a,1,'ini'],[b_,-1,'fin']]){if(S.rec.salida[k]==null)continue;const f=AS.dr&&AS.dr.marca===k?9:6;x.save();x.rotate(z);x.beginPath();x.moveTo(s_*f,-ra);x.lineTo(0,-ra);x.lineTo(0,-rb);x.lineTo(s_*f,-rb);x.stroke();x.restore();}x.lineCap='butt';x.lineJoin='miter';}
     const ca=S.tab==='zonas'&&S.rec?S.rec.capas[S.sel]:null;if(ca&&anim(ca)&&ca.kf.length<=24)for(const q of ca.kf){const a=(q.n/(N-1)-u)*TAU*.988;x.save();x.rotate(a);x.translate(0,-r4-1);x.rotate(Math.PI/4);x.fillStyle='#f0a53c';x.fillRect(-2.2,-2.2,4.4,4.4);x.restore();}}
   /* mientras corre el tiempo, el cuadro en el que va */
-  if(N>1&&!tr&&(AS.dr&&AS.dr.k===4||AS.vt||S.play||G&&G.k==='tiempo'))asVentana(String(S.n),(r3+r4)/2,hi);
+  if(N>1&&!tr&&(AS.dr&&AS.dr.k===4||AS.vt||S.play||AS.ma>.4||G&&G.k==='tiempo'))asVentana(String(S.n),(r3+r4)/2,hi);
+  if(AS.ma>.02&&asRecortable()){const rr=(r3+r4)/2+1,sa=S.rec.salida;x.lineCap='round';for(const [k,n,a] of MARCAS){if(k==='all'&&!rg)continue;const w=ancho(n,F2).t/rr/2,ya=k==='in'&&sa.ini===S.n||k==='out'&&sa.fin===S.n;x.globalAlpha=AS.ma;x.beginPath();x.arc(0,0,rr,-Math.PI/2+a-w,-Math.PI/2+a+w);x.strokeStyle=ya?ORO[1]:'#5a5a5a';x.lineWidth=27;x.stroke();x.strokeStyle='#0b0b0b';x.lineWidth=25;x.stroke();x.fillStyle=ya?ORO[1]:hi;arco(n,F2,rr,a);}x.globalAlpha=1;x.lineCap='butt';}
   /* el meridiano */
   x.fillStyle=ORO[1];for(const q of [r1,r2,r3]){x.beginPath();x.moveTo(0,-q-4.5);x.lineTo(-3.6,-q+1.4);x.lineTo(3.6,-q+1.4);x.closePath();x.fill();}x.beginPath();x.moveTo(0,-r4-1);x.lineTo(-4.2,-r4-9);x.lineTo(4.2,-r4-9);x.closePath();x.fill();
   /* el sol */
@@ -4356,31 +4554,44 @@ function asVentana(s,r,col){const x=AS.x;x.font='500 17px '+FAM;const w=Math.max
 /* ── los dedos ── */
 function asDonde(e){const r=AS.cv.getBoundingClientRect(),k=AS.k||1,dx=(e.clientX-r.left-AS.cx)/k,dy=(e.clientY-r.top-AS.cy)/k,q=Math.hypot(dx,dy),a=Math.atan2(dx,-dy),R=AS.R;return {q,a,k:q<R[0]+1?0:q<R[1]?1:q<R[2]?2:q<R[3]?3:q<R[4]+8?4:5};}
 function asPrende(){const c=AS.cv;c.addEventListener('pointerdown',e=>{asGuiaFin();if(AS.dr||!S.rec)return;const p=asDonde(e);if(p.k===5){const z=Math.round(p.a/.98*5+5);if(p.q<AS.R[4]+38&&z>=0&&z<=10){S.solo=S.solo===z?-1:z;setModo();touch();asPide();}return;}try{c.setPointerCapture(e.pointerId);}catch(_){}
-    const juega=S.play;if(p.k===4&&S.play)stopPlay();AS.vt=0;for(const k of ['re','rp','rv'])if({re:1,rp:2,rv:3}[k]===p.k)delete AS.an[k];AS.dr={id:e.pointerId,k:p.k,a:p.a,a0:p.a,s:0,mov:0,v:0,t:performance.now(),re:AS.re,rp:AS.rp,n:S.n,u:asIt()&&asIt().k==='num'?asAng(asIt().o,asIt().o.get()):0,q:p.q,paso:0,juega};asPide();});
+    const juega=S.play;if(p.k===4&&S.play)stopPlay();AS.vt=0;if(p.k===4){delete AS.an.us;AS.us=null;}for(const k of ['re','rp','rv'])if({re:1,rp:2,rv:3}[k]===p.k)delete AS.an[k];AS.dr={id:e.pointerId,k:p.k,a:p.a,a0:p.a,s:0,mov:0,v:0,t:performance.now(),re:AS.re,rp:AS.rp,n:S.n,u:asIt()&&asIt().k==='num'?asAng(asIt().o,asIt().o.get()):0,q:p.q,paso:0,juega};if(p.k===4)AS.dr.marca=asBorde(p);asPide();});
   c.addEventListener('pointermove',e=>{const d=AS.dr;if(!d||d.id!==e.pointerId)return;const p=asDonde(e);if(p.q<8)return;const da=envuelve(p.a-d.a),now=performance.now();d.a=p.a;d.s+=da;d.mov=Math.max(d.mov,Math.abs(d.s)*d.q);const dt=Math.max(1,now-d.t)/1000;d.v=d.v*.7+da/dt*.3;d.t=now;if(d.mov<5&&!d.on)return;if(!d.on){d.on=true;d.s=0;}
     if(d.k===1){AS.re=d.re-d.s;const i=asEnMeridiano(AS.pe.c,AS.re,true);if(i!==d.paso){d.paso=i;golpe();}}
     else if(d.k===2){const C=AS.pp.c,m=C[C.length-1]||0;let r=d.rp-d.s;if(r<0)r*=.35;if(r>m)r=m+(r-m)*.35;AS.rp=r;const i=asEnMeridiano(C,r);if(i!==AS.ip){AS.ip=i;golpe();AS.rv=asValor();}}
     else if(d.k===3){const i=asIt();if(i&&i.k==='num'){const o=i.o,g=asGiro(o),z=asBar(o,asCero(o)),u=clamp(z+(d.u-d.s)/g,0,1);let v=asDe(o,u);const st=o.step||.01;v=clamp(o.log?+v.toPrecision(3):+(Math.round(v/st)*st).toFixed(5),o.min,o.max);const ce=asCero(o);if(Math.abs(asAng(o,v))<.022)v=ce;const q=Math.round(v/((o.stops||!o.fmt)?.1:(o.max-o.min)/20));if(q!==d.paso){if(d.paso)golpe();d.paso=q;}if(v!==o.get()){o.set(v);if(i.nodo&&i.nodo._sync)i.nodo._sync();if(o.after)o.after();touch(o.lvl);vaDirty();}AS.rv=asAng(o,v);}else AS.rv=asValor()-d.s*.4;}
-    else if(d.k===4&&S.take&&(S.take.N||1)>1){const N=S.take.N,f=Math.max(1/(N-1),2.2/(d.q*TAU*.988));AS.nt=clamp(d.n-d.s/(TAU*.988)/f/(1),0,N-1);gotoFrame(Math.round(AS.nt));}
+    else if(d.k===4&&d.marca){const N=S.take.N,sa=S.rec.salida,o=d.marca==='ini'?(sa.fin==null?N-1:sa.fin):(sa.ini||0);if(AS.us==null){AS.us=d.n/(N-1);d.v0=sa[d.marca];}let v=Math.round(d.v0+d.s/(TAU*.988)*(N-1));v=d.marca==='ini'?clamp(v,0,o-1):clamp(v,o+1,N-1);if(v!==sa[d.marca]){sa[d.marca]=v;if(v%6===0)golpe();gotoFrame(v);}}
+    else if(d.k===4&&S.take&&(S.take.N||1)>1){asMarcas();const N=S.take.N,f=Math.max(1/(N-1),2.2/(d.q*TAU*.988));AS.nt=clamp(d.n-d.s/(TAU*.988)/f/(1),0,N-1);gotoFrame(Math.round(AS.nt));}
     asPide();});
   const fin=e=>{const d=AS.dr;if(!d||d.id!==e.pointerId)return;AS.dr=null;const it=asIt();
-    if(e.type==='pointercancel'){asSync();return;}
+    if(e.type==='pointercancel'){if(d.marca&&d.v0!=null){S.rec.salida[d.marca]=d.v0;AS.us=null;}asSync();return;}
     if(!d.on){ /* un toque */
       if(d.k===0)asSol();
       else if(d.k===1){const i=asToca(AS.pe.c,AS.pe.w,AS.re,d.a0,true);if(i>=0)asEtapa(i);}
       else if(d.k===2){const i=asToca(AS.pp.c,AS.pp.w,AS.rp,d.a0);if(i>=0){if(i!==AS.ip)asElige(i);else if(it.capa!=null)asApaga(it.capa);else asHaz(it);}}
       else if(d.k===3){if(it&&it.k!=='num')asHaz(it);else if(it){const now=performance.now();if(now-(AS.tt||0)<340){it.o.set(it.o.def!=null?it.o.def:asCero(it.o));if(it.nodo&&it.nodo._sync)it.nodo._sync();if(it.o.after)it.o.after();touch(it.o.lvl);commit();asVa('rv',asValor());golpe();}AS.tt=now;}}
-      else if(d.k===4&&S.take&&(S.take.N||1)>1&&!S.take.lista){if(!d.juega)startPlay();}
+      else if(d.k===4&&S.take&&(S.take.N||1)>1&&!S.take.lista){const m=!d.juega&&asMarcaEn(d.a0);if(m)asTrim(m);else if(d.juega)asMarcas();else startPlay();}
       asPide();return;}
     if(d.k===1){const C=AS.pe.c,i=asEnMeridiano(C,AS.re-d.v*.12,true);asEtapa(i);}
     else if(d.k===2){const C=AS.pp.c,m=C[C.length-1]||0,i=asEnMeridiano(C,clamp(AS.rp-d.v*.14,0,m));asElige(i);}
     else if(d.k===3){if(it&&it.k==='num'){commit();if(it.capa!=null)buildPanel();}else if(it&&it.k==='sw'&&Math.abs(d.s)>.3){asHaz(it);}else asVa('rv',asValor());}
-    else if(d.k===4&&S.take&&(S.take.N||1)>1){const v=-d.v/(TAU*.988)*(S.take.N-1);if(Math.abs(v)>S.take.N*.12){AS.nt=S.n;AS.vt=v;}}
+    else if(d.k===4&&d.marca){const N=S.take.N,sa=S.rec.salida;if(sa.ini===0)sa.ini=null;if(sa.fin===N-1)sa.fin=null;commit();buildPanel();touch('story');asMarcas();toast(asTrimTxt());if(quieto())AS.us=null;else asVa('us',S.n/(N-1),377);}
+    else if(d.k===4&&S.take&&(S.take.N||1)>1){asMarcas();const v=-d.v/(TAU*.988)*(S.take.N-1);if(Math.abs(v)>S.take.N*.12){AS.nt=S.n;AS.vt=v;}}
     asPide();vaPide();};
   c.addEventListener('pointerup',fin);c.addEventListener('pointercancel',fin);
   c.addEventListener('wheel',e=>{const p=asDonde(e),it=asIt();if(p.k!==3||!it||it.k!=='num')return;e.preventDefault();const o=it.o,v=clamp(+(o.get()-Math.sign(e.deltaY)*(o.step||.01)*(e.shiftKey?10:1)).toFixed(5),o.min,o.max);o.set(v);if(it.nodo&&it.nodo._sync)it.nodo._sync();if(o.after)o.after();touch(o.lvl);AS.rv=asValor();clearTimeout(AS.ct);AS.ct=setTimeout(commit,300);asPide();},{passive:false});
   c.addEventListener('keydown',e=>{const it=asIt(),k=e.key;if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();asElige(clamp(AS.ip+(k==='ArrowUp'?1:-1),0,AS.items.length-1));}else if(k==='PageUp'||k==='PageDown'){e.preventDefault();const i=ETAPAS.findIndex(q=>q[0]===S.tab);asEtapa((i+(k==='PageUp'?1:-1)+ETAPAS.length)%ETAPAS.length);}
     else if((k==='ArrowLeft'||k==='ArrowRight')&&it&&it.k==='num'){e.preventDefault();e.stopPropagation();const o=it.o,s=(k==='ArrowRight'?1:-1)*(o.step||.01)*(e.shiftKey?10:1);o.set(clamp(+(o.get()+s).toFixed(5),o.min,o.max));if(it.nodo&&it.nodo._sync)it.nodo._sync();if(o.after)o.after();touch(o.lvl);commit();asVa('rv',asValor(),144);}else if((k==='Enter'||k===' ')&&it){e.preventDefault();asHaz(it);}});}
+/* ── el trim, en la misma serpiente ── al mover el tiempo salen, a los lados del cuadro, «Entra aquí» y «Sale aquí»; lo que queda fuera se apaga, y sus dos
+   orillas se jalan con el dedo. Todo lo que recorre la toma (Tikún, estabilizar, reproducir, el video) trabaja solo con lo que queda */
+const MARCAS=[['in','Entra aquí',-.48],['out','Sale aquí',.48],['all','Toda',.93]];
+const asRecortable=()=>!!(S.rec&&S.take&&S.take.src==='prores'&&(S.take.N||1)>2&&!S.take.lista&&!asTrabaja()&&!S.play);
+function asRango(){const t=S.take,sa=S.rec&&S.rec.salida,N=t&&t.N||1;return N>1&&sa&&(sa.ini!=null||sa.fin!=null)?[(sa.ini||0)/(N-1),(sa.fin==null?N-1:sa.fin)/(N-1)]:null;}
+function asMarcas(){if(!AS.on||!asRecortable())return;if(AS.ma<1&&!(AS.an.ma&&AS.an.ma.a===1))asVa('ma',1,233);clearTimeout(AS.mt);AS.mt=setTimeout(()=>{if(AS.dr)asMarcas();else asVa('ma',0,610);},6000);}
+const asMarcaEn=a=>{if(AS.ma<.5||!asRecortable())return null;const rr=(AS.R[3]+AS.R[4])/2+1,m=MARCAS.find(([k,n,b])=>(k!=='all'||asRango())&&Math.abs(a-b)<ancho(n,F2).t/rr/2+.075);return m?m[0]:null;};
+/* la orilla del trim que está bajo el dedo (la que está en el meridiano no: ahí se mueve el tiempo) */
+function asBorde(p){const rg=asRecortable()&&asRango();if(!rg)return null;const u=S.n/(S.take.N-1);let b=null,m=22;for(const [k,v] of [['ini',rg[0]],['fin',rg[1]]]){if(S.rec.salida[k]==null)continue;const a=envuelve((v-u)*TAU*.988),d=Math.abs(envuelve(p.a-a))*p.q;if(Math.abs(a)>.25&&d<m){m=d;b=k;}}return b;}
+const asTrimTxt=()=>{const r=rango(),t=S.take;return r.n===t.N?'Toda la toma: '+(r.n/gfFps(t)).toFixed(1)+' s':'Del cuadro '+r.ini+' al '+r.fin+': '+(r.n/gfFps(t)).toFixed(1)+' s';};
+function asTrim(k){const sa=S.rec.salida;golpe();if(k==='in'&&sa.ini===S.n||k==='out'&&sa.fin===S.n){sa[k==='in'?'ini':'fin']=null;commit();buildPanel();touch('story');}else setTrim(k);asMarcas();toast(asTrimTxt());asPide();}
 function asEnMeridiano(C,r,cierra){let b=0,m=Infinity;C.forEach((c,i)=>{const d=Math.abs(cierra?envuelve(c-r):c-r);if(d<m){m=d;b=i;}});return b;}
 function asToca(C,W,r,a,cierra){let b=-1,m=.16;C.forEach((c,i)=>{const d=Math.abs(cierra?envuelve(c-r-a):c-r-a)-W[i]/2;if(d<m){m=d;b=i;}});return b;}
 function asEtapa(i){const q=ETAPAS[i];if(!q)return;if(S.tab!==q[0])setTab(q[0]);asVa('re',cerca(AS.pe.c[i],AS.re));}
@@ -4412,14 +4623,14 @@ function vaRejPt(x,y){const {dw,dh,Gw,Gh}=vaRej(),[a,b]=c2d(x,y);return a<0||b<0
 const vaJ=(t,m)=>t.lista?Math.max(0,t.lista.indexOf(S.n)):clamp(Math.round((S.n-m.ini)/m.paso),0,m.K-1);
 /* de la imagen derecha y estabilizada al cuadro derecho como lo vio la cámara (0 a 1), igual que enRejilla */
 function vaACamara(u,v){const cm=S.fr.wk?E.warpCm():null,rot=S.fr.rot||0;if(!cm)return [u,v];const [a0,b0]=rot===90?[v,1-u]:rot===270?[1-v,u]:rot===180?[1-u,1-v]:[u,v],X=cm[0]*a0+cm[3]*b0+cm[6],Y=cm[1]*a0+cm[4]*b0+cm[7],W=cm[2]*a0+cm[5]*b0+cm[8],p=X/W,q=Y/W;return rot===90?[1-q,p]:rot===270?[q,1-p]:rot===180?[1-p,1-q]:[p,q];}
-/* el árbol de partes de la toma: el de la última propuesta o, si no hay, el de tres cuadros leídos (el que se ve y dos más) */
+/* el árbol de partes de la toma: el de la última propuesta o, si no hay, el de cinco cuadros leídos (el que se ve y cuatro más) */
 const aU8=a=>Uint8Array.from(a,v=>Math.round(clamp(v,0,1)*255)),deU8=a=>Float32Array.from(a,v=>v/255);
-function vaPon(t,m,p,xs){const A={t,m,C:p.C,N:p.N,P:{},X:null};xs.forEach((x,i)=>{A.P[x.j]=aU8(p.M[i]);});return VA.A=A;}
-async function vaArbol(t){const m=await rasMeta(t);if(!m)return null;if(VA.A&&VA.A.t===t&&VA.A.m===m)return VA.A;const js=[...new Set([vaJ(t,m),Math.round((m.K-1)*.15),Math.round((m.K-1)*.85)])].sort((a,b)=>a-b),xs=[],Q=[];
+function vaPon(t,m,p,xs,fl,ref){const A={t,m,C:p.C,N:p.N,P:{},X:null,fl,ref};xs.forEach((x,i)=>{A.P[x.j]=aU8(p.M[i]);});return VA.A=A;}
+async function vaArbol(t){const m=await rasMeta(t);if(!m)return null;if(VA.A&&VA.A.t===t&&VA.A.m===m)return VA.A;if(!S.propBusy)S.propStop=false;const fl=await flujoListo(t,m),ref=vaJ(t,m),js=[ref];for(const f of [.5,.1,.9,.3,.7]){const j=Math.round((m.K-1)*f);if(js.length<5&&js.every(k=>Math.abs(k-j)>.09*m.K))js.push(j);}js.sort((a,b)=>a-b);const xs=[],Q=[];
   for(const j of js){const x=await rasCuadro(t,j);if(!x)return null;xs.push(x);Q.push(limpiaRasgos(x.f,PCA_ESC,x.c,x.gh,x.gw));await sleep(0);}
-  return vaPon(t,m,partesDeToma(xs.map(x=>({f:x.f,c:x.c,gw:x.gw,gh:x.gh,z:zonaParche(x.z4,x.gw,x.gh)})),PCA_ESC,Q),xs);}
+  await semejaLista(t,m,fl);return vaPon(t,m,partesDeToma(xs.map(x=>({f:x.f,c:x.c,gw:x.gw,gh:x.gh,z:zonaParche(x.z4,x.gw,x.gh),pos:lugares(fl,m,ref,x.j)})),PCA_ESC,Q),xs,fl,ref);}
 /* cuánto es de cada grupo cada parche del cuadro leído j (se guarda en un byte: una toma larga cabe en 5 MB) */
-async function vaP(A,j){if(A.X&&A.X.j===j)return A.X;const x=await rasCuadro(A.t,j);if(!x)return null;const {gw,gh}=x;let M=A.P[j]?deU8(A.P[j]):null;if(!M){M=pertenecePartes(vectoresPartes(limpiaRasgos(x.f,PCA_ESC,x.c,gh,gw),zonaParche(x.z4,gw,gh),gh,gw),A.C,PARTES.NF+3,PARTES.K,x.c,gh,gw);A.P[j]=aU8(M);}return A.X={j,M,v:x.v,w:x.w,h:x.h,gw,gh,a:x.a};}
+async function vaP(A,j){if(A.X&&A.X.j===j)return A.X;const x=await rasCuadro(A.t,j);if(!x)return null;const {gw,gh}=x;let M=A.P[j]?deU8(A.P[j]):null;if(!M){M=pertenecePartes(vectoresPartes(limpiaRasgos(x.f,PCA_ESC,x.c,gh,gw),zonaParche(x.z4,gw,gh),gh,gw,lugares(A.fl,A.m,A.ref,j)),A.C,PARTES.NF+3,PARTES.K,x.c,gh,gw);A.P[j]=aU8(M);}return A.X={j,M,v:x.v,w:x.w,h:x.h,gw,gh,a:x.a};}
 /* la máscara de un nodo con las orillas del cuadro (derecha, como la cámara) y en la rejilla de lo que se ve */
 function vaForma(P,h){const n=P.gw*P.gh,s=new Float32Array(n);for(const g of h)for(let p=0;p<n;p++)s[p]+=P.M[g*n+p];return conFilo(s,1,P.gw,P.gh,P.v,P.w,P.h,Math.max(P.w,P.h)).T[0];}
 function vaEnVista(T,w,h){const {Gw,Gh}=vaRej();return enRejilla(T,w,h,Gw,Gh,S.fr.wk?E.warpCm():null,S.fr.rot||0);}
@@ -4445,13 +4656,27 @@ function vaCosa(u,v){let b=null;for(const m of S.take.mapas||[]){if(!esCosa(m)||
 function vaPedazos(T,w,h){const L=new Int32Array(w*h),P=[];let n=0;for(let i=0;i<T.length;i++){if(L[i]||T[i]<=.4)continue;n++;P.length=0;P.push(i);L[i]=n;while(P.length){const p=P.pop(),x=p%w,y=(p-x)/w;for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(a<0||b<0||a>=w||b>=h)continue;const q=b*w+a;if(!L[q]&&T[q]>.4){L[q]=n;P.push(q);}}}}return {L,n};}
 /* solo un pedazo de la baldosa, con su orilla suave */
 function vaSolo(T,L,id,w,h){const m=new Float32Array(w*h);for(let i=0;i<m.length;i++)m[i]=L[i]===id?1:0;const d=maxR(m,w,h,3),o=new Float32Array(w*h);for(let i=0;i<o.length;i++)o[i]=L[i]===id||(!L[i]&&d[i]>.5)?T[i]:0;return o;}
-/* esa y no las demás, en toda la toma: en cada lectura, el pedazo que más se encima con el de la lectura de junto */
-function vaInstancia(m,k0,x0,y0,id,nombre){const rot=S.take.rot||0,{w,h,cols}=m,aw=m.aw||cols*w,out=new Uint8Array(m.data.length),pon=(k,B,o)=>{const g=aGuardado(o,B.w,B.h,rot).a,ox=(k%cols)*w,oy=Math.floor(k/cols)*h;for(let y=0;y<h;y++)for(let x=0;x<w;x++)out[(oy+y)*aw+ox+x]=Math.round(255*g[y*w+x]);};
-  const uno=(k,ref)=>{const B=vaBaldosa(m,k),{L,n}=vaPedazos(B.T,B.w,B.h);let b=0;if(!ref)b=L[y0*B.w+x0];else{const c=new Float64Array(n+1);for(let i=0;i<L.length;i++)if(L[i]&&ref[i])c[L[i]]++;for(let i=1;i<=n;i++)if(c[i]>c[b])b=i;}if(!b)return ref;
-    /* si aquí se junta con otras (dos coches encimados), solo lo que queda cerca de donde venía */
-    if(ref){let a=0;for(const v of ref)a+=v;const z=maxR(ref,B.w,B.h,Math.max(3,Math.round(.4*Math.sqrt(a/Math.PI))));for(let i=0;i<L.length;i++)if(L[i]===b&&z[i]<.5)L[i]=n+1;}
-    pon(k,B,vaSolo(B.T,L,b,B.w,B.h));const r=new Float32Array(L.length);for(let i=0;i<r.length;i++)r[i]=L[i]===b?1:0;return maxR(r,B.w,B.h,2);};
-  const r0=uno(k0,null);let r=r0;for(let k=k0+1;k<m.n;k++)r=uno(k,r);r=r0;for(let k=k0-1;k>=0;k--)r=uno(k,r);return Object.assign({},m,{id,nombre,grupo:'partes',data:out,clase:null,img:null});}
+/* Esa y no las demás, en toda la toma ── cada punto de la cosa sabe de dónde viene: si en la lectura de junto era de esta, sigue siendo de esta, aunque ahora toque a otra
+   de su clase (dos coches que se enciman, el gorro que se pega a la barba); lo que apenas entra a cuadro es de la que tiene al lado. Si algo la tapa, regresa cuando
+   vuelve a verse cerca de donde estaba; si salió del cuadro, se fue. (x0, y0): el punto tocado, derecho. Trabaja en el cuadro como lo grabó la cámara */
+function vaInstancia(m,k0,x0,y0,id,nombre){const rot=S.take.rot||0,{w,h,cols}=m,n=w*h,aw=m.aw||cols*w,out=new Uint8Array(m.data.length),f0=S.take.flujo,fl=f0&&!S.take.lista&&f0.n===m.n?f0:null,se=fl&&SEM.get(fl),donde=k=>[(k%cols)*w,Math.floor(k/cols)*h],
+    lee=k=>{const [ox,oy]=donde(k),T=new Float32Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++)T[y*w+x]=m.data[(oy+y)*aw+ox+x]/255;return T;},
+    /* R: 1 la cosa, 2 otra de su clase, 0 nada. La orilla suave de la clase, y entre las dos un cambio de unos puntos */
+    pon=(k,T,R)=>{const [ox,oy]=donde(k),a=new Float32Array(n),b=new Float32Array(n);for(let i=0;i<n;i++){if(R[i]===1)a[i]=1;else if(R[i])b[i]=1;}const A=mediaR(a,w,h,3),B=mediaR(b,w,h,3);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,q=A[i]+B[i];out[(oy+y)*aw+ox+x]=q>1e-6?Math.round(255*T[i]*A[i]/q):0;}},
+    llena=(T,R)=>{const c=[];for(let i=0;i<n;i++)if(R[i])c.push(i);for(let q=0;q<c.length;q++){const p=c[q],x=p%w,y=(p-x)/w;for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(a<0||b<0||a>=w||b>=h)continue;const r=b*w+a;if(!R[r]&&T[r]>.4){R[r]=R[p];c.push(r);}}}for(let i=0;i<n;i++)if(!R[i]&&T[i]>.4)R[i]=2;return R;},
+    area=R=>{let c=0;for(let i=0;i<n;i++)if(R[i]===1)c++;return c;},orilla=R=>{for(let x=0;x<w;x++)if(R[x]===1||R[(h-1)*w+x]===1)return true;for(let y=0;y<h;y++)if(R[y*w]===1||R[y*w+w-1]===1)return true;return false;};
+  const [gx,gy]=rot===90?[y0,h-1-x0]:rot===270?[w-1-y0,x0]:rot===180?[w-1-x0,h-1-y0]:[x0,y0],T0=lee(k0),L0=vaPedazos(T0,w,h).L,b0=L0[gy*w+gx],R0=new Uint8Array(n);for(let i=0;i<n;i++)R0[i]=L0[i]?(L0[i]===b0?1:2):0;pon(k0,T0,R0);const m0=Math.round(m.n/8);
+  for(const s of [1,-1]){let T=T0,R=R0,ref=R0,A=area(R0),fuera=false,sin=0;
+    for(let k=k0+s;k>=0&&k<m.n;k+=s){const T1=lee(k),R1=new Uint8Array(n);if(fuera){pon(k,T1,R1);continue;}
+      if(fl){const q=caeFlujo(fl,k,s>0,w,h),e=se&&bilR(s>0?se.B[k-1]:se.F[k],se.w,se.h,w,h);for(let i=0;i<n;i++){if(T1[i]<=.4||q.C[i]*(e?e[i]:1)<.5)continue;const j=q.I[i]+(q.X[i]>.5?1:0)+(q.Y[i]>.5?w:0);if(T[j]>.4)R1[i]=R[j];}llena(T1,R1);}
+      let a=area(R1);
+      /* no se puede seguir punto por punto (una lista de fotos, un barrido) o algo la tapó: el pedazo que más se encima con donde estaba, y solo lo que queda cerca */
+      if(a<Math.max(8,.12*A)){if(fl&&a<8&&!sin&&A<.03*n&&orilla(ref)){fuera=true;pon(k,T1,new Uint8Array(n));continue;}
+        const {L,n:nn}=vaPedazos(T1,w,h),c=new Float64Array(nn+1);for(let i=0;i<n;i++)if(L[i]&&ref[i]===1)c[L[i]]++;let b=0;for(let i=1;i<=nn;i++)if(c[i]>c[b])b=i;R1.fill(0);
+        if(b){const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=ref[i]===1?1:0;const z=maxR(g,w,h,Math.max(3,Math.round(.4*Math.sqrt(A/Math.PI))));for(let i=0;i<n;i++)if(L[i])R1[i]=L[i]===b&&z[i]>.5?1:2;a=area(R1);}
+        if(!b||a<.12*A){sin++;if(sin>m0)fuera=true;pon(k,T1,R1.map(v=>v===1?2:v));T=T1;R=R1.map(v=>v===1?2:v);continue;}}
+      sin=0;pon(k,T1,R1);T=T1;R=R1;ref=R1;A=a;}}
+  return Object.assign({},m,{id,nombre,grupo:'partes',data:out,clase:null,img:null});}
 /* el nombre justo de una cosa: lo que más hay adentro según las 150 categorías (coche, camión, calle, barra, taburete…); si no está claro, el del grupo */
 const VA_FINO=new Set(['vehiculo','animal','objetos','piso','mesa','asiento','exterior','lampara','pantalla']);
 function vaFino(P,T,w,h,def){const s=new Float64Array(150);let t=0;for(let y=0;y<P.gh;y++)for(let x=0;x<P.gw;x++){const m=T[clamp(Math.floor((y+.5)/P.gh*h),0,h-1)*w+clamp(Math.floor((x+.5)/P.gw*w),0,w-1)];if(m<.4)continue;const p=4*(y*P.gw+x);t+=m;s[P.a[p]]+=m*P.a[p+1]/255;s[P.a[p+2]]+=m*P.a[p+3]/255;}let i=0;for(let k=1;k<150;k++)if(s[k]>s[i])i=k;return t>0&&s[i]/t>=.34?mayus(ADE_ES[i]):def;}
@@ -4496,7 +4721,7 @@ function vaFin(){VA.luz=false;commit();buildPanel();const q=VA.cad&&VA.cad.L[VA.
 /* la máscara completa de cada vasija nueva (todos los cuadros leídos), una por una y sin estorbar */
 async function vaTrabaja(){if(VA.mb)return;VA.mb=true;const fuera=q=>S.take!==q.t||!(S.rec&&S.hist.some(h=>h.includes(q.id))||S.rec&&S.rec.capas.some(c=>c.mapa===q.id));
   try{while(VA.cola.length){const q=VA.cola[0];if(fuera(q)){VA.cola.shift();continue;}if(AS.dr||G||S.play||S.propBusy||S.track||S.render||S.busy||seekBusy){await sleep(200);continue;}S.propStop=false;
-      const ms=await mapasDePartes(q.t,q.A.C,[{id:q.id,nombre:q.n,h:q.h}],null,{P:q.A.P,para:()=>S.take!==q.t||S.propBusy||S.render});if(!ms.length){if(fuera(q)||!(await rasMeta(q.t)))VA.cola.shift();else await sleep(400);continue;}
+      const ms=await mapasDePartes(q.t,q.A.C,[{id:q.id,nombre:q.n,h:q.h}],null,{P:q.A.P,ref:q.A.ref,para:()=>S.take!==q.t||S.propBusy||S.render});if(!ms.length){if(fuera(q)||!(await rasMeta(q.t)))VA.cola.shift();else await sleep(400);continue;}
       const m=ms[0],pon=L=>{const i=L.findIndex(z=>z.id===m.id);if(i>=0)L[i]=m;else L.push(m);};pon(q.t.mapas);pon(S.mapas);E.ponMapa(Object.assign({},m,{raw:{d:m.data,W:m.aw,H:m.ah}}));VA.clave='';touch('mask');await partesGuarda(q.t,q.id.split('-')[1],ms);VA.cola.shift();}}
   catch(e){console.error('vasija',e);VA.cola.length=0;}finally{VA.mb=false;asPide();}}
 /* un toque en la imagen: escoge, o abre a la que contiene si es el mismo lugar */
@@ -4560,7 +4785,8 @@ function grabaDice(){const p=$('#as-dice');if(!p)return;const x=S.track?($('#pf-
 /* encender el astrolabio (o el panel fijo de siempre: se recuerda en el aparato) */
 function asModo(v,callado){AS.on=!!v;const a=$('#app');a.classList.toggle('astro',AS.on);a.classList.remove('plegado');a.classList.remove('lista');if(!callado)try{localStorage.setItem('mesa.v1.astro',v?'1':'0');}catch(_){}
   if(!AS.on){VA.v=VA.cad=null;VA.L=null;$('#vas-l').classList.remove('on');const c=$('#vas');c.width=c.height=1;}AS.W=0;setTimeout(()=>{resize();if(S.rec&&S.fr)buildPanel();},0);}
-function asInicia(){AS.cv=$('#as-cv');AS.x=AS.cv.getContext('2d');asPrende();$('#as-play').addEventListener('click',()=>{if(S.play)stopPlay();else startPlay();asPide();});$('#as-lista').addEventListener('click',()=>asLista(true));$('#as-cerrar').addEventListener('click',()=>asLista(false));
+function asInicia(){AS.cv=$('#as-cv');AS.x=AS.cv.getContext('2d');asPrende();$('#as-play').addEventListener('click',()=>{if(S.play)stopPlay().then(asMarcas);else startPlay();asPide();});
+  D.addEventListener('keydown',e=>{const q=e.target;if(e.metaKey||e.ctrlKey||/^(TEXTAREA|SELECT)$/.test(q.tagName)||q.tagName==='INPUT'&&!/^(checkbox|range)$/.test(q.type)||!asRecortable())return;const k=e.altKey?(e.code==='KeyX'?'all':''):/^i$/i.test(e.key)?'in':/^o$/i.test(e.key)?'out':'';if(k){e.preventDefault();asTrim(k);}});$('#as-lista').addEventListener('click',()=>asLista(true));$('#as-cerrar').addEventListener('click',()=>asLista(false));
   $('#as-fijo').addEventListener('click',()=>{asModo(false);toast('Panel fijo. El sol de la orilla regresa al astrolabio.');});$('#as-sol').addEventListener('click',()=>asModo(true));
   let v=true;try{v=localStorage.getItem('mesa.v1.astro')!=='0';}catch(_){}asModo(v&&!OPT.clasico,true);if(D.fonts&&D.fonts.ready)D.fonts.ready.then(()=>{AS.anc.clear();if(AS.on){asMide();asPide();}});}
 
@@ -4610,7 +4836,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(e&&e.name==='NotAllowedError'){S.pend=file;const b=$('#pend');b.textContent='Guardar '+filename;b.hidden=false;const x=new Error('pendiente');x.code='pendiente';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={AS,VA,GR,vaToca,vaLuz,vaFin,vaCadena,vaOrillas,vaInstancia,asReparte,asGuia,asIt,asValor,asGiro,asAng,asDonde,asEtapa,asElige,asModo,asLista,asPinta,graba,dispSize,d2c,vaRej,vaC,S,flujoDeCuadros,grisV,FLU,intencion,corteD,partesRestore,rasMeta,rasCuadro,correPintor,partesDeToma,PCA_ESC,zonaParche,vistaPlana,conFilo,wmemMB,iaPasos,DEC_VIVOS,fxListo,cargarFx,ondaNueva,ondaEje,ondaPinta,ondaDatos,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,flujoEntre,flujoDeCuadros,suaveMov,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
+window.__mesa={AS,VA,GR,vaToca,vaLuz,vaFin,vaCadena,vaOrillas,vaInstancia,asReparte,asGuia,asIt,asValor,asGiro,asAng,asDonde,asEtapa,asElige,asModo,asLista,asPinta,graba,dispSize,d2c,vaRej,vaC,S,rostrosDeToma,rostroEn,rostroACapa,unePersonas,protagonistas,suavePista,sigueCara,flujoDeCuadros,grisV,FLU,intencion,corteD,partesRestore,rasMeta,rasCuadro,correPintor,partesDeToma,PCA_ESC,zonaParche,vistaPlana,conFilo,wmemMB,iaPasos,DEC_VIVOS,fxListo,cargarFx,ondaNueva,ondaEje,ondaPinta,ondaDatos,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,lutDeLaMesa,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,flujoEntre,flujoDeCuadros,suaveMov,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,hacerTodo,hacerTodoVarias,igualarTomas,sacarHistorias,abrirVarias,todoEstab,profLista,cosasListas,estabLista,pararTodo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
