@@ -5,26 +5,19 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 ## Qué hace
 
 - Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio).
-- Todo en lineal de escena: exposición, Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, color, aire de la fuente y bloom.
+- Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, color y óptica.
+- Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
 - Saturación, altas luces y sombras, de −1 a +1, en lineal y antes de la copia. La saturación cambia el color y deja cada cosa en su zona; se frena sola en los colores más vivos. Altas luces y sombras mueven la luz por zonas y el color la acompaña.
-- Enseña la imagen a través de tu LUT de copia, con el mapa y el histograma de zonas de la 0 a la X, o la forma de onda de la imagen en zonas (botón «Onda»).
+- Óptica, en el orden en que viaja la luz: la atmósfera con la distancia, el aire alrededor de una fuente (bruma, neblina o niebla) y sus rayos, la dispersión del lente medida en siete lentes de cámara, un filtro de difusión, y destellos de estrella o anamórficos. Lo que la cámara quemó recupera su fuerza solo para la luz que se abre.
+- Enseña la imagen a través de **Yesod**, la copia: del negativo al positivo, calculada con fórmulas en cada pixel, sin LUT ni malla, con el mapa y el histograma de zonas de la 0 a la X. Sus números vienen en el archivo de película (`.tiferetfx`). Sin él, sirve cualquier LUT `.cube` 3D que espere Apple Log / Rec.2020.
 - Halación y grano de película: la halación en lineal, justo antes de la copia, con un solo desenfoque para el halo y la suavidad (dos deslizadores que en ×1 dan su medida original), y el grano al final, sobre la imagen ya copiada, nuevo en cada cuadro. Los números del color, la halación y el grano vienen en un archivo de película (`.tiferetfx`) que la app pide una vez.
 - **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Saca historias 9:16 y la toma completa en MP4, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
-- Capa «onda»: la forma de onda de la toma (zona contra lugar); se pinta encima para bajar o subir solo esas zonas en ese lado del cuadro, suave.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
-## El astrolabio
+## Toca una cosa
 
-<p align="center"><img src="marca/tiferet-astrolabio.png" width="550" alt="El astrolabio: el sol al centro, los anillos y la serpiente"></p>
-
-Toda la mesa está en un instrumento que se lee en una sola línea, del sol hacia afuera: qué (la etapa), cuál (el control o la capa), cuánto (su valor) y cuándo (el cuadro). Cada anillo gira con el dedo. El de afuera es la serpiente que se muerde la cola: una vuelta es la toma completa y lo que ya pasó es de oro. Los picos son las once zonas, con lo que hay de cada una en el cuadro. El sol es Tikún.
-
-Para recortar la toma se gira la serpiente: a los lados del cuadro salen «Entra aquí» y «Sale aquí». Lo que queda fuera se apaga, y sus dos orillas se jalan con el dedo.
-
-Para dar luz no hace falta buscar un control: toca una cosa de la imagen y una línea de oro le da la vuelta por su forma real; sin soltar, desliza hacia arriba y le entra luz, hacia abajo y se le quita. Otro toque en el mismo lugar abre a la cosa que la contiene: la taza, la mesa, ese lado del cuarto. De lado, corre el tiempo.
-
-Quien prefiera el panel de siempre lo tiene en «Panel fijo».
+En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
 
 ## Tikún: cada cosa con su luz
 
@@ -44,12 +37,12 @@ El nombre viene de la cábala de Luria: la luz rompió las vasijas que la recib�
 
 1. Abre **https://rubaal111.github.io/tiferet/** en Safari.
 2. Toca Compartir y luego **Agregar a inicio**, con **Abrir como app web** activado (si no, salen las barras de Safari).
-3. Ábrela desde su ícono. La primera vez pide tu LUT de copia (`.cube`): elígelo desde Archivos. Se queda guardado en el aparato.
+3. Ábrela desde su ícono. La primera vez pide la copia: elige desde Archivos el archivo de película (`.tiferetfx`) o un LUT `.cube`. Se queda guardado en el aparato.
 4. La primera vez que uses profundidad, caras o selección, con Wi‑Fi, baja los modelos (unos 130 MB) y los guarda. Después ya no necesita internet.
 
 ## Lo que no viene aquí
 
-Ni el LUT de copia, ni el archivo de película (`.tiferetfx`), ni tomas: la app los pide y los guarda solo en tu aparato. El código del color, la halación y el grano sí viene; sus números y su tabla, no. Sin el archivo, esos controles quedan apagados.
+Ni el archivo de película (`.tiferetfx`), ni ningún LUT, ni tomas: la app los pide y los guarda solo en tu aparato. El código de la copia, el color, la halación y el grano sí viene; sus números y sus tablas, no. Sin el archivo, esos controles quedan apagados y la imagen se ve con el LUT que cargues.
 
 ## El nombre y la marca
 
@@ -72,6 +65,8 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | [DINOv2](https://github.com/facebookresearch/dinov2) ViT‑S/14 + cabeza ADE20K | qué es cada cosa, y los rasgos que leen el Pintor y Ariadna | Apache‑2.0 |
 | Pintor (propio; imágenes CC0 o de dominio público de The Met, National Gallery of Art, Cleveland Museum of Art, Art Institute of Chicago, Rijksmuseum y Library of Congress) | cuánta luz va en cada parte | GPL‑3.0 o posterior, como la app |
 | Ariadna (propio; videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y las mismas imágenes de dominio público) | quién es quién de un cuadro a otro | GPL‑3.0 o posterior, como la app |
+| Balance (propio; aprendió con [SimpleCube++](https://github.com/Visillect/CubePlusPlus), CC BY 4.0) | de qué color es la luz | GPL‑3.0 o posterior, como la app |
+| Dispersión del lente: lo que midieron Ritt y otros, [*Sensors* 2020](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7663958/) | el bloom «Lente» | CC BY 4.0 |
 | [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | selección con toques | Apache‑2.0 |
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | motor de los modelos | MIT |
