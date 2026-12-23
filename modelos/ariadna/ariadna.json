@@ -1,0 +1,38 @@
+{
+ "version": "ariadna-0c08997a",
+ "modelo": "Ariadna",
+ "pesos": [
+  {
+   "archivo": "ariadna.000",
+   "png": true,
+   "bytes": 1582080,
+   "pngbytes": 1463203
+  }
+ ],
+ "grafos": {
+  "378x504": {
+   "archivo": "ariadna_378x504.onnx",
+   "png": true,
+   "bytes": 438098,
+   "pngbytes": 44883
+  },
+  "504x378": {
+   "archivo": "ariadna_504x378.onnx",
+   "png": true,
+   "bytes": 438098,
+   "pngbytes": 44891
+  },
+  "280x504": {
+   "archivo": "ariadna_280x504.onnx",
+   "png": true,
+   "bytes": 339314,
+   "pngbytes": 38515
+  },
+  "504x280": {
+   "archivo": "ariadna_504x280.onnx",
+   "png": true,
+   "bytes": 339314,
+   "pngbytes": 38044
+  }
+ }
+}

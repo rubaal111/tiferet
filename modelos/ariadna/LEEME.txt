@@ -1,0 +1,21 @@
+Ariadna: quién es quién de un cuadro a otro (modelo propio de Tiferet, 396 mil números, 1.6 MB)
+
+Qué hace: en un cuadro se sabe de quién es cada parche (lo que se tocó, el rostro, una parte de Tikún); ella dice de quién es en todos los demás. Lee lo
+que la app ya guarda de cada lectura (los rasgos de DINOv2 por parche de 14 px, el color y el lugar), recuerda hasta cinco cuadros y le pregunta a cada
+parche nuevo a quién se parece, pesando por dónde debería estar según el movimiento. Si no se parece a nada, no es de nadie: lo que pasa por delante no
+se queda con la luz de lo que tapa, y cuando la cosa vuelve a verse, la reconoce.
+
+Con qué aprendió: 1,136 tomas armadas a propósito para complicarle la vida: algo que cruza o se queda enfrente, otra igual que pasa junto, un poste muy
+cerca del lente, salir de cuadro y regresar, barridos, acercarse y alejarse, cambios de luz y de foco. La base son 462 videos de SA-V con sus máscaras y
+327 tomas hechas recorriendo pinturas y fotografías de dominio público (las mismas del Pintor).
+
+Cómo salió, en 242 tomas (1,529 cosas) de videos que nunca vio, contra la forma de seguir de la versión 1.5: la máscara coincide con la verdadera 66 %
+(antes 42 %), y mientras algo tapa a la cosa, la luz que cae en otra es 4 % (antes 25 %). Lo que más le cuesta: cosas de uno o dos parches (4 % del ancho
+del cuadro) y dos iguales que se quedan encimadas mucho tiempo.
+
+De dónde vienen los videos: SA-V (Segment Anything Video), de Meta, licencia CC BY 4.0, https://ai.meta.com/datasets/segment-anything-video/ (se
+recortaron, se encimaron y se les cambió la luz para armar las tomas). Las pinturas y fotografías son CC0 o sin restricciones conocidas; ver
+../pintor/LEEME.txt. Aquí no viene ningún video ni imagen.
+
+Para la mesa: ONNX en cuatro tamaños (27x36, 36x27, 20x36 y 36x20 parches) que comparten los pesos, envueltos como PNG de 8 bits en gris.
+Los rasgos salen de DINOv2 ViT-S/14 (Meta, Apache-2.0; ver ../cosas/LEEME.txt).

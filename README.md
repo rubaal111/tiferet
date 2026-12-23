@@ -32,7 +32,9 @@ Es el dodge & burn de Tiferet. En vez de dibujar ventanas, separa la toma en sus
 
 La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella.
 
-Lo mismo pasa con todo lo que entra y sale de cuadro: cada punto de la imagen se sigue a lo largo de la toma y toda su vida en pantalla vota qué es, así que su luz llega y se va con la cosa, y lo que aparece después en ese lugar no se la queda.
+Lo mismo pasa con todo lo que entra y sale de cuadro, y con lo que algo tapa. Quien reconoce cada cosa de un cuadro a otro es **Ariadna**, un modelo propio y chico (396 mil números, 1.6 MB) hecho solo para eso. Si alguien pasa por delante, la luz no se le pega. Si la cosa se esconde, su luz se va con lo que se le ve y regresa cuando vuelve. Y entre dos con el mismo uniforme, se queda con quien se escogió. Una elipse puesta a mano se cuida igual: lo que cruza por delante se recorta de ella con su propia forma.
+
+Ariadna aprendió con 1,136 tomas armadas a propósito para complicarle la vida: algo que cruza o se queda enfrente, otra igual que pasa junto, un poste pegado al lente, salir y regresar, barridos, cambios de luz y de foco. En 1,529 cosas de videos que nunca vio, su máscara coincide con la verdadera 66 % (la forma anterior de seguir, 42 %) y, mientras algo tapa a la cosa, la luz que cae en otra es 4 % (antes 25 %). En una toma de prueba con cuatro personas del mismo uniforme que se tocan y se cruzan, la luz cubre el 91 % de la que se escogió (antes el 46 %).
 
 Cuánta luz va en cada parte lo dice un modelo propio, el Pintor (1.7 millones de números, 7 MB), que corre en el aparato junto con las reglas de zonas. Aprendió con 8,500 pinturas y fotografías de dominio público de museos: a cada una se le quitó la intención de la luz, para dejarla como la habría encontrado una cámara, y él aprendió a devolvérsela. En 16 obras que nunca vio devuelve en promedio el 57 % de la luz que se les movió; las reglas de zonas solas, el 21 %.
 
@@ -67,8 +69,9 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 |---|---|---|
 | [Gyroflow](https://github.com/gyroflow/gyroflow) 1.7.1 (portado) | estabilizar | GPL‑3.0 o posterior |
 | [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) | profundidad | Apache‑2.0 |
-| [DINOv2](https://github.com/facebookresearch/dinov2) ViT‑S/14 + cabeza ADE20K | qué es cada cosa, y los rasgos que lee el Pintor | Apache‑2.0 |
+| [DINOv2](https://github.com/facebookresearch/dinov2) ViT‑S/14 + cabeza ADE20K | qué es cada cosa, y los rasgos que leen el Pintor y Ariadna | Apache‑2.0 |
 | Pintor (propio; imágenes CC0 o de dominio público de The Met, National Gallery of Art, Cleveland Museum of Art, Art Institute of Chicago, Rijksmuseum y Library of Congress) | cuánta luz va en cada parte | GPL‑3.0 o posterior, como la app |
+| Ariadna (propio; videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y las mismas imágenes de dominio público) | quién es quién de un cuadro a otro | GPL‑3.0 o posterior, como la app |
 | [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | selección con toques | Apache‑2.0 |
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | motor de los modelos | MIT |
