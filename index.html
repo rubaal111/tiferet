@@ -902,6 +902,7 @@ void main(){int pid=int(gl_FragCoord.x);vec4 st=texelFetch(uPts,ivec2(pid,0),0);
 const D=document, $=(s,r=D)=>r.querySelector(s), $$=(s,r=D)=>[...r.querySelectorAll(s)];
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const clone=o=>JSON.parse(JSON.stringify(o));
+{const a=Element.prototype.append;Element.prototype.append=function(...k){return a.apply(this,k.filter(x=>x!=null&&x!==false));};}
 function el(tag,at,...kids){const e=D.createElement(tag);for(const k in (at||{})){const v=at[k];if(v===false||v==null)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on')){e.addEventListener(k.slice(2),v);if(k==='onclick')e.__c=v;}else e.setAttribute(k,v===true?'':v);}for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:D.createTextNode(c));}return e;}
 const OPT=window.__MESA_OPTS||{};
 /* Memorias compartidas de WebAssembly en la página (las del lector de ProRes): en Safari cada una aparta de entrada TODO su máximo de
@@ -1105,7 +1106,15 @@ const G_GUIDE=`uniform sampler2D uG; uniform vec3 uGain; uniform float uOff;
 float guideI(ivec2 q){ float Y=max(dot(texelFetch(uG,q,0).rgb*uGain,LW),1e-7); return clamp((log2(Y/0.18)+5.-uOff+4.)/15.,0.,1.); }
 vec3 guide3(ivec2 q){ return clamp((log2(max(texelFetch(uG,q,0).rgb*uGain,vec3(1e-5)))+10.)/15.,0.,1.); }
 `;
-const G_CUBIC=`vec4 cubW(float t){ const float A=-0.75; vec4 w; float a=t+1.,b=1.-t; w.x=((A*a-5.*A)*a+8.*A)*a-4.*A; w.y=((A+2.)*t-(A+3.))*t*t+1.; w.z=((A+2.)*b-(A+3.))*b*b+1.; w.w=1.-w.x-w.y-w.z; return w; }
+const G_RASGO=`vec3 rasgo(vec3 c){ c=max(c,vec3(1e-5)); return vec3(log2(dot(c,LW)/.18),log2(c.r/c.g),log2(c.b/c.g)); }
+`;
+const G_CUBIC=`vec4 catW(float t){ float a=t*t,b=a*t; return vec4(-.5*b+a-.5*t,1.5*b-2.5*a+1.,-1.5*b+2.*a+.5*t,.5*b-.5*a); }
+vec4 cubica(sampler2D t,vec2 dst,vec2 scale){ ivec2 sz=textureSize(t,0); vec2 f=(dst+.5)*scale-.5,i0=floor(f),tt=f-i0; vec4 wx=catW(tt.x),wy=catW(tt.y),acc=vec4(0.);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++) acc+=wx[i]*wy[j]*texelFetch(t,clamp(ivec2(i0)+ivec2(i-1,j-1),ivec2(0),sz-1),0); return acc; }
+vec4 bspW(float t){ float u=1.-t,a=t*t,b=u*u; return vec4(b*u,3.*a*t-6.*a+4.,3.*b*u-6.*b+4.,a*t)/6.; }
+vec4 suave(sampler2D t,vec2 dst,vec2 scale){ ivec2 sz=textureSize(t,0); vec2 f=(dst+.5)*scale-.5,i0=floor(f),tt=f-i0; vec4 wx=bspW(tt.x),wy=bspW(tt.y),acc=vec4(0.);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++) acc+=wx[i]*wy[j]*texelFetch(t,clamp(ivec2(i0)+ivec2(i-1,j-1),ivec2(0),sz-1),0); return acc; }
+vec4 cubW(float t){ const float A=-0.75; vec4 w; float a=t+1.,b=1.-t; w.x=((A*a-5.*A)*a+8.*A)*a-4.*A; w.y=((A+2.)*t-(A+3.))*t*t+1.; w.z=((A+2.)*b-(A+3.))*b*b+1.; w.w=1.-w.x-w.y-w.z; return w; }
 vec4 bicubic(sampler2D t,vec2 dst,vec2 scale){ ivec2 sz=textureSize(t,0); vec2 f=(dst+.5)*scale-.5; vec2 i0=floor(f); vec2 tt=f-i0; vec4 wx=cubW(tt.x),wy=cubW(tt.y); vec4 acc=vec4(0.);
   for(int j=0;j<4;j++) for(int i=0;i<4;i++){ ivec2 p=clamp(ivec2(i0)+ivec2(i-1,j-1),ivec2(0),sz-1); acc+=wx[i]*wy[j]*texelFetch(t,p,0); } return acc; }
 `;
@@ -1219,7 +1228,7 @@ function cgxTabla(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;
 const fxListo=()=>!!(CG_PARAM&&CG_GRANO);
 function fxCargaDatos(d){CG_PARAM=d.param;CG_GRANO=d.grano;}
 const SH={
-msum:G_GUIDE+`uniform sampler2DArray uPoly; uniform sampler2D uOnda; uniform vec2 uSrc,uSz; uniform int uN,uNP; uniform vec4 uA[24]; uniform vec4 uB[24]; uniform float uPS[${MAXP}]; out vec4 o;
+msum:G_GUIDE+`uniform sampler2DArray uPoly; uniform sampler2D uOnda,uSk; uniform float uAk; uniform vec2 uSrc,uSz; uniform int uN,uNP; uniform vec4 uA[24]; uniform vec4 uB[24]; uniform float uPS[${MAXP}]; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec2 p=vec2(ip); float LS=max(uSz.x,uSz.y); float I=guideI(ip);
   float d=length(vec2(p.x-uSrc.x,(p.y-uSrc.y)*1.3))/LS; float field=exp(-d/0.4); float s=0.;
   for(int k=0;k<uN;k++){ vec4 a=uA[k],b=uB[k]; int t=int(a.x+.5); float m=0.;
@@ -1234,7 +1243,7 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec2 p=vec2(ip); float LS=max(uSz.
     else if(t==9){ float c=a.z<.5?p.x:p.y,du=b.z-b.y,u=clamp((c-b.y)/(abs(du)<1e-6?1e-6:du),0.,1.),z=clamp(I*15.-4.+a.w,0.,10.); m=a.y*texture(uOnda,vec2((u*15.+.5)/16.,(b.x+z+.5)*b.w)).r; }
     s+=m; }
   for(int k=0;k<uNP;k++) s+=uPS[k]*texelFetch(uPoly,ivec3(ip,k),0).r;
-  o=vec4(s,I,I*s,I*I); }`,
+  if(uAk>0.) I+=uAk*texelFetch(uSk,ip,0).r; o=vec4(s,I,I*s,I*I); }`,
 /* textura: el log de la luz ya etalonada (guía × ganancia, exposición y stops), en unidades 0-1, y su base por filtro guiado a sí mismo */
 txin:G_GUIDE+`uniform sampler2D uSt; uniform float uEv; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float Y=max(dot(texelFetch(uG,ip,0).rgb*uGain,LW),1e-7); float u=(log2(Y)+uEv+texelFetch(uSt,ip,0).r+12.)/15.; o=vec4(u,u,u*u,u*u); }`,
@@ -1260,10 +1269,10 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec4 a
   for(int j=-uR;j<=uR;j++){ ivec2 q=ip+uDir*j; a+=texelFetch(uT,ivec2(refl(q.x,sz.x),refl(q.y,sz.y)),0); } o=a/float(2*uR+1); }`,
 gfab:`uniform sampler2D uT; uniform float uEps; out vec4 o;
 void main(){ vec4 m=texelFetch(uT,ivec2(gl_FragCoord.xy),0); float a=(m.z-m.y*m.x)/(m.w-m.y*m.y+uEps); o=vec4(a,m.x-a*m.y,0.,1.); }`,
-gffin:G_GUIDE+`uniform sampler2D uT; uniform int uR; out vec4 o;
+gffin:G_GUIDE+`uniform sampler2D uT,uSk; uniform float uAk; uniform int uR; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec2 a=vec2(0.);
   for(int j=-uR;j<=uR;j++) a+=texelFetch(uT,ivec2(ip.x,refl(ip.y+j,sz.y)),0).xy; a/=float(2*uR+1);
-  o=vec4(a.x*guideI(ip)+a.y,0.,0.,1.); }`,
+  float I=guideI(ip); if(uAk>0.) I+=uAk*texelFetch(uSk,ip,0).r; o=vec4(a.x*I+a.y,a.x,uAk>0.?texelFetch(uSk,ip,0).r:0.,1.); }`,
 gauss:`uniform sampler2D uT,uAcc; uniform ivec2 uDir; uniform int uR,uUse,uBorder; uniform float uSig,uW; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec4 a=vec4(0.); float ws=0.;
   for(int j=-uR;j<=uR;j++){ float w=exp(-float(j*j)/(2.*uSig*uSig)); ivec2 q=ip+uDir*j; ws+=w;
@@ -1281,27 +1290,48 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec4 m0=texelFetch(u0,ip,0),m1=tex
   vec3 mI=m0.rgb; float mp=m0.a; vec3 cv=m1.rgb-mI*mp;
   float rr=m1.a-mI.r*mI.r+uEps,rg=m2.r-mI.r*mI.g,rb=m2.g-mI.r*mI.b,gg=m2.b-mI.g*mI.g+uEps,gb=m2.a-mI.g*mI.b,bb=m3.r-mI.b*mI.b+uEps;
   vec3 A=inverse(mat3(rr,rg,rb,rg,gg,gb,rb,gb,bb))*cv; o=vec4(A,mp-dot(A,mI)); }`,
-cgff:G_GUIDE+`uniform sampler2D uT; uniform int uR; out vec4 o;
+cgff:G_GUIDE+`uniform sampler2D uT; uniform int uR,uSu; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec4 a=vec4(0.);
   for(int j=-uR;j<=uR;j++) a+=texelFetch(uT,ivec2(ip.x,refl(ip.y+j,sz.y)),0); a/=float(2*uR+1);
-  o=vec4(clamp(dot(a.rgb,guide3(ip))+a.a,0.,1.)); }`,
+  if(uSu==2){ o=a; return; } float v=clamp(dot(a.rgb,guide3(ip))+a.a,0.,1.); o=vec4(uSu==1?sstep(v):v); }`,
 copy:`uniform sampler2D uT; out vec4 o; void main(){ o=texelFetch(uT,ivec2(gl_FragCoord.xy),0); }`,
-grade:G_CUBIC+`uniform sampler2D uL,uSt,uAtm,uTx; uniform vec3 uGain,uAir,uAtmP; uniform float uEv,uTxA,uOff,uCal,uLimp; uniform vec2 uMsz,uFsz,uSrcF,uMirP; uniform vec4 uMir; uniform int uSame,uAtmOn,uTxOn,uMirOn; out vec4 o;
+/* silueta del cielo. sil_a: a 1/8, el color (luz en stops, rojo y azul contra verde) y su cuadrado, sumados donde el mapa está seguro de que es cielo (o0, o1) y de que no (o2, o3) */
+sil_a:G_RASGO+`uniform sampler2D uG,uS; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*8,n=textureSize(uG,0); o0=vec4(0.); o1=vec4(0.); o2=vec4(0.); o3=vec4(0.);
+  for(int j=0;j<8;j++)for(int i=0;i<8;i++){ ivec2 q=b+ivec2(i,j); if(q.x>=n.x||q.y>=n.y) continue; vec3 f=rasgo(texelFetch(uG,q,0).rgb); float s=texelFetch(uS,q,0).r,a=sstep((s-.88)/.1)/64.,c=sstep((.12-s)/.1)/64.;
+    o0+=a*vec4(f,1.); o1+=a*vec4(f*f,0.); o2+=c*vec4(f,1.); o3+=c*vec4(f*f,0.); } }`,
+/* sil_b: esas sumas, desenfocadas (cada lugar toma el color de su alrededor); uAc: se suma a lo de antes (cerca pesa 1; más lejos, 1/100 y 1/10 000: solo cuentan si cerca no hay) */
+sil_b:`uniform sampler2D u0,u1,u2,u3,a0,a1,a2,a3; uniform ivec2 uDir; uniform int uR,uAc; uniform float uSig,uW; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy),n=textureSize(u0,0); float ws=0.; vec4 b0=vec4(0.),b1=vec4(0.),b2=vec4(0.),b3=vec4(0.);
+  for(int j=-uR;j<=uR;j++){ float w=exp(-.5*float(j*j)/(uSig*uSig)); ws+=w; ivec2 q=ip+uDir*j; if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,n))) continue; b0+=w*texelFetch(u0,q,0); b1+=w*texelFetch(u1,q,0); b2+=w*texelFetch(u2,q,0); b3+=w*texelFetch(u3,q,0); }
+  float k=uW/ws; o0=k*b0; o1=k*b1; o2=k*b2; o3=k*b3; if(uAc==1){ o0+=texelFetch(a0,ip,0); o1+=texelFetch(a1,ip,0); o2+=texelFetch(a2,ip,0); o3+=texelFetch(a3,ip,0); } }`,
+/* sil_c: ¿este pixel se parece más al cielo de aquí o a lo que no es cielo? (dos campanas de color por lugar, y lo que dice el mapa como punto de partida). Lo que el mapa tiene por seguro no cambia */
+sil_c:G_RASGO+`uniform sampler2D uG,uS,u0,u1,u2,u3; uniform int uSolo; out vec4 o;
+vec4 bl(sampler2D t,vec2 p){ ivec2 mx=textureSize(t,0)-1; p=clamp(p,vec2(0.),vec2(mx)); vec2 f0=floor(p),u=p-f0; ivec2 q=ivec2(f0); return mix(mix(texelFetch(t,q,0),texelFetch(t,min(q+ivec2(1,0),mx),0),u.x),mix(texelFetch(t,min(q+ivec2(0,1),mx),0),texelFetch(t,min(q+ivec2(1,1),mx),0),u.x),u.y); }
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float s=texelFetch(uS,ip,0).r; o=vec4(sstep((s-.3)/.4),0.,0.,1.); if(uSolo==1) return;
+  vec2 p=(vec2(ip)+.5)/8.-.5; vec4 a=bl(u0,p),c=bl(u2,p); if(a.a<1e-9||c.a<1e-9) return;
+  vec3 f=rasgo(texelFetch(uG,ip,0).rgb),m=a.rgb/a.a,k=c.rgb/c.a,v=max(bl(u1,p).rgb/a.a-m*m,0.)+vec3(.0025,.0009,.0009),x=max(bl(u3,p).rgb/c.a-k*k,0.)+vec3(.0625,.0064,.0064),e=f-m,g=f-k; float z=clamp(s,.003,.997);
+  float A=1./(1.+exp(-clamp(.5*(dot(g*g/x+log(x),vec3(1.))-dot(e*e/v+log(v),vec3(1.)))+log(z/(1.-z)),-30.,30.))); if(s<.1) A*=sstep((s-.02)/.08); o.r=max(A,sstep((s-.9)/.07)); }`,
+grade:G_CUBIC+`uniform sampler2D uL,uSt,uAtm,uTx,uSkc; uniform float uAk; uniform vec3 uGain,uAir,uAtmP; uniform float uEv,uTxA,uOff,uCal,uLimp; uniform vec2 uMsz,uFsz,uSrcF,uMirP; uniform vec4 uMir; uniform vec2 uMsE; uniform vec3 uMsW,uMsK; uniform int uSame,uAtmOn,uTxOn,uMirOn; out vec4 o;
+/* quita color como el control Saturación hacia −1, aquí con una cantidad para cada pixel (s de 0 a 1): la misma cuenta que cgSat */
+vec3 menosColor(vec3 L,float s){ vec3 h=pow(log(1.+max(L,0.)/uMsE.x),vec3(uMsE.y)); float I=max(dot(h,uMsW),1e-12); vec3 c=h-I; float u=length(c)/I,t1=min(2.*s,1.),t2=max(2.*s-1.,0.),r=(1.-uMsK.z*t2)*(1.-uMsK.x*t1*u/(t1+uMsK.y*(1.-t1)*u+1e-6));
+  return uMsE.x*(exp(pow(max(I+r*c,0.),vec3(1./uMsE.y)))-1.); }
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=max(texelFetch(uL,ip,0).rgb*uGain,0.);
   /* el resplandor del sol en el lente (lo que sube el piso de los negros en este cuadro) se resta, sin bajar de 1/4 de la luz */
   if(uLimp>0.) L=max(L-vec3(uLimp),.25*L);
-  float st=uSame==1?texelFetch(uSt,ip,0).r:bicubic(uSt,vec2(ip),uMsz/uFsz).r;
+  float st; if(uSame==1) st=texelFetch(uSt,ip,0).r; else { vec4 q=cubica(uSt,vec2(ip),uMsz/uFsz); st=q.r;
+    if(uAk>0.){ vec4 k=cubica(uSkc,vec2(ip),uMsz/uFsz); st+=uAk*q.g*(sstep(dot(k.rgb,clamp((log2(max(texelFetch(uL,ip,0).rgb*uGain,vec3(1e-5)))+10.)/15.,0.,1.))+k.a)-q.b); } }
   vec3 c=L*exp2(clamp(uEv+st,-3.,3.));
   /* textura (Adams): el detalle del log de la luz sobre su base guiada, solo en las zonas II-VI; sube o baja la luz, sin curva */
-  if(uTxOn==1){ float det=uSame==1?texelFetch(uTx,ip,0).r:bicubic(uTx,vec2(ip),uMsz/uFsz).r; float z=log2(max(dot(c,LW),1e-7)/.18)+5.-uOff;
+  if(uTxOn==1){ float det=uSame==1?texelFetch(uTx,ip,0).r:cubica(uTx,vec2(ip),uMsz/uFsz).r; float z=log2(max(dot(c,LW),1e-7)/.18)+5.-uOff;
     float wz=sstep((z-1.5)/1.)*(1.-sstep((z-6.4)/.8)); c*=exp2(clamp(det*uTxA*wz,-.5,.5)); }
   /* la luz tibia alrededor de la fuente (el sol de la tarde): más rojo y menos azul cerca, como Printer Lights que se apagan con la distancia */
   if(uCal!=0.){ float w=exp(-length(vec2(ip)-uSrcF)/max(uFsz.x,uFsz.y)/.45); c*=exp2(uCal*w*vec3(1.,.25,-1.)); }
-  if(uAtmOn==1){ float d=uSame==1?texelFetch(uAtm,ip,0).r:bicubic(uAtm,vec2(ip),uMsz/uFsz).r; float f=clamp((1.-d-uAtmP.y)/max(1.-uAtmP.y,1e-3),0.,1.); float hz=uAtmP.x*pow(f,uAtmP.z); c=c*(1.-hz)+uAir*hz; }
-  /* el color sigue la mirada: fuera de la capa elegida el color se va mezclando con su propio gris (en lineal, la luz no cambia), más entre
-     más lejos, hasta perder uMirP.x a uMirP.y píxeles de su orilla (curva suave) */
+  if(uAtmOn==1){ float d=uSame==1?texelFetch(uAtm,ip,0).r:cubica(uAtm,vec2(ip),uMsz/uFsz).r; float f=clamp((1.-d-uAtmP.y)/max(1.-uAtmP.y,1e-3),0.,1.); float hz=uAtmP.x*pow(f,uAtmP.z); c=c*(1.-hz)+uAir*hz; }
+  /* el color sigue la mirada: fuera de la capa elegida baja la saturación, más entre más lejos, hasta uMirP.x (0 a 1: lo que el control
+     Saturación hace de 0 a −1) a uMirP.y píxeles de su orilla (curva suave) */
   if(uMirOn==1){ vec2 q=(vec2(ip)-uMir.xy)/uMir.zw; float e=clamp(max(length(q)-1.,0.)*sqrt(uMir.z*uMir.w)/uMirP.y,0.,1.); e=e*e*(3.-2.*e);
-    float Y=dot(c,LW); c=vec3(Y)+(c-vec3(Y))*(1.-uMirP.x*e); }
+    if(e>0.) c=menosColor(c,uMirP.x*e); }
   o=vec4(max(c,0.),1.); }`,
 dain:G_YUV+G_TONE+`uniform ivec2 uSsz,uOsz; uniform int uRotD,uMode; uniform float uEv; uniform vec4 uCor; out vec4 o;
 /* la vista de los modelos de IA (profundidad, selección, caras): fija, sin el LUT de copia, para que no cambien al cambiar de LUT y vean el
@@ -1324,9 +1354,9 @@ void main(){ ivec2 qp=ivec2(gl_FragCoord.xy); vec3 acc=vec3(0.);
   o=vec4(acc/16.,1.); }`,
 comp:G_CUBIC+G_TONE+`uniform sampler2D uIn,uBloom,uZt,uAirG,uAirR; uniform int uUseBloom,uVX,uAirOn; uniform float uAmt,uVXmin,uVXfe; uniform vec3 uAirC,uAirY; uniform vec2 uQsz,uFsz; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 x=texelFetch(uIn,ip,0).rgb;
-  if(uUseBloom==1) x+=uAmt*max(bicubic(uBloom,vec2(ip),uQsz/uFsz).rgb,0.);
-  else if(uUseBloom==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=bicubic(uBloom,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
-  if(uAirOn==1){ vec4 ag=bicubic(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(bicubic(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
+  if(uUseBloom==1) x+=uAmt*max(suave(uBloom,vec2(ip),uQsz/uFsz).rgb,0.);
+  else if(uUseBloom==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=suave(uBloom,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
+  if(uAirOn==1){ vec4 ag=suave(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(suave(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
   x=tone(x); vec3 v=lutTet(aenc(x));
   float Yd=dot(pow(clamp(v,0.,1.),vec3(2.4)),vec3(0.2126,0.7152,0.0722)); float u=pow(Yd,1./2.4)*2047.; float i0=min(floor(u),2046.);
   float z=mix(texelFetch(uZt,ivec2(int(i0),0),0).r,texelFetch(uZt,ivec2(int(i0)+1,0),0).r,u-i0); o=vec4(v,z); }`,
@@ -1340,15 +1370,15 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 a=vec3(0.);
     for(int i=int(floor(x0));float(i)<x1;i++){ float wx=min(x1,float(i+1))-max(x0,float(i)); if(wx<=0.) continue; a+=wx*wy*encAt(ivec2(i,j)); ws+=wx*wy; } }
   o=vec4(toLin(a/ws),1.); }`,
 sgb:G_CUBIC+`uniform sampler2D uG,uB,uAirG,uAirR; uniform int uUse,uVX,uAirOn; uniform float uAmt,uVXmin,uVXfe; uniform vec3 uAirC,uAirY; uniform vec2 uQsz,uFsz; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 x=texelFetch(uG,ip,0).rgb; if(uUse==1) x+=uAmt*max(bicubic(uB,vec2(ip),uQsz/uFsz).rgb,0.);
-  else if(uUse==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=bicubic(uB,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
-  if(uAirOn==1){ vec4 ag=bicubic(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(bicubic(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 x=texelFetch(uG,ip,0).rgb; if(uUse==1) x+=uAmt*max(suave(uB,vec2(ip),uQsz/uFsz).rgb,0.);
+  else if(uUse==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=suave(uB,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
+  if(uAirOn==1){ vec4 ag=suave(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(suave(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
   o=vec4(x,1.); }`,
 dn2:`uniform sampler2D uT; out vec4 o;
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2; ivec2 n=textureSize(uT,0); vec4 a=vec4(0.);
   for(int j=0;j<2;j++) for(int i=0;i<2;i++){ ivec2 q=p+ivec2(i,j); if(q.x<n.x&&q.y<n.y) a+=texelFetch(uT,q,0); } o=.25*a; }`,
 upacc:G_CUBIC+`uniform sampler2D uT,uAcc; uniform vec2 uScale; uniform float uW; uniform int uFirst; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec4 v=uW*max(bicubic(uT,vec2(ip),uScale),vec4(0.)); o=uFirst==1?v:texelFetch(uAcc,ip,0)+v; }`,
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec4 v=uW*max(suave(uT,vec2(ip),uScale),vec4(0.)); o=uFirst==1?v:texelFetch(uAcc,ip,0)+v; }`,
 smm:`uniform sampler2D uT; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); vec3 mn=vec3(3e38),mx=vec3(-3e38);
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec3 v=texelFetch(uT,clamp(ip+ivec2(i,j),ivec2(0),sz-1),0).rgb; mn=min(mn,v); mx=max(mx,v); }
@@ -1379,7 +1409,7 @@ scomp:G_CUBIC+G_TONE+CG_GRA.granoFn+`uniform int uGrano; uniform sampler2D uWin,
 uniform vec4 uRr; uniform float uPer,uDk,uTt; uniform vec4 uK[5]; uniform vec4 uCh[4]; uniform vec2 uCc[4]; uniform vec3 uWhite; out vec4 o;
 float Dw(float s){ s=mod(s,uPer); float d=0.; for(int j=0;j<5;j++) d+=sin(TP*uK[j].x*s/uPer+uK[j].y+TP*uK[j].w*uTt+uK[j].z)/(1.+.6*float(j)); return d*uDk; }
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 d=ip-uWr.xy; bool inW=d.x>=0&&d.y>=0&&d.x<uWr.z&&d.y<uWr.w; vec3 lin;
-  if(inW) lin=texelFetch(uWin,d2sI(d,uOsz,uRot),0).rgb; else lin=max(bicubic(uBg,vec2(ip),uBsc).rgb*uBgk,0.);
+  if(inW) lin=texelFetch(uWin,d2sI(d,uOsz,uRot),0).rgb; else lin=max(suave(uBg,vec2(ip),uBsc).rgb*uBgk,0.);
   vec3 v=clamp(lutTet(aenc(lin)),0.,1.);
   if(uMarco==1&&!inW){ vec2 p=vec2(ip); float RX=uRr.x,RY=uRr.y,RW=uRr.z,RH=uRr.w;
     float dt=p.y-(RY-Dw(p.x-RX)),dr=(RX+RW+Dw(RW+p.y-RY))-p.x,db=(RY+RH+Dw(RW+RH+RX+RW-p.x))-p.y,dl=p.x-(RX-Dw(2.*RW+RH+RY+RH-p.y));
@@ -1405,7 +1435,7 @@ vec3 colT(int f,vec2 uv){ f=clamp(f,0,uCz.w-1); ivec2 org=ivec2((f%uCz.z)*uCz.x,
 /* lo que hay aquí en este cuadro, igual de chico que lo guardado: luz en stops y rojo y azul contra verde */
 vec3 aqui(vec2 sz){ vec2 s=sz/vec2(uCz.xy)*.33; ivec2 g=textureSize(uG,0); vec3 c=vec3(0.); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)c+=texelFetch(uG,clamp(ivec2(gl_FragCoord.xy+vec2(i,j)*s),ivec2(0),g-1),0).rgb; c=max(c/9.,vec3(1e-6)); return vec3(log2(dot(c,LW)/.18),log2(c.r/c.g),log2(c.b/c.g)); }
 float lejos(vec3 a,vec3 b){ vec3 d=(a-b)*vec3(1.4,1.1,1.1); float k=smoothstep(-8.,-4.,min(a.x,b.x)); return d.x*d.x+k*(d.y*d.y+d.z*d.z); }
-uniform sampler2D uM,uFl; uniform ivec4 uFz; uniform vec3 uFt; uniform int uFlOn; uniform vec2 uTile,uMsz,uR; uniform int uCols,uN,uMWarp,uRaw,uGt; uniform vec3 uGa; uniform vec4 uGe; uniform float uF; uniform mat3 uMH; out vec4 o;
+uniform sampler2D uM,uFl,uSk,uS0; uniform int uSkM,uFu; uniform ivec4 uFz; uniform vec3 uFt; uniform int uFlOn; uniform vec2 uTile,uMsz,uR; uniform int uCols,uN,uMWarp,uRaw,uGt; uniform vec3 uGa; uniform vec4 uGe; uniform float uF; uniform mat3 uMH; out vec4 o;
 float tileAt(int f,vec2 p){ f=clamp(f,0,uN-1); ivec2 ts=ivec2(uTile); ivec2 org=ivec2((f%uCols)*ts.x,(f/uCols)*ts.y); vec2 q=clamp(p,vec2(0.),uTile-1.); vec2 q0=floor(q),t=q-q0; ivec2 a=ivec2(q0),b=min(a+1,ts-1);
   float v00=texelFetch(uM,org+a,0).r,v10=texelFetch(uM,org+ivec2(b.x,a.y),0).r,v01=texelFetch(uM,org+ivec2(a.x,b.y),0).r,v11=texelFetch(uM,org+b,0).r; return mix(mix(v00,v10,t.x),mix(v01,v11,t.x),t.y); }
 /* cómo se mueve la imagen aquí en este tramo, en fracciones del cuadro (rejilla uFz.xy; uFz.z columnas; uFz.w el tramo) */
@@ -1417,7 +1447,11 @@ void main(){ vec2 m=gl_FragCoord.xy; if(uMWarp==1){ vec3 s=uMH*vec3(m/uMsz,1.); 
   float v=mix(tileAt(f0,p0),tileAt(f0+1,p1),tt);
   if(uCOn==1&&tt>0.){ vec3 c=aqui(uMsz); float e0=lejos(c,colT(int(uCf.x),(p0+.5)/uTile)),e1=lejos(c,colT(int(uCf.y),(p1+.5)/uTile)),w0=(1.-tt)*(exp(-1.5*e0)+.01),w1=tt*(exp(-1.5*e1)+.01); v=(w0*tileAt(f0,p0)+w1*tileAt(f0+1,p1))/(w0+w1); v*=1.-uOc*smoothstep(2.,5.,min(e0,e1)); }
   if(uRaw==1){ o=vec4(v,0.,0.,1.); return; }
-  float w=abs(uR.y-uR.x)<1e-4?step(uR.x,v):sstep((v-uR.x)/(uR.y-uR.x));
+  ivec2 ip=ivec2(gl_FragCoord.xy); float A=uSkM>0||uFu==1?texelFetch(uSk,ip,0).r:0.; bool inv=uR.y<uR.x-1e-4; vec2 rr=inv&&uSkM==2?uR.yx:uR;
+  if(uSkM==1) v=A; else if(uSkM==2) v=min(v/max(1.-texelFetch(uS0,ip,0).r,.05),1.);
+  float w=abs(rr.y-rr.x)<1e-4?step(rr.x,v):sstep((v-rr.x)/(rr.y-rr.x));
+  if(uSkM==2){ w*=1.-A; if(inv) w=1.-w; } else if(uSkM==3) w=A; else if(uSkM==4) w=1.-A; else if(uSkM==5) w=inv?max(w,A):w*(1.-A);
+  if(uFu==1) w*=1.-A;
   if(uGt==3){ float dd=length((gl_FragCoord.xy-.5-uGe.xy)/uGe.zw); w*=sstep((1.+uGa.y-dd)/uGa.y); }
   else if(uGt>0){ vec2 fp=gl_FragCoord.xy-.5; float c=uGt==1?(uGa.x<.5?fp.x:fp.y):clamp(guideI(ivec2(gl_FragCoord.xy))*15.-4.,-4.,11.),d=uGa.z-uGa.y; w*=sstep((c-uGa.y)/(abs(d)<1e-3?1e-3:d)); }
   o=vec4(w,0.,0.,1.); }`,
@@ -1450,9 +1484,9 @@ for(const k in CG_HAL)SH['cg_'+k]=CG_HAL[k];SH.cg_ruido=CG_GRA.ruido;SH.cg_grano
 SH.cg_granoPrueba=CG_GRA.granoFn+`uniform float uV; out vec4 o; void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float v=uV<0.?float(ip.x)/float(textureSize(uN,0).x-1):uV; o=vec4(cgGrano(vec3(v),ip),1.); }`;
 SH.compL=G_CUBIC+G_TONE+`uniform sampler2D uIn,uBloom,uAirG,uAirR; uniform int uUseBloom,uVX,uAirOn; uniform float uAmt,uVXmin,uVXfe; uniform vec3 uAirC,uAirY; uniform vec2 uQsz,uFsz; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 x=texelFetch(uIn,ip,0).rgb;
-  if(uUseBloom==1) x+=uAmt*max(bicubic(uBloom,vec2(ip),uQsz/uFsz).rgb,0.);
-  else if(uUseBloom==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=bicubic(uBloom,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
-  if(uAirOn==1){ vec4 ag=bicubic(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(bicubic(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
+  if(uUseBloom==1) x+=uAmt*max(suave(uBloom,vec2(ip),uQsz/uFsz).rgb,0.);
+  else if(uUseBloom==2){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=suave(uBloom,vec2(ip),uQsz/uFsz); x=max(x+uAmt*(max(bb.rgb,0.)/max(bb.a,1e-3)-x*t),0.); }
+  if(uAirOn==1){ vec4 ag=suave(uAirG,vec2(ip),uQsz/uFsz); x+=uAirC*(max(ag.r,0.)/max(ag.a,1e-3))+uAirY*max(suave(uAirR,vec2(ip),uQsz/uFsz).r,0.); }
   o=vec4(tone(x),1.); }`;
 SH.compV=G_TONE+CG_GRA.granoFn+`uniform sampler2D uLp,uZt; uniform int uGrano; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 v=lutTet(aenc(texelFetch(uLp,ip,0).rgb));
@@ -1537,7 +1571,7 @@ function makeEngine(cv){
       if(m.raw){gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,m.raw.W,m.raw.H,0,gl.RED,gl.UNSIGNED_BYTE,m.raw.d);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);}
       else gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,m.img);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.BROWSER_DEFAULT_WEBGL);
       for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
-      MAPS[m.id]=Object.assign({},m,{t,img:null,raw:null,data:null});}
+      MAPS[m.id]=Object.assign({},m,{t,img:null,raw:null,data:null,dat:m.data||(m.raw&&m.raw.d)||null});}
     slots=[];dirty.mask=true;}
   /* el movimiento medido entre los cuadros leídos (flujoDeCuadros), como textura: una rejilla por tramo */
   let FL=null;
@@ -1550,19 +1584,36 @@ function makeEngine(cv){
   function coloresU(M,n){const f=Math.floor((n-(M.ini||0))/(M.paso||1)),na=(M.ini||0)+f*(M.paso||1),a=CL_?(na-CL_.ini)/CL_.paso:-1,b=CL_?(na+(M.paso||1)-CL_.ini)/CL_.paso:-1,si=CL_&&(M.paso||1)>1&&n!==na&&f>=0&&f+1<M.n&&Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b<CL_.n;tx('uC',si?CL_:M.t);i1('uCOn',si?1:0);if(si){gl.uniform4i(cur.l('uCz'),CL_.w,CL_.h,CL_.cols,CL_.n);f2('uCf',a,b);f1('uOc',M.oc?M.oc[f]||0:0);}}
   function flujoU(M,n){coloresU(M,n);const c=FL&&(M.paso||1)>1?(n-FL.ini)/FL.paso:-1,k=Math.floor(c);if(!FL||c<0||k>=FL.n||c===k&&(FL.ini+k*FL.paso-(M.ini||0))%(M.paso||1)===0){i1('uFlOn',0);tx('uFl',FL||T.praw||MAPS[Object.keys(MAPS)[0]]);return;}
     const f=Math.floor((n-(M.ini||0))/(M.paso||1)),na=(M.ini||0)+f*(M.paso||1),nb=na+(M.paso||1),s=FL.ini+k*FL.paso;tx('uFl',FL);gl.uniform4i(cur.l('uFz'),FL.gw,FL.gh,FL.cols,k);f3('uFt',[(n-s)/FL.paso,(na-s)/FL.paso,(nb-s)/FL.paso]);i1('uFlOn',1);}
-  function mapaRaw(id,n){const M=MAPS[id];if(!M||!F||F.exporting)return null;const {mw,mh}=F;use(P.mapa,fb(T.pB),mw,mh);guideU([1,1,1]);tx('uM',M.t);f2('uTile',M.w,M.h);i1('uCols',M.cols);f1('uF',((n||0)-(M.ini||0))/(M.paso||1));flujoU(M,n||0);i1('uN',M.n);f2('uMsz',mw,mh);f2('uR',0,1);i1('uRaw',1);
-    if(WARP){i1('uMWarp',1);gl.uniformMatrix3fv(cur.l('uMH'),false,WARP.cm);}else i1('uMWarp',0);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.pB));return {w:mw,h:mh,a:readF(mw,mh)};}
-  function updateMapa(k,c,g){const {mw,mh}=F,M=MAPS[c.mapa];use(P.mapa,fb(T.pB),mw,mh);i1('uRaw',0);tx('uM',M.t);f2('uTile',M.w,M.h);i1('uCols',M.cols);f1('uF',((R._n||0)-(M.ini||0))/(M.paso||1));flujoU(M,R._n||0);i1('uN',M.n);f2('uMsz',mw,mh);f2('uR',+c.desde,+c.hasta);guideU(g);{const z=c.zona,l=z&&z.t==='lado',v=z&&z.t==='clave',q=z&&z.t==='elipse';i1('uGt',l?1:v?2:q?3:0);if(q)gl.uniform4f(cur.l('uGe'),z.c[0],z.c[1],Math.max(z.r[0],1),Math.max(z.r[1],1));f3('uGa',q?[0,z.pl,0]:l?[z.eje==='y'?1:0,+z.u0,+z.u1]:v?[0,+z.desde,+z.hasta]:[0,0,1]);}
+  function mapaRaw(id,n){const M=MAPS[id];if(!M||!F||F.exporting)return null;const {mw,mh}=F;crudo(M,n,T.pB);gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.pB));return {w:mw,h:mh,a:readF(mw,mh)};}
+  function crudo(M,n,dst){const {mw,mh}=F;use(P.mapa,fb(dst),mw,mh);guideU([1,1,1]);tx('uM',M.t);f2('uTile',M.w,M.h);i1('uCols',M.cols);f1('uF',((n||0)-(M.ini||0))/(M.paso||1));flujoU(M,n||0);i1('uN',M.n);f2('uMsz',mw,mh);f2('uR',0,1);i1('uRaw',1);
+    if(WARP){i1('uMWarp',1);gl.uniformMatrix3fv(cur.l('uMH'),false,WARP.cm);}else i1('uMWarp',0);draw();}
+  /* ¿qué tanto de un mapa es cielo? (0 a 1, en una muestra de lugares y de cuadros): si es más de la mitad, la silueta del cielo no lo recorta */
+  function deCielo(M){const C=MAPS['cosa-cielo'];if(!C)return 1;if(M.dcDe===C.t)return M.dc;let a=0,b=0;
+    if(!M.dat||!C.dat){a=/^(cosa|parte|libre)-/.test(M.id)?0:1;b=1;}
+    else{const lee=(Q,k,u,v)=>{const x=Math.min(Q.w-1,Math.floor(u*Q.w)),y=Math.min(Q.h-1,Math.floor(v*Q.h));return Q.dat[(Math.floor(k/Q.cols)*Q.h+y)*(Q.aw||Q.cols*Q.w)+(k%Q.cols)*Q.w+x]/255;},K=Math.min(M.n,6);
+      for(let i=0;i<K;i++){const k=Math.round((M.n-1)*(K<2?0:i/(K-1))),kc=clamp(Math.round(((M.ini||0)+k*(M.paso||1)-(C.ini||0))/(C.paso||1)),0,C.n-1);for(let y=0;y<45;y++)for(let x=0;x<60;x++){const u=(x+.5)/60,v=(y+.5)/45,m=lee(M,k,u,v);if(m>.02){a+=m*lee(C,kc,u,v);b+=m;}}}}
+    M.dcDe=C.t;return M.dc=b?a/b:0;}
+  /* la silueta exacta del cielo en este cuadro -> T.sk (1 = cielo) y T.s0 (el mapa suave); null si la toma no tiene cielo. Se hace una vez por cuadro. Sin texturas de 32 bits queda la orilla suave */
+  function silueta(g){const M=MAPS['cosa-cielo'];if(!M||OPT.sinsilueta)return null;const {mw,mh}=F,key=(R._n||0)+wkey;if(T.sk&&slots.sk===key)return T.sk;
+    if(!T.sk){T.sk=tex(mw,mh,FM);T.s0=tex(mw,mh,FM);if(F32){const gw=Math.ceil(mw/8),gh=Math.ceil(mh/8);T.sm=[0,1,2,3].map(()=>[0,1,2,3].map(()=>tex(gw,gh,'f32')));T.smF=T.sm.map(q=>mrt(...q));}}
+    crudo(M,R._n||0,T.s0);let ac=0;
+    if(F32){const {w:gw,h:gh}=T.sm[0][0],LS=Math.max(mw,mh);use(P.sil_a,T.smF[0],gw,gh);tx('uG',T.guide);tx('uS',T.s0);draw();
+      [[40,1],[120,1e-2],[320,1e-4]].forEach(([s,wg],i)=>{const sc=s*LS/7680,st=Math.max(1,Math.floor(sc/5)),pas=(a,b,x,y,w,acu)=>{use(P.sil_b,T.smF[b],gw,gh);T.sm[a].forEach((t,j)=>tx('u'+j,t));T.sm[2+ac].forEach((t,j)=>tx('a'+j,t));i2('uDir',x,y);i1('uR',Math.ceil(2.6*sc/st));f1('uSig',sc/st);f1('uW',w);i1('uAc',acu);draw();};
+        pas(0,1,st,0,1,0);pas(1,2+(ac^1),0,st,wg,i?1:0);ac^=1;});}
+    use(P.sil_c,fb(T.pB),mw,mh);tx('uG',T.guide);tx('uS',T.s0);if(F32)T.sm[2+ac].forEach((t,j)=>tx('u'+j,t));i1('uSolo',F32?0:1);draw();refine(0,g,fb(T.sk),1e-4);
+    if(F32&&!F.same){if(!T.skc)T.skc=tex(mw,mh,FM);use(P.cgff,fb(T.skc),mw,mh);guideU(g);tx('uT',T.c[1]);i1('uR',6);i1('uSu',2);draw();}slots.sk=key;return T.sk;}
+  function updateMapa(k,c,g,sk){const {mw,mh}=F,M=MAPS[c.mapa];use(P.mapa,fb(T.pB),mw,mh);i1('uRaw',0);tx('uM',M.t);f2('uTile',M.w,M.h);i1('uCols',M.cols);f1('uF',((R._n||0)-(M.ini||0))/(M.paso||1));flujoU(M,R._n||0);i1('uN',M.n);f2('uMsz',mw,mh);f2('uR',+c.desde,+c.hasta);guideU(g);{const z=c.zona,l=z&&z.t==='lado',v=z&&z.t==='clave',q=z&&z.t==='elipse';i1('uGt',l?1:v?2:q?3:0);if(q)gl.uniform4f(cur.l('uGe'),z.c[0],z.c[1],Math.max(z.r[0],1),Math.max(z.r[1],1));f3('uGa',q?[0,z.pl,0]:l?[z.eje==='y'?1:0,+z.u0,+z.u1]:v?[0,+z.desde,+z.hasta]:[0,0,1]);}
+    {const d=(a,b)=>Math.abs(+c.desde-a)<.011&&Math.abs(+c.hasta-b)<.011,m=!sk?0:c.mapa==='cosa-cielo'?(d(.3,.7)?3:d(.7,.3)?4:1):c.mapa==='profundidad'?5:deCielo(M)<.5?2:0;i1('uSkM',m);i1('uFu',sk&&c.fuera?1:0);if(sk){tx('uSk',T.sk);tx('uS0',T.s0);}}
     if(WARP){i1('uMWarp',1);gl.uniformMatrix3fv(cur.l('uMH'),false,WARP.cm);}else i1('uMWarp',0);draw();refine(k,g);}
   function updatePoly(k,pts,g){const {mw,mh}=F,LS=Math.max(mw,mh);fillPoly(pts,mw,mh,praw);gl.bindTexture(gl.TEXTURE_2D,T.praw.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mw,mh,gl.RED,gl.UNSIGNED_BYTE,praw);
     const sig=0.008*LS;gauss(T.praw,T.pA,1,0,sig);gauss(T.pA,T.pB,0,1,sig);refine(k,g);}
-  function refine(k,g){const {mw,mh}=F;
+  function refine(k,g,dst,eps){const {mw,mh}=F;dst=dst||polyFb[k];
     if(F32){use(P.cgfh,T.cf,mw,mh);guideU(g);tx('uP',T.pB);i1('uR',6);draw();
       for(let i=0;i<4;i++)box(T.c[i],T.d[i],0,1,6);
-      use(P.cgfs,fb(T.c[0]),mw,mh);T.d.forEach((t,i)=>tx('u'+i,t));f1('uEps',2e-4);draw();
+      use(P.cgfs,fb(T.c[0]),mw,mh);T.d.forEach((t,i)=>tx('u'+i,t));f1('uEps',eps||2e-4);draw();
       box(T.c[0],T.c[1],1,0,6);
-      use(P.cgff,polyFb[k],mw,mh);guideU(g);tx('uT',T.c[1]);i1('uR',6);draw();
-    }else{use(P.copy,polyFb[k],mw,mh);tx('uT',T.pB);draw();}}
+      use(P.cgff,dst,mw,mh);guideU(g);tx('uT',T.c[1]);i1('uR',6);i1('uSu',eps?1:0);draw();
+    }else{use(P.copy,dst,mw,mh);tx('uT',T.pB);draw();}}
   /* sin argumento: todas las capas -> mapa de stops (T.st). Con el índice de una capa: solo ella, con peso 1 -> su máscara (T.mk),
      por el mismo filtro guiado; usa las formas y mapas que la pasada normal acaba de dejar listas */
   function runMask(only){const solo=only!=null,{mw,mh}=F,g=totalGain(R.luz),gk=g.map(v=>v.toFixed(5)).join();
@@ -1573,25 +1624,26 @@ function makeEngine(cv){
     if(ondas.length){const buf=new Float32Array(ONDA_NX*ONDA_NZ*ONDA_MAX*4);ondas.forEach((c,k)=>c.g.forEach((v,j)=>{buf[4*(k*ONDA_NX*ONDA_NZ+j)]=clamp(+v||0,-3,3);}));
       gl.bindTexture(gl.TEXTURE_2D,T.onda.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,ONDA_NX,ONDA_NZ*ONDA_MAX,gl.RGBA,gl.FLOAT,buf);}
     for(let ci=0;ci<caps.length;ci++){const c=caps[ci];if(c.on===false)continue;const yo=ci===only,s=solo?(yo?1:0):(+c.s||0);
-      const li=c.t==='elipse'&&c.libre&&MAPS[c.libre]&&polys.length<NP;if(solo&&!yo&&c.t!=='forma'&&c.t!=='mapa'&&!li)continue;
+      const lb=c.t==='elipse'&&c.libre&&MAPS[c.libre]?c.libre:null,fu=c.t==='elipse'&&c.fuera&&MAPS[c.fuera]?c.fuera:null,li=(lb||fu)&&polys.length<NP;if(solo&&!yo&&c.t!=='forma'&&c.t!=='mapa'&&!li)continue;
       if(c.t==='vineta')put(1,s);else if(c.t==='bordes')put(2,s);else if(c.t==='campo')put(3,s);else if(c.t==='sombra')put(4,s);
       else if(c.t==='rampa'){let d=c.u1-c.u0;if(Math.abs(d)<1)d=d<0?-1:1;const nm=solo?Math.max(Math.abs(+c.s0||0),Math.abs(+c.s1||0),1e-6):1;put(5,0,c.eje==='y'?1:0,c.u0,c.u0+d,(+c.s0||0)/nm,(+c.s1||0)/nm);}
       else if(c.t==='banda')put(6,s,c.eje==='y'?1:0,c.c,Math.max(c.sig,1));
-      else if(li){polys.push({t:'mapa',mapa:c.libre,desde:.3,hasta:.7,s:c.s,zona:{t:'elipse',c:c.c,r:c.r,pl:Math.max(c.pluma==null?0.8:c.pluma,0.02)}});if(yo)PSolo=polys.length-1;}
+      else if(li){polys.push({t:'mapa',mapa:lb||fu,desde:lb?.3:.7,hasta:lb?.7:.3,fuera:lb&&fu,s:c.s,zona:{t:'elipse',c:c.c,r:c.r,pl:Math.max(c.pluma==null?0.8:c.pluma,0.02)}});if(yo)PSolo=polys.length-1;}
       else if(c.t==='elipse')put(7,s,Math.max(c.pluma==null?0.8:c.pluma,0.02),c.c[0],c.c[1],Math.max(c.r[0],1),Math.max(c.r[1],1));
       else if(c.t==='clave'){const lim=c.u0!=null&&c.u1!=null;put(8,s,c.eje==='x'?0:1,+c.desde,+c.hasta,lim?+c.u0:0,lim?+c.u1:0);}
       else if(c.t==='onda'){const k=ondas.indexOf(c);if(k>=0)put(9,s,c.eje==='y'?1:0,k*ONDA_NZ,+c.u0,+c.u1,1/(ONDA_NZ*ONDA_MAX),0,+R.luz.ev||0);}
       else if(c.t==='forma'&&c.pts&&c.pts.length>=3&&polys.length<NP){polys.push(c);if(yo)PSolo=polys.length-1;}
       else if(c.t==='mapa'&&MAPS[c.mapa]&&polys.length<NP){polys.push(c);if(yo)PSolo=polys.length-1;}}
+    const sk=polys.some(c=>c.t==='mapa')?silueta(g):null,skU=()=>{f1('uAk',sk?.7:0);if(sk)tx('uSk',sk);};if(!solo)slots.usaSk=!!sk;
     if(solo){if(PSolo>=0)PS[PSolo]=1;}
-    else{polys.forEach((c,k)=>{const key=c.t==='mapa'?JSON.stringify([c.mapa,+c.desde,+c.hasta,R._n||0,c.zona||0])+wkey:JSON.stringify(c.pts);if(!slots[k]||slots[k].key!==key){if(c.t==='mapa')updateMapa(k,c,g);else updatePoly(k,c.pts,g);slots[k]={key,gk};}PS[k]=+c.s||0;});
+    else{polys.forEach((c,k)=>{const key=c.t==='mapa'?JSON.stringify([c.mapa,+c.desde,+c.hasta,R._n||0,c.zona||0,c.fuera||0])+wkey:JSON.stringify(c.pts);if(!slots[k]||slots[k].key!==key){if(c.t==='mapa')updateMapa(k,c,g,sk);else updatePoly(k,c.pts,g);slots[k]={key,gk};}PS[k]=+c.s||0;});
     gainKey=gk;}const dst=solo?T.mk:T.st;const src=R.luz.fuente||[mw/2,mh/2];
     use(P.msum,fb(T.mA),mw,mh);guideU(g);tx('uPoly',tPoly,gl.TEXTURE_2D_ARRAY);tx('uOnda',T.onda);f2('uSrc',src[0],src[1]);f2('uSz',mw,mh);i1('uN',n);i1('uNP',polys.length);
-    gl.uniform4fv(cur.l('uA'),A);gl.uniform4fv(cur.l('uB'),B);gl.uniform1fv(cur.l('uPS'),PS);draw();
+    gl.uniform4fv(cur.l('uA'),A);gl.uniform4fv(cur.l('uB'),B);gl.uniform1fv(cur.l('uPS'),PS);skU();draw();
     if(F32){box(T.mA,T.mB,1,0,12);box(T.mB,T.mA,0,1,12);
       use(P.gfab,fb(T.mB),mw,mh);tx('uT',T.mA);f1('uEps',R.geps||3e-4);draw();
       box(T.mB,T.mA,1,0,12);
-      use(P.gffin,fb(dst),mw,mh);guideU(g);tx('uT',T.mA);i1('uR',12);draw();
+      use(P.gffin,fb(dst),mw,mh);guideU(g);tx('uT',T.mA);i1('uR',12);skU();draw();
     }else{box(T.mA,T.mB,1,0,12);box(T.mB,dst,0,1,12);}}
   function stalePolys(){return slots.some(s=>s&&s.gk!==gainKey);}
   function refreshPolys(){slots.forEach(s=>{if(s&&s.gk!==gainKey)s.key='';});dirty.mask=true;}
@@ -1629,14 +1681,14 @@ function makeEngine(cv){
     use(P.gfab,fb(T.mB),mw,mh);tx('uT',T.mA);f1('uEps',0.02/225);draw();
     box(T.mB,T.mA,1,0,6);
     use(P.txfin,fb(T.tx),mw,mh);guideU(g);tx('uT',T.mA);tx('uSt',T.st);f1('uEv',ev);i1('uR',6);draw();}
-  /* la capa que sigue la mirada (la primera elipse con color): centro y radios en píxeles del cuadro, cuánto color pierde lo lejano y a
-     qué distancia de su orilla lo pierde todo (una fracción de la media diagonal) */
-  function miradaU(R){const c=(R.capas||[]).find(q=>q.t==='elipse'&&q.col&&q.on!==false&&+q.col.cant>0);if(!c)return null;const kx=F.w/F.mw,ky=F.h/F.mh;
-    return [(c.c[0]+.5)*kx-.5,(c.c[1]+.5)*ky-.5,Math.max(c.r[0],1)*kx,Math.max(c.r[1],1)*ky,clamp(+c.col.cant,0,0.9),Math.max(1,(c.col.alcance==null?0.8:+c.col.alcance)*0.5*Math.hypot(F.w,F.h))];}
+  /* la capa que sigue la mirada (la primera elipse con color): centro y radios en píxeles del cuadro, hasta dónde baja la saturación de lo
+     lejano y a qué distancia de su orilla llega (una fracción de la media diagonal). Los números vienen del archivo de película: sin él, no hace nada */
+  function miradaU(R){const c=fxListo()?(R.capas||[]).find(q=>q.t==='elipse'&&q.col&&q.on!==false&&+q.col.sat<0):null;if(!c)return null;const kx=F.w/F.mw,ky=F.h/F.mh;
+    return [(c.c[0]+.5)*kx-.5,(c.c[1]+.5)*ky-.5,Math.max(c.r[0],1)*kx,Math.max(c.r[1],1)*ky,clamp(-c.col.sat,0,1),Math.max(1,(c.col.alcance==null?0.8:+c.col.alcance)*0.5*Math.hypot(F.w,F.h))];}
   function runGrade(){const {w,h,mw,mh}=F,g=totalGain(R.luz);const airC=atmosU(g),tOn=txOn();if(tOn)runTex(g);
-    use(P.grade,fb(T.grade),w,h);tx('uL',T.lin);tx('uSt',T.st);f3('uGain',g);f1('uEv',+R.luz.ev||0);f2('uMsz',mw,mh);f2('uFsz',w,h);i1('uSame',F.same?1:0);
+    use(P.grade,fb(T.grade),w,h);tx('uL',T.lin);tx('uSt',T.st);{const f=!F.same&&F32&&slots.sk&&T.skc&&slots.usaSk;f1('uAk',f?.7:0);if(f)tx('uSkc',T.skc);}f3('uGain',g);f1('uEv',+R.luz.ev||0);f2('uMsz',mw,mh);f2('uFsz',w,h);i1('uSame',F.same?1:0);
     i1('uTxOn',tOn?1:0);tx('uTx',T.tx);f1('uTxA',tOn?+R.textura.cant:0);f1('uOff',Z.OFF);
-    {const m=miradaU(R);i1('uMirOn',m?1:0);if(m){gl.uniform4f(cur.l('uMir'),m[0],m[1],m[2],m[3]);f2('uMirP',m[4],m[5]);}}
+    {const m=miradaU(R);i1('uMirOn',m?1:0);if(m){const k=CG_PARAM.tono.sat;gl.uniform4f(cur.l('uMir'),m[0],m[1],m[2],m[3]);f2('uMirP',m[4],m[5]);f2('uMsE',k.eps,k.p);f3('uMsW',k.w);f3('uMsK',[k.a,k.c1,k.A]);}}
     {const a=R.aire,cal=a&&a.on?+a.calido||0:0,fu=R.luz.fuente||[mw/2,mh/2];f1('uCal',cal);f2('uSrcF',(fu[0]+.5)*w/mw-.5,(fu[1]+.5)*h/mh-.5);
       f1('uLimp',a&&a.on&&+a.limpio>0&&a.pn!=null?Math.max(+a.limpio*a.pn,0):0);}
     if(airC){i1('uAtmOn',1);tx('uAtm',T.atm);f3('uAir',airC);f3('uAtmP',[+R.atmos.cant,+R.atmos.desde||0,R.atmos.curva==null?1.5:+R.atmos.curva]);}else{i1('uAtmOn',0);tx('uAtm',T.st);}draw();}
@@ -1856,7 +1908,7 @@ function norm(r){const b=BLANK();r=r||{};const o={v:3,nombre:r.nombre,exacta:!!r
   o.luz.pl=Object.assign({red:25,green:25,blue:25},o.luz.pl||{});
   /* recetas de antes (v1): el azul en 24.6 era el valor de entrada equivocado, no un ajuste; y la luz de color según la fuente ya no existe */
   if(!(r.v>=2)){if(Math.abs(+o.luz.pl.blue-24.6)<1e-9&&+o.luz.pl.red===25&&+o.luz.pl.green===25)o.luz.pl.blue=25;o.luz.wb=wbDeDWG(o.luz.wb);}delete o.luz.pl_sombra;delete o.luz.pl_cerca;
-  o.capas=(r.capas||[]).filter(c=>c&&c.t).map(c=>clone(c));o.geps=r.geps||3e-4;o.bloom=Object.assign(b.bloom,r.bloom||{});if(r.bloom&&r.bloom.modo==null)o.bloom.modo=r.bloom.on===false?'velo':'luces';o.atmos=Object.assign(b.atmos,r.atmos||{});o.tono=Object.assign(b.tono,r.tono||{});for(const k in o.tono)o.tono[k]=clamp(+o.tono[k]||0,-1,1);
+  o.capas=(r.capas||[]).filter(c=>c&&c.t).map(c=>clone(c));for(const c of o.capas)if(c.col&&c.col.sat==null){const k=+c.col.cant||0;if(k>0)c.col={sat:-roundH(clamp(.35+2.2*k,0,1),2),alcance:c.col.alcance};else delete c.col;}o.geps=r.geps||3e-4;o.bloom=Object.assign(b.bloom,r.bloom||{});if(r.bloom&&r.bloom.modo==null)o.bloom.modo=r.bloom.on===false?'velo':'luces';o.atmos=Object.assign(b.atmos,r.atmos||{});o.tono=Object.assign(b.tono,r.tono||{});for(const k in o.tono)o.tono[k]=clamp(+o.tono[k]||0,-1,1);
   /* la Subtractive Saturation (la reemplaza tono.sat) y Smooth Tetra ya no existen: si una receta los traía prendidos, queda la marca hasta que se revise su color */
   if(r.v>=3&&r.subsat&&r.subsat.on===true)o.subsat={on:true};if(teniaTetra(r.tetra))o.tetra={on:true};
   o.textura=Object.assign(b.textura,r.textura||{});o.aire=Object.assign(b.aire,r.aire||{});if(r.ia&&typeof r.ia==='object')o.ia=clone(r.ia);if(o.aire.k&&!o.aire.k.length)delete o.aire.k;if(o.aire.piso&&!o.aire.piso.length)delete o.aire.piso;if(o.luz.sigue&&!(Array.isArray(o.luz.sigue)&&o.luz.sigue.length))delete o.luz.sigue;
@@ -2054,7 +2106,7 @@ function closeSheet(){const h=$('#hoja');if(h.hidden)return;h.hidden=true;$('#pi
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.6',VERSION_FECHA='22 de diciembre de 2026';
+const VERSION='1.7',VERSION_FECHA='22 de diciembre de 2026';
 function ayudaTxt(){return [
   ['astro','El astrolabio',['Abajo está el astrolabio. Se lee en una sola línea, del sol hacia arriba: qué (la etapa), cuál (el control o la capa), cuánto (su valor) y cuándo (el cuadro). Cada anillo gira con el dedo; un toque en una palabra la trae al centro.',
     'El sol es Tikún: le da su luz a cada cosa de la toma. Otro toque lo detiene. Mientras trabaja, la toma se vuelve una sola línea que gira; tócala para quitarla y volverla a ver.',
@@ -2076,6 +2128,7 @@ function ayudaTxt(){return [
     'Textura es el contraste local de Adams: el detalle de cada cosa sobre su propia luz, solo de la zona II a la VI (corteza, follaje, telas, piedra). Sube y baja la luz por lugar, sin curva; el cielo y las luces no se tocan.']],
   ['zonas','Zonas',['Tikún es el dodge & burn de Tiferet: cada cosa con su luz. «Proponer zonas» separa la toma en sus partes, con su forma real (la mesa, el coche, el cielo), y el modelo pintor, que aprendió a poner la luz con 8,500 pinturas y fotografías, dice cuánta va en cada una; las reglas de zonas ponen la exposición general, el rostro en la V y de dónde viene la luz. Corre en el aparato, sin internet, y todo queda como capas que se pueden mover, ajustar o quitar. La luz de un rostro va con la persona: la busca en toda la toma, cuadro por cuadro, y donde no se le ve la cara se va suave.'+(S.ia?' «Con Claude» manda el cuadro a tu cuenta de Claude y tarda alrededor de un minuto.':''),
     'Las capas siguen a cada cosa cuadro por cuadro y se deslizan con el movimiento. Quien las reconoce es Ariadna, un modelo chico hecho para esto: si la cosa sale de cuadro, si algo le pasa por delante o si se cruza con otra igual, su luz se va con lo que se le ve y regresa cuando vuelve; lo que la tapa no se la queda. En la cábala, tikún es devolver cada luz a su vasija: aquí la vasija es la forma de cada cosa. «Intención» las hace más fuertes o más discretas a todas juntas. En cada una, «Dónde pesa» la deja en toda la cosa, solo en lo claro, solo en lo oscuro o de un lado.',
+    'Contra el cielo, la luz de las capas termina en la silueta de cada cosa: en cada cuadro la app compara el color de cada pixel con el del cielo de alrededor, así no queda halo. Una elipse puede no caer en el cielo: «No toca el cielo».',
     '«Hacer todo» estabiliza, calcula la profundidad y qué es cada cosa, propone las zonas en toda la toma, las revisa con el motor y te deja el antes y después para tu visto bueno. Lo que ya está hecho para el trim se salta. Con varias tomas va una tras otra; «Igualar las tomas» lleva el rostro de cada una a la V y, sin rostro, la clave de la escena a la de las demás, con la exposición general (hasta ±0.4 stops). Las historias salen en 9:16, cada una con su trim.',
     'Todas las capas se suman en un solo mapa de stops que se pega a los bordes reales de la imagen. No hay curva: solo se sube o se baja la luz.',
     'Formas: arrastra los puntos; toca un + para añadir uno en ese lado y doble toque en un punto para quitarlo. «Seguir el movimiento solo» busca la zona en cada cuadro, hacia adelante y hacia atrás, y deja la capa pegada a ella; con varias capas, las lee todas de una vez y no toca las que ya tienen claves. Si acomodas una capa en otro cuadro, ahí queda una clave y entre claves se mueve sola.',
@@ -2385,8 +2438,9 @@ function panelZonas(){const R=S.rec,p=el('div',{class:'pane'}),enTodo=todoActivo
     if(c.t==='rampa'){ed.append(amt('Donde empieza','s0'),amt('Donde termina','s1'),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.u0=Math.round(c.u0*n1/n0);c.u1=Math.round(c.u1*n1/n0);touch('mask');commit();}},'Girar la rampa')));}
     else{if(c.t==='onda')ed.append(ondaEditor(c));else ed.append(amt('Exposición de esta capa','s'));
       if(c.t==='elipse'){ed.append(slider({label:'Pluma',min:0.1,max:2,step:0.01,def:0.8,fmt:fX,get:()=>c.pluma==null?0.8:c.pluma,set:v=>c.pluma=v,lvl:'mask'}),
-        sw('El color sigue esta capa',()=>!!(c.col&&+c.col.cant>0),v=>{if(v){for(const q of S.rec.capas)if(q!==c)delete q.col;c.col={cant:0.3,alcance:MIRA_AL};}else delete c.col;},'grade'));
-        if(c.col&&+c.col.cant>0)ed.append(slider({label:'Color que pierde lo de lejos',min:0.05,max:0.6,step:0.01,def:0.3,fmt:v=>Math.round(v*100)+' %',get:()=>+c.col.cant,set:v=>c.col.cant=v,lvl:'grade'}),
+        E.hasMap('cosa-cielo')||c.fuera?sw('No toca el cielo',()=>!!c.fuera,v=>{if(v)c.fuera='cosa-cielo';else delete c.fuera;},'mask'):null,
+        fxListo()||c.col?sw('El color sigue esta capa',()=>!!(c.col&&+c.col.sat<0),v=>{if(v){for(const q of S.rec.capas)if(q!==c)delete q.col;c.col={sat:-0.7,alcance:MIRA_AL};}else delete c.col;},'grade'):null);
+        if(c.col&&+c.col.sat<0)ed.append(fxListo()?null:el('p',{class:'nota',text:'La saturación necesita tu archivo de película (.tiferetfx).'}),slider({label:'Saturación de lo de lejos',min:-1,max:-0.05,step:0.01,def:-0.7,fmt:v=>(+v).toFixed(2),get:()=>+c.col.sat,set:v=>c.col.sat=v,lvl:'grade'}),
           slider({label:'Suavidad (hasta dónde llega)',min:0.3,max:2,step:0.05,def:MIRA_AL,fmt:fX,get:()=>c.col.alcance==null?MIRA_AL:+c.col.alcance,set:v=>c.col.alcance=v,lvl:'grade'}));}
       if(c.t==='banda')ed.append(slider({label:'Ancho',min:8,max:400,step:1,def:60,fmt:v=>v.toFixed(0)+' px',get:()=>c.sig,set:v=>c.sig=v,lvl:'mask'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{const n0=c.eje==='x'?S.fr.mw:S.fr.mh;c.eje=c.eje==='x'?'y':'x';const n1=c.eje==='x'?S.fr.mw:S.fr.mh;c.c=Math.round(c.c*n1/n0);touch('mask');commit();}},'Girar la banda')));
       if(c.t==='clave')ed.append(slider({label:'Desde la zona',min:0,max:10,step:0.1,def:6.5,ticks:10,fmt:zRom,get:()=>+c.desde,set:v=>c.desde=v,lvl:'mask'}),
@@ -4158,24 +4212,27 @@ function yE(st,k,thr){let e=0;for(let i=0;i<st.NB;i++)if(st.c[i])e+=Math.max(st.
 /* lo que va con las capas (como plan_py.receta_extras): textura, aire de la fuente con el bloom de las luces, el color y el fondo de la historia */
 /* El color sigue la mirada (lo que dicen las pinturas: el color se junta en el protagonista, 1.9 a 2.7 veces el del resto; en las tomas
    ~1.25). La capa del protagonista (o el rostro, la gente o la luz en claroscuro) conserva su color y lo de lejos lo pierde poco a poco: lo justo
-   para que el protagonista quede con MIRA_R veces el color del resto (croma por celda como se ve por la copia, con la caída del motor),
-   hasta MIRA_MAX. Espejo: plan_py.mirada. */
-const MIRA_R=1.9,MIRA_MAX=0.45,MIRA_AL=0.8;
-function planMirada(J,Rj,dEv){const qs=J.faces.concat(J.elipses),q=qs.find(e=>e.n==='Protagonista')||qs.find(e=>/^Rostro/.test(e.n||''))||qs.find(e=>e.n==='La gente')||qs.find(e=>e.n==='Luz');if(!q)return null;
-  const {N,C,Gw,cs,dw,dh}=Rj,k=Math.pow(2,dEv),al=MIRA_AL*0.5*Math.hypot(dw,dh),sr=Math.sqrt(q.rx*q.ry);let ch=0,nh=0,cr=0,ce=0,nr=0;
-  for(let i=0;i<N;i++){const x=((i%Gw)+.5)*cs,y=(((i/Gw)|0)+.5)*cs,rho=Math.hypot((x-q.cx)/q.rx,(y-q.cy)/q.ry),v=viewRGB(C[3*i]*k,C[3*i+1]*k,C[3*i+2]*k),c=Math.hypot(v[0]-0.5*(v[1]+v[2]),Math.sqrt(3)/2*(v[1]-v[2]));
-    if(rho<=1){ch+=c;nh++;continue;}let e=clamp((rho-1)*sr/al,0,1);e=e*e*(3-2*e);cr+=c;ce+=c*e;nr++;}
-  if(nh<3||!nr)return null;ch/=nh;cr/=nr;ce/=nr;if(cr<0.02||ce<1e-4)return null;const cant=clamp((cr-ch/MIRA_R)/ce,0,MIRA_MAX);
-  return cant>=0.08?{n:q.n,cant:roundH(cant,2),alcance:MIRA_AL,r0:roundH(ch/cr,2)}:null;}
+   para que el protagonista quede con MIRA_R veces el color del resto (croma por celda como se ve por la copia, con la caída del motor), a lo
+   más lo que el control Saturación quita en −1. Espejo: plan_py.mirada. */
+const MIRA_R=1.9,MIRA_AL=0.8;
+/* la cuenta de menosColor del motor, para un color */
+function menosColor(r,g,b,s){const S=CG_PARAM.tono.sat,h=[r,g,b].map(v=>Math.pow(Math.log(1+Math.max(v,0)/S.eps),S.p)),I=Math.max(h[0]*S.w[0]+h[1]*S.w[1]+h[2]*S.w[2],1e-12),c=h.map(v=>v-I),u=Math.hypot(c[0],c[1],c[2])/I,t1=Math.min(2*s,1),t2=Math.max(2*s-1,0),k=(1-S.A*t2)*(1-S.a*t1*u/(t1+S.c1*(1-t1)*u+1e-6));return c.map(v=>S.eps*(Math.exp(Math.pow(Math.max(I+k*v,0),1/S.p))-1));}
+function planMirada(J,Rj,dEv){if(!fxListo())return null;const qs=J.faces.concat(J.elipses),q=qs.find(e=>e.n==='Protagonista')||qs.find(e=>/^Rostro/.test(e.n||''))||qs.find(e=>e.n==='La gente')||qs.find(e=>e.n==='Luz');if(!q)return null;
+  const {N,C,Gw,cs,dw,dh}=Rj,k=Math.pow(2,dEv),al=MIRA_AL*0.5*Math.hypot(dw,dh),sr=Math.sqrt(q.rx*q.ry),cro=c=>{const v=viewRGB(c[0],c[1],c[2]);return Math.hypot(v[0]-0.5*(v[1]+v[2]),Math.sqrt(3)/2*(v[1]-v[2]));},L=[];let ch=0,nh=0,cr=0;
+  for(let i=0;i<N;i++){const X=i%Gw,Y=(i-X)/Gw;if(X%2||Y%2)continue;const x=(X+.5)*cs,y=(Y+.5)*cs,rho=Math.hypot((x-q.cx)/q.rx,(y-q.cy)/q.ry),c=[C[3*i]*k,C[3*i+1]*k,C[3*i+2]*k],v=cro(c);
+    if(rho<=1){ch+=v;nh++;continue;}let e=clamp((rho-1)*sr/al,0,1);e=e*e*(3-2*e);cr+=v;L.push([c,e,v]);}
+  if(nh<3||!L.length)return null;ch/=nh;cr/=L.length;if(cr<0.02||cr<=ch/MIRA_R)return null;
+  const con=s=>{let a=0;for(const [c,e,v] of L)a+=e>0?cro(menosColor(c[0],c[1],c[2],s*e)):v;return a/L.length;};let a=0,b=1;if(con(1)<ch/MIRA_R)for(let v=0;v<10;v++){const m=(a+b)/2;if(con(m)<ch/MIRA_R)b=m;else a=m;}
+  const s=roundH(b,2);return 1-con(s)/cr>=0.04?{n:q.n,sat:-s,alcance:MIRA_AL,r0:roundH(ch/cr,2)}:null;}
 function planExtras(st,ev,tipo,P,sol,X){const k=Math.pow(2,ev),out={textura:{on:true,cant:tipo==='rostro'?0.15:tipo==='personas'?0.22:0.28}};
   /* el aire solo con una fuente a la vista: el sol, o cielo, ventanas, lámparas o pantallas en lo más claro del cuadro */
   let vis=!!sol;if(!vis&&X&&X.esluz){const D=X.D,p99=npPct(D,99);let a=0,n=0;for(let i=0;i<D.length;i++)if(D[i]>=p99){n++;if(X.esluz[i])a++;}vis=n>0&&a/n>=0.3;}
   if(yPct(st,99.9,k)>=3.0&&vis){const thr=2.0,E=yE(st,k,thr),cant=clamp(0.003*st.mean*k/Math.max(E,1e-6),0.012,0.035);
     out.aire={on:true,cant:roundH(cant,3),umbral:thr,rayos:sol?0.05:0,tibio:sol?1:0.4,calido:sol?0.12:0};out.bloom={on:true,modo:'luces',thr:3,amt:0.02,boost:4,knee:0.25};}
   out.historia={oscuro:roundH(clamp(-1.0-(npMed(P)-3.8),-1.6,-1.0),2)};return out;}
-/* los extras de los cuadros leídos en uno: la textura y el fondo por mediana, el aire si sale en la mayoría (con rayos y luz tibia si en la mayoría hay sol) */
+/* los extras de los cuadros leídos en uno: la textura y el fondo por mediana, el aire si sale en la mayoría (con rayos y luz tibia si en un tercio o más se ve el sol) */
 function juntarExtras(XE,iR,tipo){const k=XE.length,may=f=>XE.filter(f).length*2>k,out={textura:{on:true,cant:roundH(npMed(XE.map(e=>e.textura.cant)),2)}};
-  const ai=XE.filter(e=>e.aire);if(ai.length*2>k){const sol=may(e=>e.aire&&e.aire.rayos>0);
+  const ai=XE.filter(e=>e.aire),sol=ai.filter(e=>e.aire.rayos>0).length*3>=k;if(ai.length*2>k||sol){
     out.aire={on:true,cant:roundH(npMed(ai.map(e=>e.aire.cant)),3),umbral:2,rayos:sol?0.05:0,tibio:sol?1:0.4,calido:sol?0.12:0};out.bloom=Object.assign({},ai[0].bloom);}
   out.historia={oscuro:roundH(npMed(XE.map(e=>e.historia.oscuro)),2)};return out;}
 /* lo de la receta que propone la mesa (textura, aire, bloom, color, fondo) se pone solo si está como venía o como lo dejó la propuesta anterior:
@@ -4202,10 +4259,16 @@ async function mapasDePartes(t,C,sel,onp,op){const m=await rasMeta(t);if(!m||!se
   /* primero, quién es de quién a lo largo de la toma (por parche); luego la orilla, con la imagen de cada cuadro */
   if(fl&&!hilo){const gW=giro?gh:gw,gH=giro?gw:gh,nc=sel.length,X=await votos(SG.map(q=>{const o=new Float32Array(nc*n);for(let i=0;i<nc;i++)o.set(aGuardado(q.subarray(i*n,(i+1)*n),gw,gh,rot).a,i*n);return o;}),nc,fl,gW,gH,m.paso/gfFps(t),alto,await semejaLista(t,m,fl));if(!X)return [];for(let k=0;k<K;k++)for(let i=0;i<nc;i++)SG[k].set(aDerecho(X[k].subarray(i*n,(i+1)*n),gW,gH,rot,1,1).a,i*n);}
   for(let k=0;k<K;k++){T.push(conFilo(SG[k],sel.length,gw,gh,vs[k],w,h,Math.max(w,h)).T.map(a=>aGuardado(a,w,h,rot).a));if(k%6===5)await sleep(0);}
+  {const mc=(t.mapas||[]).find(q=>q.id==='cosa-cielo'&&q.data&&q.n===K&&q.w===tw&&q.h===th);if(mc)for(let k=0;k<K;k++){const s=new Float32Array(tw*th),W=mc.aw||mc.cols*tw,ox=(k%mc.cols)*tw,oy=Math.floor(k/mc.cols)*th;for(let y=0;y<th;y++)for(let x=0;x<tw;x++)s[y*tw+x]=mc.data[(oy+y)*W+ox+x]/255;puntas(T[k],s,tw,th);}}
   if(fl){const T0=T.slice();for(let k=0;k<K;k++)T[k]=suaveMov(T0,k,fl,tw,th);}
   return sel.map((s,i)=>{const d=new Uint8Array(AW*AH);for(let k=0;k<K;k++){const ox=(k%cols)*tw,oy=Math.floor(k/cols)*th,a=T[k][i],b=T[Math.max(k-1,0)][i],c=T[Math.min(k+1,K-1)][i],mid=k>0&&k<K-1&&!t.lista&&!fl;
       for(let y=0;y<th;y++)for(let x=0;x<tw;x++){const q=y*tw+x,v=mid?(b[q]+2*a[q]+c[q])/4:a[q];d[(oy+y)*AW+ox+x]=Math.round(255*Math.min(1,Math.max(0,v)));}}
     return {id:s.id,nombre:s.nombre,grupo:'partes',w:tw,h:th,cols,n:K,paso:m.paso,ini:m.ini,data:d,aw:AW,ah:AH,modelo:'Pintor',oc:hilo?tramosTapados(T.map(q=>q[i]),fl,tw,th):null};});}
+/* Lo chico que no es cielo y solo toca cielo y una parte, es de esa parte: a: un mapa por parte de una lectura; s: qué tanto es cielo. Se cambia en a. */
+function puntas(a,s,w,h){const n=w*h,q=new Int32Array(n);for(let i=0;i<a.length;i++){const P=a[i],u=new Uint8Array(n);let core=0;for(let p=0;p<n;p++)if(s[p]<.5){const v=P[p]/Math.max(1-s[p],.05);u[p]=v>=.72?1:2;if(v>=.72)core++;}if(core<60)continue;
+    for(let p0=0;p0<n;p0++){if(u[p0]!==2)continue;let fin=0,toca=0,orilla=0,otra=0;q[fin++]=p0;u[p0]=3;for(let k=0;k<fin;k++){const p=q[k],x=p%w,y=(p-x)/w;let o=0;for(let j=0;j<a.length;j++)if(j!==i)o=Math.max(o,a[j][p]);otra+=o;if(!x||!y||x===w-1||y===h-1)orilla++;
+        for(const [r,ok] of [[p-1,x>0],[p+1,x<w-1],[p-w,y>0],[p+w,y<h-1]])if(ok){if(u[r]===1)toca++;else if(u[r]===2){u[r]=3;q[fin++]=r;}}}
+      if(toca>=3&&!orilla&&fin<=Math.min(.05*core,.02*n)&&otra<.5*fin)for(let k=0;k<fin;k++){const p=q[k];P[p]=Math.max(P[p],1-s[p]);}}}}
 /* se guardan por propuesta; quedan las dos últimas (para poder deshacer) y las que alguna receta guardada de la toma siga usando */
 async function partesGuarda(t,sello,ms){const base=parteKey(t);await IDB.put('mapas',base+sello,{sello,mapas:ms});const usa=new Set((S.rec&&S.rec.capas||[]).flatMap(c=>[c.t==='mapa'?c.mapa:null,c.libre,...(t.ros?t.ros.T.map(q=>q.libre):[])]).filter(Boolean)),ks=(await IDB.keys('mapas')).filter(k=>typeof k==='string'&&k.startsWith(base)).sort().reverse(),fuera=[];
   for(const k of ks.slice(3)){const v=await IDB.get('mapas',k);if(!(v&&v.mapas||[]).some(m=>usa.has(m.id)))fuera.push(k);}if(fuera.length)await IDB.del('mapas',fuera);}
@@ -4225,6 +4288,7 @@ function enRejilla(a,w,h,Gw,Gh,cm,rot){const o=new Float32Array(Gw*Gh);
 /* un cuadro para el ajuste: Rj, CL, prof de leerCuadro (rejilla de 240); y, enf: lo que da el modelo por parche; M: pertenencia a cada grupo por parche */
 function cuadro7(q,x,y,enf,M,srcM,cm,rot){const {Rj,CL,prof}=q,F=Math.max(1,Math.round(Math.max(Rj.Gw,Rj.Gh)/P7.lado)),Gw=Math.floor(Rj.Gw/F),Gh=Math.floor(Rj.Gh/F),n=Gw*Gh,cs=Rj.cs*F,s={q,Rj,F,Gw,Gh,n,cs,dw:Rj.dw,dh:Rj.dh,srcM,D:media7(Rj.D,Rj.Gw,Rj.Gh,F),CL:{},prof:prof?media7(prof,Rj.Gw,Rj.Gh,F):null};
   for(const c in CL)s.CL[c]=media7(CL[c],Rj.Gw,Rj.Gh,F);s.y=enRejilla(y,x.gw,x.gh,Gw,Gh,cm,rot);const e=enRejilla(enf,x.gw,x.gh,Gw,Gh,cm,rot);let m=0;for(let i=0;i<n;i++)m+=e[i]/n;s.e=e.map(v=>v/Math.max(m,1e-9));s.w=s.e.map(v=>0.7+0.3*Math.min(v,4));
+  s.lib=s.CL.cielo?s.CL.cielo.map(v=>1-sstJ((v-.3)/.4)):null;if(s.lib&&!s.lib.some(v=>v<.5))s.lib=null;
   if(M){const K=PARTES.K,T=conFilo(M,K,x.gw,x.gh,x.v,x.w,x.h,2*Math.max(Gw,Gh));s.P=T.T.map(a=>{const r=cm?a:areaR(a,T.w,T.h,1,Gw,Gh);return cm?enRejilla(a,T.w,T.h,Gw,Gh,cm,rot):r;});}
   return s;}
 function candidatas7(Q,N){const A=[],C=P7.costo,sst=sstJ,mw=S.fr.mw,mh=S.fr.mh,LS=Math.max(mw,mh),k=mw/S.fr.w,mapa=(q,f)=>{const o=new Float32Array(q.n);for(let i=0;i<q.n;i++){const x=i%q.Gw,y=(i-x)/q.Gw;o[i]=f(i,(x+.5)/q.Gw,(y+.5)/q.Gh,x,y);}return o;},
@@ -4239,15 +4303,20 @@ function candidatas7(Q,N){const A=[],C=P7.costo,sst=sstJ,mw=S.fr.mw,mh=S.fr.mh,L
     const p25=pct7(z,.25),p50=pct7(z,.5),p75=pct7(z,.75);
     if(p75-p25>1)for(const [d0,d1] of [[rnd(p50+.1,1),rnd(p50+1.5,1)],[rnd(p50-.1,1),rnd(p50-1.5,1)]])A.push([kk.concat(['clave',d0,d1]),Q.map((q,j)=>mapa(q,i=>M[j][i]*sst((clamp(q.D[i],-4,11)-d0)/(d1-d0)))),c/.75*C.clave]);
     for(const [eje,mn,v] of [['x',.35,us],['y',.30,vs]]){const a=pct7(v,.05),b=pct7(v,.5),d=pct7(v,.95);if(d-a>mn)for(const u of [a,d])if(Math.abs(u-b)>.08)A.push([kk.concat([eje,rnd(b,3),rnd(u,3)]),Q.map((q,j)=>mapa(q,(i,x,y)=>M[j][i]*sst(((eje==='x'?x:y)-b)/(u-b)))),c/.75*C.lado]);}};
-  for(const c in COSA_N){if(!Q.some(q=>q.CL[c]))continue;const W=Q.map(q=>q.CL[c]||new Float32Array(q.n));if(fr(W)<(COSA_CHICA.includes(c)?.0008:.006))continue;corta(['mapa',c],W,W.map(w=>w.map(v=>sst((v-.3)/.4))),C.mapa);}
-  if(N)N.slice(0,-1).forEach((nd,i)=>{if(nd.orilla<P7.orilla)return;const W=Q.map(q=>{const o=new Float32Array(q.n);for(const h of nd.h){const p=q.P[h];for(let j=0;j<q.n;j++)o[j]+=p[j];}return o;}),f=fr(W);if(f<.0015||f>.7)return;corta(['parte',i],W,W.map(w=>w.map(v=>sst((v-.3)/.4))),C.parte*(1+.5*(1-nd.orilla)));});
+  const hayC=Q.some(q=>q.lib),sinC=W=>{if(!hayC)return W;let a=0,b=0;W.forEach((w,j)=>{const c=Q[j].CL.cielo;for(let i=0;i<w.length;i++){b+=w[i];if(c)a+=w[i]*c[i];}});return a>.5*b?W:W.map((w,j)=>{const c=Q[j].CL.cielo,l=Q[j].lib;return l?w.map((v,i)=>Math.min(1,v/Math.max(1-c[i],.05))*l[i]):w;});};
+  for(const c in COSA_N){if(!Q.some(q=>q.CL[c]))continue;const W=sinC(Q.map(q=>q.CL[c]||new Float32Array(q.n)));if(fr(W)<(COSA_CHICA.includes(c)?.0008:.006))continue;corta(['mapa',c],W,W.map(w=>w.map(v=>sst((v-.3)/.4))),C.mapa);}
+  if(N)N.slice(0,-1).forEach((nd,i)=>{if(nd.orilla<P7.orilla)return;const W=sinC(Q.map(q=>{const o=new Float32Array(q.n);for(const h of nd.h){const p=q.P[h];for(let j=0;j<q.n;j++)o[j]+=p[j];}return o;})),f=fr(W);if(f<.0015||f>.7)return;corta(['parte',i],W,W.map(w=>w.map(v=>sst((v-.3)/.4))),C.parte*(1+.5*(1-nd.orilla)));});
   return A;}
-const elipM7=(q,e)=>{const o=new Float32Array(q.n);for(let i=0;i<q.n;i++){const x=i%q.Gw,y=(i-x)/q.Gw;o[i]=sstJ((1+e.pl-Math.hypot(((x+.5)*q.cs-e.cx)/e.rx,((y+.5)*q.cs-e.cy)/e.ry))/e.pl);}return o;};
+const elipM7=(q,e,todo)=>{const o=new Float32Array(q.n);for(let i=0;i<q.n;i++){const x=i%q.Gw,y=(i-x)/q.Gw;o[i]=sstJ((1+e.pl-Math.hypot(((x+.5)*q.cs-e.cx)/e.rx,((y+.5)*q.cs-e.cy)/e.ry))/e.pl)*(q.lib&&!todo?q.lib[i]:1);}return o;};
+/* En el cielo no hay charcos de luz: solo degradados. La luz que se pide ahí se cambia por la superficie más parecida (un plano que se curva poco: mínimos cuadrados de grado 2); con eso no
+   hace falta ninguna mancha para explicarla, y lo que el modelo quería junto a la figura se queda en la figura */
+function cieloLiso7(s){const n=s.n,w=s.lib&&s.lib.map(v=>1-v);if(!w)return s.y;let a=0;for(const v of w)a+=v;if(a<.02*n)return s.y;const K=6,G=[],h=new Array(K).fill(0),B=i=>{const x=((i%s.Gw)+.5)/s.Gw*2-1,y=(Math.floor(i/s.Gw)+.5)/s.Gh*2-1;return [1,x,y,x*x,x*y,y*y];};for(let j=0;j<K;j++)G.push(new Array(K).fill(0));
+  for(let i=0;i<n;i++){if(!(w[i]>0))continue;const b=B(i);for(let j=0;j<K;j++){h[j]+=w[i]*b[j]*s.y[i];for(let k=0;k<K;k++)G[j][k]+=w[i]*b[j]*b[k];}}for(let j=0;j<K;j++)G[j][j]+=(j?j<3?.02:.1:1e-3)*a;const c=resuelve7(G,h);return s.y.map((v,i)=>{if(!(w[i]>0))return v;const b=B(i);let f=0;for(let j=0;j<K;j++)f+=c[j]*b[j];return v+w[i]*(f-v);});}
 const TAM7=[];for(const ra of [.08,.125,.19,.28])for(const a of [.6,1,1.65])TAM7.push([ra,a]);
 /* la elipse que más quita de lo que falta en un cuadro */
-function mejorElipse7(q,R,W){const {Gw,Gh,cs}=q,LD=Math.max(q.dw,q.dh),pl=1;let bg=0,be=null;
+function mejorElipse7(q,R,W){const {Gw,Gh,cs}=q,LD=Math.max(q.dw,q.dh),pl=1,W1=q.lib?W.map((v,i)=>v*q.lib[i]):W,W2=q.lib?W1.map((v,i)=>v*q.lib[i]):W;let bg=0,be=null;
   for(const [ra,asp] of TAM7){const rx=ra*LD*Math.sqrt(asp)/cs,ry=ra*LD/Math.sqrt(asp)/cs,kx=Math.floor(rx*(1+pl))+1,ky=Math.floor(ry*(1+pl))+1;if(2*kx+1>2*Gw||2*ky+1>2*Gh)continue;const nk=2*kx+1,K=new Float32Array(nk*(2*ky+1));for(let y=-ky;y<=ky;y++)for(let x=-kx;x<=kx;x++)K[(y+ky)*nk+x+kx]=sstJ((1+pl-Math.hypot(x/rx,y/ry))/pl);
-    for(let y=0;y<Gh;y++)for(let x=0;x<Gw;x++){let a=0,b=0;for(let j=Math.max(-ky,-y),je=Math.min(ky,Gh-1-y);j<=je;j++){const r=(j+ky)*nk+kx,o=(y+j)*Gw+x;for(let i=Math.max(-kx,-x),ie=Math.min(kx,Gw-1-x);i<=ie;i++){const v=K[r+i];if(!v)continue;const w=W[o+i];a+=R[o+i]*w*v;b+=w*v*v;}}const g=a*a/Math.max(b,1.5);if(g>bg){bg=g;be={cx:(x+.5)*cs,cy:(y+.5)*cs,rx:rx*cs,ry:ry*cs,pl};}}}
+    for(let y=0;y<Gh;y++)for(let x=0;x<Gw;x++){let a=0,b=0;for(let j=Math.max(-ky,-y),je=Math.min(ky,Gh-1-y);j<=je;j++){const r=(j+ky)*nk+kx,o=(y+j)*Gw+x;for(let i=Math.max(-kx,-x),ie=Math.min(kx,Gw-1-x);i<=ie;i++){const v=K[r+i];if(!v)continue;a+=R[o+i]*W1[o+i]*v;b+=W2[o+i]*v*v;}}const g=a*a/Math.max(b,1.5);if(g>bg){bg=g;be={cx:(x+.5)*cs,cy:(y+.5)*cs,rx:rx*cs,ry:ry*cs,pl};}}}
   return be;}
 function resuelve7(G,h){const n=h.length,A=G.map((r,i)=>r.concat([h[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let k=i;k<=n;k++)A[j][k]-=f*A[i][k];}}const x=new Array(n);for(let i=n-1;i>=0;i--){let s=A[i][n];for(let k=i+1;k<n;k++)s-=A[i][k]*x[k];x[i]=s/A[i][i];}return x;}
 /* el árbol de las partes cortado en k: los grupos de cada una */
@@ -4307,7 +4376,7 @@ async function propuesta7(o){const {t,L,xs,X,iR,srcs,sig,esc,fase}=o,rot=t.rot||
   const soles=L.map(q=>{if(!q.sol)return null;const k=f.w/f.mw,p=s2d((q.sol[0]+.5)*k,(q.sol[1]+.5)*k);return [p[0]/dw,p[1]/dh];}),ds=porPartes7(pin.map(x=>x.d.map(v=>v*P7.fuerza)),part.M,part.N,xs[0].gw,xs[0].gh,soles);
   const Q=L.map((q,i)=>{const s=cuadro7(q,xs[i],ds[i],pin[i].en,part.M[i],srcs[i],q.cm,rot),p=X[i],r=p.P.map((v,j)=>v-p.D[j]);let m=0;for(const v of r)m+=v/r.length;
     /* la luz que se quiere: la del pintor y, a la mitad, la de las reglas (de dónde viene la luz, la caída a las orillas, el protagonista) */
-    const g=media7(r,q.Rj.Gw,q.Rj.Gh,s.F);let mg=0;for(const v of g)mg+=v/g.length;s.y=s.y.map((v,j)=>v+m+P7.reglas*(g[j]-mg));return s;});
+    const g=media7(r,q.Rj.Gw,q.Rj.Gh,s.F);let mg=0;for(const v of g)mg+=v/g.length;s.y=s.y.map((v,j)=>v+m+P7.reglas*(g[j]-mg));s.y=cieloLiso7(s);return s;});
   const caras=o.caras||[],fijas=caras.map((c,k)=>({s:c.s,M:Q.map((q,i)=>{const e=c.tr==null?X[i].faces.filter(z=>z.b)[k]:X[i].faces.find(z=>z.b&&z.b.tr===c.tr);return e?elipM7(q,e):new Float32Array(q.n);})}));
   const R=ajusta7(Q,part.N,iR,(e,i)=>sigue7(e,qs[iR],qs[i],dw,dh),fijas);if(OPT.p7debug){const li=a=>Array.from(a);window.__p7dbg={mw:f.mw,mh:f.mh,w:f.w,h:f.h,rot:f.rot||0,iR,r2:R.r2,ev:R.ev,N:part.N,E:R.capas.filter(c=>c.E).map(c=>c.E),capas:R.capas.map(c=>({k:c.k,s:c.s})),Q:Q.map(q=>({Gw:q.Gw,Gh:q.Gh,cs:q.cs,dw:q.dw,dh:q.dh,srcM:q.srcM,D:li(q.D),CL:Object.fromEntries(Object.entries(q.CL).map(([k,v])=>[k,li(v)])),prof:q.prof?li(q.prof):null,y:li(q.y),w:li(q.w),e:li(q.e),P:q.P.map(li)}))};}
   const {n,pro}=nombra7(R,part.N,Q,xs,part.M,iR,caras.length>0),r1=v=>Math.round(v*10)/10,sel=[],capas=[];
@@ -4423,9 +4492,10 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     for(const q of J.elipses){if(!q.kf||!t.lista)continue;const c=nuevas.find(z=>z.t==='elipse'&&z.n===q.n);if(!c)continue;c.kf=q.kf.map(z=>Object.assign({n:z.n},elipseM(z)));Object.assign(c,pickG(c,kfAt(c.kf,n0)));}
     if(!P7_)nuevas.unshift({t:'campo',s:J.CAMPO,n:'Luz de la fuente',ia:true});
     {const he=P7_&&P7_.heroe,cr=J.faces.filter(q=>q.b),mi=keep.some(c=>c.col)?null:planMirada(P7_?{faces:cr,elipses:cr.length||!he?[]:[he]}:J,L[iR].Rj,dEv);let c=mi&&nuevas.find(z=>z.t==='elipse'&&z.n===mi.n);
-      if(mi&&!c&&he&&mi.n===he.n){const g=elipseM(he);c={t:'elipse',n:'El color sigue al protagonista',c:g.c,r:g.r,pluma:0.8,s:0,ia:true};if(he.guia&&!t.lista)c.guia={g:he.guia,tope:.34};nuevas.push(c);}if(c)c.col={cant:mi.cant,alcance:mi.alcance};S.mira=mi;}
+      if(mi&&!c&&he&&mi.n===he.n){const g=elipseM(he);c={t:'elipse',n:'El color sigue al protagonista',c:g.c,r:g.r,pluma:0.8,s:0,ia:true};if(he.guia&&!t.lista)c.guia={g:he.guia,tope:.34};nuevas.push(c);}if(c)c.col={sat:mi.sat,alcance:mi.alcance};S.mira=mi;}
     R.luz.ev=+(ev0+dEvT).toFixed(1);R.capas=keep.concat(nuevas);S.sel=-1;const conLugar=new Set();
     if(RT)for(const q of J.faces){const c=q.tr!=null&&nuevas.find(z=>z.t==='elipse'&&z.n===q.n);if(c){rostroACapa(RT,q.tr,c);conLugar.add(c);}}
+    const sinCielo=()=>{if(OPT.sinfuera||!L.some(q=>q.CL.cielo))return;for(const c of R.capas){if(!c.ia||c.t!=='elipse'||!(+c.s))continue;let k=0;L.forEach((q,i)=>{const C_=q.CL.cielo;if(!C_)return;const {N,Gw,cs}=q.Rj,e=elipseD(c,nsL[i]),pl=c.pluma==null?.8:c.pluma;let a=0,b=0;for(let j=0;j<N;j++){const x=(j%Gw+.5)*cs,y=((j-j%Gw)/Gw+.5)*cs,m=sstJ((1+pl-Math.hypot((x-e.x)/e.rx,(y-e.y)/e.ry))/pl);if(m>0){a+=m;b+=m*C_[j];}}k=Math.max(k,b/Math.max(a,1e-6));});if(k>.04)c.fuera='cosa-cielo';else delete c.fuera;}};sinCielo();
     const JX=juntarExtras(XE(),iR,J.tipo);
     /* textura, aire, bloom, color y fondo: solo si están como venían o como los dejó la propuesta anterior */
     const puso={};
@@ -4442,6 +4512,7 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
     if(pr&&t.N>1&&(sig.length||sF)&&!t.lista){fase(rs.some(c=>!conLugar.has(c))?'Siguiendo el rostro y las capas en la toma':sig.length?'Siguiendo las capas'+(sF?' y la fuente':'')+' en la toma':'Siguiendo la fuente en la toma');buildPanel();
       await seguirVarias(sig,sF?{porCuadro:sF.porCuadro,callado:!sig.length}:null);for(const c of sig)anclaPista(c);
       if(sF&&!S.propStop){sigF=sF.terminar(n0);if(R.ia)R.ia.aire=aireSig(R.aire);touch('mask');touch('all');commit();}buildPanel();}
+    sinCielo();touch('mask');
     /* revisión con el motor; si el rostro no quedó en la V en promedio, se corrige una vez */
     /* un rostro cuenta en un cuadro leído solo si ahí el detector lo vio (de espaldas o fuera del cuadro no se mide) */
     const okCara=(c,n)=>{const i=nsL.indexOf(n);if(i<0||!pr||OPT.sincaras)return true;const e=elipseD(c,n);return L[i].caras.some(b=>e.x>=b.x-0.1*b.w&&e.x<=b.x+1.1*b.w&&e.y>=b.y-0.1*b.h&&e.y<=b.y+1.1*b.h);};
@@ -4521,7 +4592,7 @@ async function proponerAqui(o){o=o||{};if(S.propBusy||!S.fr||!S.rec||S.track||S.
       R.plan=plan;}
     {const ex=[];if(puso.textura&&R.textura.on)ex.push('textura '+Math.round(R.textura.cant*100)+' % (contraste local de la II a la VI)');
       if(puso.aire&&R.aire.on)ex.push('aire de la fuente: resplandor '+(R.aire.cant*100).toFixed(1)+' %'+(+R.aire.rayos>0?', rayos hacia el sol':'')+(+R.aire.calido>0?' y luz tibia a su alrededor':'')+(sigF&&sigF.sol?' (el sol sigue la toma)':'')+(sigF&&sigF.k?'; el resplandor no bombea cuando algo lo tapa':'')+(sigF&&sigF.piso?'; el resplandor del sol en el lente se quita cuadro por cuadro y los negros vuelven':''));
-      {const cm=R.capas.find(c=>c.ia&&c.col);if(cm)ex.push('el color sigue '+(/rotagonista/.test(cm.n||'')?'al protagonista':/^Rostro/.test(cm.n||'')?'al rostro':cm.n==='La gente'?'a la gente':'a la luz')+': lo de lejos pierde hasta '+Math.round(cm.col.cant*100)+' % de su color, poco a poco (en las pinturas el color se junta donde va la mirada)');}
+      {const cm=R.capas.find(c=>c.ia&&c.col);if(cm)ex.push('el color sigue '+(/rotagonista/.test(cm.n||'')?'al protagonista':/^Rostro/.test(cm.n||'')?'al rostro':cm.n==='La gente'?'a la gente':'a la luz')+': la saturación de lo de lejos baja poco a poco hasta '+(+cm.col.sat).toFixed(2)+' (en las pinturas el color se junta donde va la mirada)');}
       if(puso.fondo)ex.push('fondo de la historia a '+fStop(R.historia.oscuro));
       if(ex.length)lee.push('Además: '+ex.join('; ')+'.');
       const no=['textura','aire','fondo'].filter(k=>puso[k]===false);if(no.length)lee.push('Lo que ya habías movido ('+no.join(', ')+') lo dejé como estaba.');}
