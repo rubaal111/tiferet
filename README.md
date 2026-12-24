@@ -5,7 +5,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 ## Qué hace
 
 - Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
-- Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, color y óptica.
+- Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», color y óptica.
 - Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
 - Saturación, altas luces y sombras, de −1 a +1, en lineal y antes de la copia. La saturación cambia el color y deja cada cosa en su zona; se frena sola en los colores más vivos. Altas luces y sombras mueven la luz por zonas y el color la acompaña.
 - Óptica, en el orden en que viaja la luz: la atmósfera con la distancia, el aire alrededor de una fuente (bruma, neblina o niebla) y sus rayos, la dispersión del lente medida en siete lentes de cámara, un filtro de difusión, y destellos de estrella o anamórficos. Lo que la cámara quemó recupera su fuerza solo para la luz que se abre.
@@ -14,7 +14,8 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Con varias tomas abiertas, las hace todas, una tras otra. Saca historias 9:16 y la toma completa, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
 - Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
 - Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
-- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso y lo que falló, sin nombres de tomas ni lugares.
+- Al correr la toma, la primera vuelta calcula la luz de cada cuadro y la guarda en la gráfica; desde la segunda ya no la calcula. El cuadro que sigue se abre antes de que haga falta.
+- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso y lo que falló, sin nombres de tomas ni lugares.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
@@ -30,7 +31,9 @@ Para dar luz no basta con seguir una cosa: hay que saber dónde termina. Ariadna
 
 Un grupo (unas botellas, una mesa puesta) no cabe en una sola pregunta: se reparte cosa por cosa en la lectura donde mejor se deja, y de ahí cada una viaja a las demás con el movimiento y se vuelve a cortar.
 
-La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro. La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
+La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro. La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia y resplandor, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
+
+Cuando una capa es solo una parte de algo (la falda de una estatua), por fuera termina en la orilla de la estatua y por dentro pasa suave de una parte a otra. Y la luz de una cosa que tiene otras adentro (la pared con su letrero) no cae en las que ya tienen la suya.
 
 En una toma con gente del mismo uniforme que se cruza, comparada con 15 siluetas dibujadas a mano, la luz que todavía queda a 12 px de la orilla (en 960) bajó de 27 % a 11 %, y el error de la orilla, a menos de la mitad.
 
