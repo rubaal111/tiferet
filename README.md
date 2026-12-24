@@ -11,13 +11,15 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Óptica, en el orden en que viaja la luz: la atmósfera con la distancia, el aire alrededor de una fuente (bruma, neblina o niebla) y sus rayos, la dispersión del lente medida en siete lentes de cámara, un filtro de difusión, y destellos de estrella o anamórficos. Lo que la cámara quemó recupera su fuerza solo para la luz que se abre.
 - Enseña la imagen a través de **Yesod**, la copia: del negativo al positivo, calculada con fórmulas en cada pixel, sin LUT ni malla, con el mapa y el histograma de zonas de la 0 a la X. Sus números vienen en el archivo de película (`.tiferetfx`). Sin él, sirve cualquier LUT `.cube` 3D que espere Apple Log / Rec.2020.
 - Halación y grano de película: la halación en lineal, justo antes de la copia, con un solo desenfoque para el halo y la suavidad (dos deslizadores que en ×1 dan su medida original), y el grano al final, sobre la imagen ya copiada, nuevo en cada cuadro. Los números del color, la halación y el grano vienen en un archivo de película (`.tiferetfx`) que la app pide una vez.
-- **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Saca historias 9:16 y la toma completa en MP4, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
+- **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Con varias tomas abiertas, las hace todas, una tras otra. Saca historias 9:16 y la toma completa, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
+- Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
+- Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
 ## Toca una cosa
 
-En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
+En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. En la lista, cada capa enseña qué parte de la imagen toca, cuánta luz le da y, con una gota, si también cambia su color. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
 
 ## Tikún: cada cosa con su luz
 
@@ -71,6 +73,9 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | motor de los modelos | MIT |
 | [TurboRes](https://github.com/Vanilagy/turbores) | leer ProRes | MPL‑2.0 |
+| Codificador de ProRes (propio, en `codigo/prores`, escrito con la norma SMPTE RDD 36:2022) | escribir ProRes | GPL‑3.0 o posterior, como la app |
 | Hanken Grotesk, Newsreader | letra | SIL OFL 1.1 |
+
+Apple ProRes es una marca de Apple Inc. El codificador de Tiferet es independiente y no está certificado por Apple.
 
 Los modelos van convertidos a ONNX y cuantizados a 8 bits; el `LEEME.txt` de cada carpeta dice qué se cambió.
