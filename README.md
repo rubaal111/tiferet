@@ -4,7 +4,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 
 ## Qué hace
 
-- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio).
+- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
 - Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», textura, color y óptica.
 - Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
 - Saturación, altas luces y sombras, de −1 a +1, en lineal y antes de la copia. La saturación cambia el color y deja cada cosa en su zona; se frena sola en los colores más vivos. Altas luces y sombras mueven la luz por zonas y el color la acompaña.
@@ -14,12 +14,27 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Con varias tomas abiertas, las hace todas, una tras otra. Saca historias 9:16 y la toma completa, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
 - Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
 - Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
+- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso y lo que falló, sin nombres de tomas ni lugares.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
 ## Toca una cosa
 
 En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. En la lista, cada capa enseña qué parte de la imagen toca, cuánta luz le da y, con una gota, si también cambia su color. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
+
+La luz va con el dedo: se desliza sobre la cosa hacia arriba y sube, hacia abajo y baja. En la regla de zonas, una marca dice en cuál está; al jalarla a otra zona, la mesa pone los stops que faltan. Con el dedo quieto sobre la imagen se ve sin las zonas, con la misma exposición.
+
+## La orilla
+
+Para dar luz no basta con seguir una cosa: hay que saber dónde termina. Ariadna dice cuál es, y EdgeTAM la recorta en lecturas repartidas por toda la toma. Las mejores se quedan en su memoria y con ellas corta las demás, así la gorra que faltó en una sale de las otras. Las lecturas se ponen de acuerdo siguiendo el camino de cada punto, y entre una y otra la orilla viaja con el movimiento, medido de cuadro en cuadro.
+
+Un grupo (unas botellas, una mesa puesta) no cabe en una sola pregunta: se reparte cosa por cosa en la lectura donde mejor se deja, y de ahí cada una viaja a las demás con el movimiento y se vuelve a cortar.
+
+La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro. La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
+
+En una toma con gente del mismo uniforme que se cruza, comparada con 15 siluetas dibujadas a mano, la luz que todavía queda a 12 px de la orilla (en 960) bajó de 27 % a 11 %, y el error de la orilla, a menos de la mitad.
+
+La profundidad de toda la toma se resuelve junta, anclada a lo que no se mueve: una pared se queda a la misma distancia aunque alguien entre o la cámara camine. En la peor toma de prueba, una capa de medio stop que pesa por la distancia brincaba completa sobre la misma pared; ahora se mueve 0.03 stops.
 
 ## Tikún: cada cosa con su luz
 
@@ -69,11 +84,12 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | Ariadna (propio; videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y las mismas imágenes de dominio público) | quién es quién de un cuadro a otro | GPL‑3.0 o posterior, como la app |
 | Balance (propio; aprendió con [SimpleCube++](https://github.com/Visillect/CubePlusPlus), CC BY 4.0) | de qué color es la luz | GPL‑3.0 o posterior, como la app |
 | Dispersión del lente: lo que midieron Ritt y otros, [*Sensors* 2020](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7663958/) | el bloom «Lente» | CC BY 4.0 |
-| [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | selección con toques | Apache‑2.0 |
+| [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | recortar cada cosa y seleccionar con toques | Apache‑2.0 |
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | motor de los modelos | MIT |
 | [TurboRes](https://github.com/Vanilagy/turbores) | leer ProRes | MPL‑2.0 |
 | Codificador de ProRes (propio, en `codigo/prores`, escrito con la norma SMPTE RDD 36:2022) | escribir ProRes | GPL‑3.0 o posterior, como la app |
+| Movimiento de cuadro en cuadro (propio, en `codigo/fino`: Lucas‑Kanade en pirámide) | que la orilla viaje con la cosa | GPL‑3.0 o posterior, como la app |
 | Hanken Grotesk, Newsreader | letra | SIL OFL 1.1 |
 
 Apple ProRes es una marca de Apple Inc. El codificador de Tiferet es independiente y no está certificado por Apple.

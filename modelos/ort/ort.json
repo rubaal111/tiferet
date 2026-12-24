@@ -17,5 +17,14 @@
    "pngbytes": 3856743,
    "archivo": "ort-cpu.wasm"
   }
+ },
+ "jspi": {
+  "bundle": "ort.jspi.bundle.min.js",
+  "wasm": {
+   "png": true,
+   "bytes": 19515847,
+   "pngbytes": 4443923,
+   "archivo": "ort-jspi.wasm"
+  }
  }
 }
