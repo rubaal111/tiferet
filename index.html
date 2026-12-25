@@ -1419,17 +1419,26 @@ vec3 lutTet(vec3 c){ vec3 x=clamp(c,0.,1.)*64.; vec3 i0=min(floor(x),63.); vec3 
 /* ── Yesod ── la copia (del negativo al positivo) calculada con fórmulas, sin LUT ni malla: por eso los degradados salen más suaves. Entra código Apple Log / Rec.2020 (0-1) y sale pantalla
    (0-1), igual que lutTet(). Aquí solo está la cuenta: los números vienen en el archivo de película de Ivan (.tiferetfx), que la app pide una vez y guarda en el aparato. */
 const YES_N=630;                                             // vec4 del bloque: 10,080 bytes (WebGL2 garantiza 16,384)
-let YES=null;                                                // {n: Float32Array(4·YES_N), version} o null si no hay archivo
+let YES=null;                                                // {n: Float32Array(4·YES_N), f: la textura del ajuste fino o null, version} o null si no hay archivo
 
 /* ───────────── el archivo de números ───────────── */
-const yesB64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer);};
+const yesB8=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;},yesB64=s=>new Float32Array(yesB8(s).buffer);
+/* el ajuste fino: lo poco que a la huella se le escapa, en dos mallas suaves de 8 bits. La gruesa (19³) cubre todo el cubo; la fina (58³) solo guarda los renglones donde viven los colores reales.
+   Aquí se acomodan juntas en una textura de 58×58×77: la fina adelante y la gruesa al fondo. 128 es cero */
+const YES_F=[58,58,77];
+function yesFina(f){const t=new Uint8Array(4*58*58*77).fill(128),g=yesB8(f.gruesa),v=yesB8(f.fina),C=new Int32Array(yesB8(f.capas).buffer),R=new Int32Array(yesB8(f.renglones).buffer);if(g.length!==3*19*19*19||C.length!==58)throw 0;
+  const pon=(x,y,z,d,i)=>{const e=4*((z*58+y)*58+x);t[e]=d[i];t[e+1]=d[i+1];t[e+2]=d[i+2];};
+  for(let z=0,i=0;z<19;z++)for(let y=0;y<19;y++)for(let x=0;x<19;x++,i+=3)pon(x,y,58+z,g,i);
+  for(let z=0;z<58;z++){const e=C[z];for(let m=0;m<(e>>6&63);m++){const q=R[(e>>12)+m];for(let n=0;n<(q>>6&63);n++)pon((q&63)+n,(e&63)+m,z,v,3*((q>>12)+n));}}
+  return t;}
 function yesLee(d){                                          // JSON ya leído → objeto listo, o null si no es el archivo
   try{if(!d||d.formato!=='tiferet-copia'||d.copia.vec4!==YES_N)return null;
     const n=yesB64(d.copia.b64);if(n.length!==4*YES_N||n.some(x=>!isFinite(x)))return null;
-    return {n,version:d.version};}catch(e){return null;}}
+    if(!d.copia.fina){for(const k of [620,621,622,623])n[4*k+3]=0;return {n,f:null,version:d.version};}                              // números de antes del ajuste fino: siguen sirviendo
+    return {n,f:yesFina(d.copia.fina),version:d.version};}catch(e){return null;}}
 
 /* ───────────── GLSL: va después de HDR ───────────── */
-const YES_GLSL=`layout(std140) uniform Yesod{ vec4 yN[${YES_N}]; };
+const YES_GLSL=`layout(std140) uniform Yesod{ vec4 yN[${YES_N}]; }; uniform highp sampler3D uYf;
 vec3 yM(int o,vec3 v){ return vec3(dot(yN[o].xyz,v),dot(yN[o+1].xyz,v),dot(yN[o+2].xyz,v)); }
 /* tres emulsiones por color: cuánto tinte deja cada una, a qué exposición responde y qué tan suave */
 vec3 yCapas(int o,vec3 x){ vec3 r=vec3(0.); for(int j=0;j<9;j+=3) r+=yN[o+j].xyz/(1.+exp(min((yN[o+j+1].xyz-x)*yN[o+j+2].xyz,60.))); return r; }
@@ -1448,13 +1457,20 @@ vec3 yHuella(vec3 t,vec3 c,vec3 s){ float u[9]; u[0]=t.x; u[1]=t.y; u[2]=t.z; u[
   for(int g=0;g<10;g++){ int o=150+41*g; vec4 z=yN[o]; for(int k=0;k<10;k++){ vec4 b=a[k]; int q=o+1+4*k; z+=yN[q]*b.x+yN[q+1]*b.y+yN[q+2]*b.z+yN[q+3]*b.w; }
     z=1./(1.+exp(min(-z,60.))); o=590+3*g; r+=vec3(dot(yN[o],z),dot(yN[o+1],z),dot(yN[o+2],z)); }
   return r; }
+/* el ajuste fino: una malla suave (B-splines cúbicas). Ocho lecturas filtradas valen por sus 64 vecinos; z0 es donde empieza dentro de la textura */
+vec3 yF(float x,float y,float z){ return textureLod(uYf,vec3(x,y,z)/vec3(58.,58.,77.),0.).rgb; }
+vec3 yMalla(vec3 x,float z0){ vec3 i=floor(x),t=x-i,q=1.-t,a=q*q*q/6.,d=t*t*t/6.,b=(3.*t*t*t-6.*t*t+4.)/6.,p=a+b,u=i+.5+b/p,v=i+2.5+d/(1.-p); u.z+=z0; v.z+=z0; q=1.-p;
+  return (p.z*(p.y*(p.x*yF(u.x,u.y,u.z)+q.x*yF(v.x,u.y,u.z))+q.y*(p.x*yF(u.x,v.y,u.z)+q.x*yF(v.x,v.y,u.z)))+q.z*(p.y*(p.x*yF(u.x,u.y,v.z)+q.x*yF(v.x,u.y,v.z))+q.y*(p.x*yF(u.x,v.y,v.z)+q.x*yF(v.x,v.y,v.z))))*255.-128.; }
+vec3 yFina(vec3 c){ if(yN[620].w==0.) return vec3(0.); vec3 x=clamp(c*64.-9.,0.,54.9999); return yN[620].w*yMalla(x*yN[622].w,58.)+yN[621].w*yMalla(x,0.); }
+/* piso de pantalla sin esquina: baja hacia el negro sin llegar plano */
+vec3 yPiso(vec3 v){ float k=yN[623].w; if(k==0.) return clamp(v,0.,1.); return mix(k*log(1.+exp(clamp(v/k,-40.,17.))),min(v,1.),vec3(greaterThan(v,vec3(16.*k)))); }
 /* código Apple Log / Rec.2020 (0-1) → pantalla (0-1) */
-vec3 yesod(vec3 c){ c=clamp(c,yN[41].w,1.); vec3 x=yCam(yLuz(c)); float m=yMayor(x,8.); vec2 v=max(x.gb,0.);
+vec3 yesod(vec3 c){ vec3 aj=yFina(c); c=clamp(c,yN[41].w,1.); vec3 x=yCam(yLuz(c)); float m=yMayor(x,8.); vec2 v=max(x.gb,0.);
   float s=v.x+v.y>1e-7?dot(yN[44].xy,v)/(v.x+v.y):yN[42].w;                                                  // el piso del rojo depende de cuánto verde y azul hay
   vec3 lim=yN[42].xyz-vec3(s,0.,0.),w=yN[43].xyz,d=1.-x/m,e=exp(-2.*min(max((d-lim)/w,0.),20.));
   x=max(yN[41].y*m*(1.-min(d,lim)-w*(1.-e)/(1.+e)),1e-12);
   x+=yN[45].x*exp(-x*yN[45].y)-yN[45].z*pow(x,vec3(yN[45].w))/(1.+pow(x*yN[46].x,vec3(yN[46].y)));             // pie de las sombras
-  vec3 t=log2(max(yM(47,x),1e-7)/yN[41].z),p=yPeli(t); return clamp(p+yHuella(t,c,p),0.,1.); }
+  vec3 t=log2(max(yM(47,x),1e-7)/yN[41].z),p=yPeli(t); return yPiso(p+yHuella(t,c,p)+aj); }
 `;
 
 /* ───────────── lo mismo en JS: deja [r,g,b] en o[i…i+2] (o en un arreglo nuevo) ───────────── */
@@ -1462,7 +1478,11 @@ const yesCPU=(()=>{const u=new Float64Array(9),a=new Float64Array(40),c=new Floa
   const sig=k=>1/(1+Math.exp(k<-60?60:-k)),M=(o,w,s)=>{for(let k=0;k<3;k++)s[k]=N[4*(o+k)]*w[0]+N[4*(o+k)+1]*w[1]+N[4*(o+k)+2]*w[2];return s;};
   const cap=(o,w,s)=>{for(let k=0;k<3;k++){let y=0;for(let j=0;j<9;j+=3)y+=N[4*(o+j)+k]*sig((w[k]-N[4*(o+j+1)+k])*N[4*(o+j+2)+k]);s[k]=y;}return s;};
   const may=(w,p)=>{const r=Math.max(w[0],0),g=Math.max(w[1],0),b=Math.max(w[2],0),m=Math.max(r,g,b,1e-7);return m*Math.pow(Math.pow(r/m,p)+Math.pow(g/m,p)+Math.pow(b/m,p),1/p);};
-  return (r,g,b,o,i)=>{if(de!==YES){N=Float64Array.from(YES.n);de=YES;}o=o||[0,0,0];i=i||0;const G=N[164],piso=N[167];c[0]=r;c[1]=g;c[2]=b;
+  const P=new Float64Array(12),fa=new Float64Array(3),pes=(w,e)=>{const y=1-w;P[e]=y*y*y/6;P[e+1]=(3*w*w*w-6*w*w+4)/6;P[e+2]=(3*y*y*y-6*y*y+4)/6;P[e+3]=w*w*w/6;};
+  const malla=(r,g,b,z0,k)=>{const x=Math.floor(r),y=Math.floor(g),z=Math.floor(b),T=YES.f;pes(r-x,0);pes(g-y,4);pes(b-z,8);let a0=0,a1=0,a2=0;                    // los 64 vecinos, uno por uno
+    for(let l=0;l<4;l++)for(let m=0;m<4;m++){const w=P[8+l]*P[4+m];let e=4*(((z+l+z0)*58+y+m)*58+x);for(let n=0;n<4;n++,e+=4){const h=w*P[n];a0+=h*T[e];a1+=h*T[e+1];a2+=h*T[e+2];}}fa[0]+=k*(a0-128);fa[1]+=k*(a1-128);fa[2]+=k*(a2-128);};
+  const cel=w=>Math.min(Math.max(64*w-9||0,0),54.9999),pis=(w,k)=>k?(w>16*k?Math.min(w,1):k*Math.log1p(Math.exp(Math.max(w/k,-40)))):Math.min(Math.max(w,0),1);
+  return (r,g,b,o,i)=>{if(de!==YES){N=Float64Array.from(YES.n);de=YES;}fa[0]=fa[1]=fa[2]=0;if(YES.f){const x=cel(r),y=cel(g),z=cel(b),e=N[2491];malla(x*e,y*e,z*e,58,N[2483]);malla(x,y,z,0,N[2487]);}o=o||[0,0,0];i=i||0;const G=N[164],piso=N[167];c[0]=r;c[1]=g;c[2]=b;
     for(let k=0;k<3;k++){const w=c[k]=Math.min(Math.max(c[k],piso),1);z[k]=Math.pow(Math.max(w>=0.20855532?Math.pow(2,(w-0.69336945)/0.08550479)-0.00964052:Math.sqrt(w/47.28711236)-0.05641088,0)/0.18,G);}
     M(38,z,x);const m=may(x,8),vg=Math.max(x[1],0),vb=Math.max(x[2],0),s=vg+vb>1e-7?(N[176]*vg+N[177]*vb)/(vg+vb):N[171];
     for(let k=0;k<3;k++){const li=N[168+k]-(k?0:s),w=N[172+k],e=1-x[k]/m,y=Math.max(N[165]*m*(1-(e>li?li+w*Math.tanh((e-li)/w):e)),1e-12);x[k]=y+N[180]*Math.exp(-y*N[181])-N[182]*Math.pow(y,N[183])/(1+Math.pow(y*N[184],N[185]));}
@@ -1474,7 +1494,7 @@ const yesCPU=(()=>{const u=new Float64Array(9),a=new Float64Array(40),c=new Floa
     for(let k=0;k<9;k++){const w=u[k],e=2480+4*k;R+=N[e]*w;H+=N[e+1]*w;B+=N[e+2]*w;}
     for(let j=0;j<40;j++){const h=j&3,e=200+40*(j>>2)+h;let y=N[e+36];for(let k=0;k<9;k++)y+=N[e+4*k]*u[k];a[j]=y=sig(y);const w=2240+12*(j>>2)+h;R+=N[w]*y;H+=N[w+4]*y;B+=N[w+8]*y;}
     for(let j=0;j<40;j++){const h=j&3,e=600+164*(j>>2)+h;let y=N[e];for(let k=0;k<40;k++)y+=N[e+4+4*k]*a[k];y=sig(y);const w=2360+12*(j>>2)+h;R+=N[w]*y;H+=N[w+4]*y;B+=N[w+8]*y;}
-    o[i]=Math.min(Math.max(R,0),1);o[i+1]=Math.min(Math.max(H,0),1);o[i+2]=Math.min(Math.max(B,0),1);return o;};})();
+    const k=N[2495];o[i]=pis(R+fa[0],k);o[i+1]=pis(H+fa[1],k);o[i+2]=pis(B+fa[2],k);return o;};})();
 /* el LUT que le corresponde a la fórmula: Float32Array 65³·4, r más rápido, como lutA65(). La app lo usa para lo que calcula en CPU
    (zonas, pesos, miniaturas) y de respaldo. Tarda un par de segundos: se hace una vez y se guarda en el aparato */
 async function yesHornea(){const o=new Float32Array(65*65*65*4);let i=0;for(let b=0;b<65;b++){for(let g=0;g<65;g++)for(let r=0;r<65;r++,i+=4){yesCPU(r/64,g/64,b/64,o,i);o[i+3]=1;}if(b%4===3)await new Promise(k=>setTimeout(k,0));}return o;}
@@ -1482,16 +1502,19 @@ async function yesHornea(){const o=new Float32Array(65*65*65*4);let i=0;for(let 
 /* ───────────── el bloque de números en la GPU ─────────────
    Hay que crearlo SIEMPRE, aunque no haya archivo (en ceros): WebGL rechaza el dibujo de un programa cuyo bloque no tiene búfer. */
 function yesBufer(gl){const b=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,b);gl.bufferData(gl.UNIFORM_BUFFER,YES?YES.n:new Float32Array(4*YES_N),gl.STATIC_DRAW);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b);return b;}
+/* la textura del ajuste fino también va SIEMPRE (de 1×1×1 si no hay): uYf la pide en cada pase que calcula la copia */
+function yesTex(gl,t){t=t||gl.createTexture();gl.bindTexture(gl.TEXTURE_3D,t);const f=YES&&YES.f,d=f?YES_F:[1,1,1];gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,d[0],d[1],d[2],0,gl.RGBA,gl.UNSIGNED_BYTE,f||new Uint8Array(4));
+  for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);return t;}
 function yesPon(gl,b){gl.bindBuffer(gl.UNIFORM_BUFFER,b);gl.bufferSubData(gl.UNIFORM_BUFFER,0,YES?YES.n:new Float32Array(4*YES_N));}                     // al cargar o quitar el archivo
 function yesLiga(gl,p){const i=gl.getUniformBlockIndex(p,'Yesod');if(i!==gl.INVALID_INDEX)gl.uniformBlockBinding(p,i,0);}                                // una vez por programa, después de enlazarlo
-/* autoprueba en el aparato, después de yesBufer(): 64 colores calculados en la GPU contra yesCPU. Regresa la diferencia más grande en niveles de 255: 1 o menos está bien.
+/* autoprueba en el aparato, después de yesBufer(): 64 colores calculados en la GPU contra yesCPU (tf es la textura de yesTex). Regresa la diferencia más grande en niveles de 255: 1 o menos está bien.
    Si da más, esa gráfica no calcula en 32 bits de verdad: apaga uYes y sigue con la tabla horneada, que se ve igual */
-function yesRevisa(gl){const n=64,c=new Float32Array(3*n),px=new Uint8Array(4*n);for(let i=0;i<n;i++)for(let k=0;k<3;k++)c[3*i+k]=i<16?i/15:0.15+0.85*((i*[0.7549,0.5698,0.4302][k]+0.5)%1);
+function yesRevisa(gl,tf){const n=64,c=new Float32Array(3*n),px=new Uint8Array(4*n);for(let i=0;i<n;i++)for(let k=0;k<3;k++)c[3*i+k]=i<16?i/15:0.15+0.85*((i*[0.7549,0.5698,0.4302][k]+0.5)%1);
   const mk=(t,x)=>{const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float; precision highp int;\n'+x);gl.compileShader(h);return h;},p=gl.createProgram(),
     v=mk(gl.VERTEX_SHADER,'void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(p*2.-1.,0.,1.); }'),f=mk(gl.FRAGMENT_SHADER,YES_GLSL+`uniform vec3 uC[${n}]; out vec4 o; void main(){ o=vec4(yesod(uC[int(gl_FragCoord.x)]),1.); }`),
     t=gl.createTexture(),b=gl.createFramebuffer();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);let m=255;
   if(gl.getProgramParameter(p,gl.LINK_STATUS)){yesLiga(gl,p);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,n,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
-    gl.viewport(0,0,n,1);gl.useProgram(p);gl.uniform3fv(gl.getUniformLocation(p,'uC[0]'),c);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,n,1,gl.RGBA,gl.UNSIGNED_BYTE,px);m=0;
+    gl.viewport(0,0,n,1);gl.useProgram(p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,tf);gl.uniform1i(gl.getUniformLocation(p,'uYf'),0);gl.uniform3fv(gl.getUniformLocation(p,'uC[0]'),c);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,n,1,gl.RGBA,gl.UNSIGNED_BYTE,px);m=0;
     for(let i=0;i<n;i++){const o=yesCPU(c[3*i],c[3*i+1],c[3*i+2]);for(let k=0;k<3;k++)m=Math.max(m,Math.abs(px[4*i+k]-255*o[k]));}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(b);gl.deleteTexture(t);gl.deleteProgram(p);gl.deleteShader(v);gl.deleteShader(f);return m;}
 /* la copia: en fórmulas si están los números; mientras la toma corre, con la tabla horneada de la misma fórmula (ΔE 0.03: no se ve el cambio, y no cuesta cuadros) */
@@ -1941,7 +1964,7 @@ function makeEngine(cv){
   {const v=(u,tg,f)=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(tg,gl.createTexture());f();gl.texParameteri(tg,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(tg,gl.TEXTURE_MAG_FILTER,gl.NEAREST);},c=new Uint8Array(4);
     v(28,gl.TEXTURE_2D,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,c));v(29,gl.TEXTURE_3D,()=>gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,1,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,c));
     v(30,gl.TEXTURE_2D_ARRAY,()=>gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.RGBA8,1,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,c));v(31,gl.TEXTURE_2D,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,1,1,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(1)));gl.activeTexture(gl.TEXTURE0);}
-  let cur=null,unit=0;const bYes=yesBufer(gl);
+  let cur=null,unit=0;const bYes=yesBufer(gl),tYes=yesTex(gl);
   const use=(pr,target,w,h)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h);gl.useProgram(pr.p);cur=pr;unit=0;for(const [l,u] of pr.sam)gl.uniform1i(l,u);};
   const i1=(n,v)=>gl.uniform1i(cur.l(n),v),f1=(n,v)=>gl.uniform1f(cur.l(n),v),f2=(n,a,b)=>gl.uniform2f(cur.l(n),a,b),f3=(n,v)=>gl.uniform3f(cur.l(n),v[0],v[1],v[2]),i2=(n,a,b)=>gl.uniform2i(cur.l(n),a,b);
   const tx=(n,t,target)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target||gl.TEXTURE_2D,t.t||t);gl.uniform1i(cur.l(n),unit++);};
@@ -2255,7 +2278,7 @@ function makeEngine(cv){
     draw();
     if(fx){const pool=fxPool(w,h,F.exporting?{M:T.grade,S:dst}:{S:dst});
       const Lp=hal?fxHal(tL,w,h,pool,true):tL,g=gr?fxRuido(w,h,pool,semilla()):null;
-      use(P.compV,fb(dst),w,h);tx('uLp',Lp);tx('uZt',tZt);tx('uLut',tLut,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);granoU(g);draw();}
+      use(P.compV,fb(dst),w,h);tx('uLp',Lp);tx('uZt',tZt);tx('uLut',tLut,gl.TEXTURE_3D);tx('uYf',tYes,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);granoU(g);draw();}
     if(dst.mip){gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.generateMipmap(gl.TEXTURE_2D);}}
   /* pruebas con las escenas del paquete: L (w×h RGBA flotante) → L' por los mismos pases; y el grano sobre un gris (o una rampa si v < 0) */
   function fxPrueba(w,h,datos,on){const tL=tex(w,h,'f32',datos),pool=fxPool(w,h),M=fxHal(tL,w,h,pool,on);gl.bindFramebuffer(gl.FRAMEBUFFER,fb(M));return readF(w,h);}
@@ -2295,7 +2318,7 @@ function makeEngine(cv){
   function texU16(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,w,h,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,null);
     for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
     const o={t,w,h,k:'u16',f:null};all.push(o);return o;}
-  function toneU(plain){tx('uLut',tLut,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);
+  function toneU(plain){tx('uLut',tLut,gl.TEXTURE_3D);tx('uYf',tYes,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);
     const tn=plain||!fxListo()?null:R.tono,cu=tn&&(tn.sat||tn.altas||tn.sombras)?cgTonoU(+tn.sat||0,+tn.altas||0,+tn.sombras||0):null;i1('uCgS',cu?cu.uCgS:0);i1('uCgT',cu?cu.uCgT:0);if(cu)uv(cu,'uCgSe','uCgSw','uCgSk','uCgTe','uCgTw','uCgTp','uCgTq');}
   function storyAlloc(G){const key=[F.w,F.h,G.ow,G.oh,G.W1,G.H1,F.exporting?1:0].join();if(T.sKey===key)return;T.sKey=key;
     T.gb=tex(F.w,F.h,FW);T.mn=tex(F.w,F.h,FW);T.mx=tex(F.w,F.h,FW);T.mmf=mrt(T.mn,T.mx);
@@ -2347,7 +2370,7 @@ function makeEngine(cv){
     use(P.yuvguide,fb(T.guide),mw,mh);yuvU();f2('uS',w/mw,h/mh);draw();
     R=rec;slots=[];runMask();if(colorOn())runMask('color');runGrade();if(optOn())runOptica();else{T.bloomF=null;T.sumaOn=false;}
     if(kind==='historia'){runStory(st);return F.pro?pack10(T.story,0,1080,1920,seed,false):packRead(T.story,0,1080,1920,seed);}
-    if(F.pro&&F.pro.log){const Lp=sinCopia(T.grade,T.out),o=pack10(Lp,F.rot||0,w,h,seed,true);if(ver){use(P.compV,fb(T.out),w,h);tx('uLp',Lp);tx('uZt',tZt);tx('uLut',tLut,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);granoU(null);draw();}return o;}
+    if(F.pro&&F.pro.log){const Lp=sinCopia(T.grade,T.out),o=pack10(Lp,F.rot||0,w,h,seed,true);if(ver){use(P.compV,fb(T.out),w,h);tx('uLp',Lp);tx('uZt',tZt);tx('uLut',tLut,gl.TEXTURE_3D);tx('uYf',tYes,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);granoU(null);draw();}return o;}
     comp(T.grade,T.out,false);if(F.pro)return pack10(T.out,F.rot||0,w,h,seed,false);if(!F.sale)return packRead(T.out,F.rot||0,w,h,seed);
     const [a,b]=F.sale;      // más chica: Lanczos-3 por ejes sobre la imagen ya terminada, en la esquina de dos texturas que a estas alturas del cuadro ya están libres
     use(P.slz,fb(T.lin),a,h);tx('uT',T.out);f1('uS',w/a);f1('uKs',Math.max(w/a,1));i1('uAxis',0);draw();use(P.slz,fb(T.grade),a,b);tx('uT',T.lin);f1('uS',h/b);f1('uKs',Math.max(h/b,1));i1('uAxis',1);draw();
@@ -2369,7 +2392,7 @@ function makeEngine(cv){
   function debug(name){const t=T[name];gl.bindFramebuffer(gl.FRAMEBUFFER,fb(t));return {w:t.w,h:t.h,a:readF(t.w,t.h)};}
   function debugPoly(k){gl.bindFramebuffer(gl.FRAMEBUFFER,polyFb[k]);const a=new Float32Array(F.mw*F.mh*4);gl.readPixels(0,0,F.mw,F.mh,gl.RGBA,gl.FLOAT,a);return {w:F.mw,h:F.mh,a};}
   const zonesRaw=()=>({a:readOut(0,0,F.w,F.h),w:F.w,h:F.h});
-  return {gl,F32,HI,NP,setCopia(){yesPon(gl,bYes);dirty.comp=true;return YES?yesRevisa(gl):0;},readLin,zones,setTope,warpCm:()=>WARP?Array.from(WARP.cm):null,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),corre,luzVa,luzOlvida,setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,zonesRaw,setMaps,ponMapa,setFlujo,setColores,ocMapa(id,oc){if(MAPS[id]){MAPS[id].oc=oc;slots=[];dirty.mask=true;luzOlvida();}},get colores(){return CL_;},get flujo(){return FL;},hasMap:id=>!!MAPS[id],hasCorte:id=>!!CO[id],setCortes,ponCorte,ponDuda,quitaDuda,hasDuda:id=>DU[id]?DU[id].d:null,setFino,get fino(){return FF;},mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu)fillPlanes();},readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp(w){const k=JSON.stringify(w||null);if(k!==wkey){wkey=k;const h=w&&w.h;WARP=h?{h:h.slice(),cm:new Float32Array([h[0],h[3],h[6],h[1],h[4],h[7],h[2],h[5],h[8]])}:null;dirty.mask=true;}},get warp(){return WARP;},setStory,beginExport,exportFrame,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'||k==='mask')luzOlvida();if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,mini,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,fxPrueba,granoPrueba,fxReset(){if(tEv)gl.deleteTexture(tEv.t);tEv=null;for(const k in dirty)if(k!=='before')dirty[k]=true;},get frame(){return F;},lost:()=>gl.isContextLost(),perdio:()=>gl.getError()===37442};
+  return {gl,F32,HI,NP,setCopia(){yesPon(gl,bYes);yesTex(gl,tYes);dirty.comp=true;return YES?yesRevisa(gl,tYes):0;},readLin,zones,setTope,warpCm:()=>WARP?Array.from(WARP.cm):null,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),corre,luzVa,luzOlvida,setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,zonesRaw,setMaps,ponMapa,setFlujo,setColores,ocMapa(id,oc){if(MAPS[id]){MAPS[id].oc=oc;slots=[];dirty.mask=true;luzOlvida();}},get colores(){return CL_;},get flujo(){return FL;},hasMap:id=>!!MAPS[id],hasCorte:id=>!!CO[id],setCortes,ponCorte,ponDuda,quitaDuda,hasDuda:id=>DU[id]?DU[id].d:null,setFino,get fino(){return FF;},mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu)fillPlanes();},readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp(w){const k=JSON.stringify(w||null);if(k!==wkey){wkey=k;const h=w&&w.h;WARP=h?{h:h.slice(),cm:new Float32Array([h[0],h[3],h[6],h[1],h[4],h[7],h[2],h[5],h[8]])}:null;dirty.mask=true;}},get warp(){return WARP;},setStory,beginExport,exportFrame,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'||k==='mask')luzOlvida();if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,mini,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,fxPrueba,granoPrueba,fxReset(){if(tEv)gl.deleteTexture(tEv.t);tEv=null;for(const k in dirty)if(k!=='before')dirty[k]=true;},get frame(){return F;},lost:()=>gl.isContextLost(),perdio:()=>gl.getError()===37442};
 }
 
 /* ───────────── estado de la mesa ───────────── */
@@ -2565,7 +2588,7 @@ function closeSheet(v){if($('#hoja').hidden)return;cierraModal('#hoja',typeof v=
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.12',VERSION_FECHA='24 de diciembre de 2026';
+const VERSION='1.12.1',VERSION_FECHA='24 de diciembre de 2026';
 function ayudaTxt(){return [
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El Saturno de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
@@ -2606,7 +2629,7 @@ function ayudaTxt(){return [
     'Atmósfera: con el mapa de profundidad, el aire se espesa con la distancia; a lo lejos sube el negro y baja el contraste, en el color promedio de la luz de la toma, como la perspectiva aérea medida en Digger (1–6 % de la luz media al fondo). «Azul de la distancia»: el aire dispersa más el azul, por eso las montañas de lejos se ven azules.',
     'Aire de la fuente: la luz que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. «Bruma», «Neblina» y «Niebla» la esparcen como el aire de verdad, de más delgado a más espeso: un brillo alrededor de la fuente y un velo que llega a todo el cuadro. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia. Con el sol en cuadro, el resplandor del lente sube los negros: se mide cuadro por cuadro y se quita.']],
   ['pelicula','Película',['La película va en el orden en que pasa: la halación en el negativo (en lineal), luego la copia y al final el grano, sobre la copia.',
-    'Copia: Yesod, del negativo a la copia, calculada con fórmulas en cada pixel, sin LUT ni malla: los degradados salen más suaves. Es el único lugar donde está la curva. Mientras la toma se reproduce usa la tabla de la misma fórmula, para no perder cuadros; la diferencia no se ve. También puedes usar un LUT .cube 3D que espere Apple Log (Rec.2020).',
+    'Copia: Yesod, del negativo a la copia, calculada con fórmulas en cada pixel: los degradados salen más suaves que con un LUT. Encima lleva un ajuste fino, dos mallas suaves y sin esquinas, que la pega a su LUT. Es el único lugar donde está la curva. Mientras la toma se reproduce usa la tabla de la misma fórmula, para no perder cuadros; la diferencia no se ve. También puedes usar un LUT .cube 3D que espere Apple Log (Rec.2020).',
     'Halación y grano: con los números de tu archivo de película'+(SOLA?' (.tiferetfx), que se carga una vez y se queda en el aparato':', ya puestos en esta mesa')+'. La halación va en lineal, justo antes de la copia: un halo rojo que solo se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y el suavizado del detalle fino, que toca los bordes con contraste y casi no las texturas suaves. El grano va al final, sobre la imagen ya copiada, con ruido nuevo en cada cuadro. «Halo» y «Suavidad» parten de ×1, su medida original, y en 0 se apagan. Todo se mide con el lado largo del cuadro, así que se ve igual en la vista, en la historia y en la toma completa.']],
   ['salida','Salida',['Historia 9:16: tu toma en 4:3 dentro de 9:16, con el marco blanco detrás y el fondo desenfocado. Toma completa: la toma etalonada con su encuadre original, a resolución completa. Sale el trim, que se marca con Entrada y Salida en la tira de cuadros (en la computadora: I, O y Alt + X). La pantalla se queda encendida mientras termina. Si cambias de app, se pausa y sigue al regresar; al acabar te dice cuánto tardó cada cuadro.',
     'H.264, para ver y publicar: un MP4 de 8 bits. Lo que ahí ya no cabe, como una toma 4K de 4:3, sale en HEVC.',
@@ -3137,7 +3160,7 @@ function panelPelicula(){const p=el('div',{class:'pane'}),pe=()=>S.rec.pelicula|
   if(fxListo())p.append(el('div',{class:'grp'},sw('Halación',()=>!!pe().halacion,v=>pon('halacion',v),'comp'),el('p',{class:'nota',text:'Un halo rojo que se derrama de lo claro a lo oscuro y el suavizado del detalle fino, en lineal, justo antes de la copia.'}),
     pe().halacion?slider({label:'Halo',min:0,max:2,step:0.01,def:1,zero:1,ticks:8,fmt:fX,get:()=>pe().halo_cant==null?1:+pe().halo_cant,set:v=>pon('halo_cant',v),lvl:'comp'}):null,pe().halacion?slider({label:'Suavidad',min:0,max:1.5,step:0.01,def:1,zero:1,ticks:6,fmt:fX,get:()=>pe().halo_suav==null?1:+pe().halo_suav,set:v=>pon('halo_suav',v),lvl:'comp'}):null));
   {const f=copiaF(),lut=(t,c)=>el('button',{class:c||'btn',onclick:()=>$('#filel').click()},t);p.append(el('div',{class:'grp'},el('h3',{text:'Copia'}),
-    el('p',{class:'nota',text:f?'Yesod: la copia calculada con fórmulas, sin LUT ni malla.':YES?(S.lut?S.lut.nombre:'')+', en lugar de Yesod.':(S.lut?S.lut.nombre+'. ':'')+'Yesod, la copia en fórmulas, viene en tu archivo de película (.tiferetfx): al cargarlo ya no hace falta el LUT.'}),
+    el('p',{class:'nota',text:f?(YES.f?'Yesod: la copia calculada con fórmulas, con su ajuste fino.':'Yesod: la copia calculada con fórmulas. Estos números son de antes del ajuste fino: carga tu archivo de película nuevo para tenerlo.'):YES?(S.lut?S.lut.nombre:'')+', en lugar de Yesod.':(S.lut?S.lut.nombre+'. ':'')+'Yesod, la copia en fórmulas, viene en tu archivo de película (.tiferetfx): al cargarlo ya no hace falta el LUT.'}),
     el('div',{class:'fila'},f?lut('Usar un LUT (.cube)'):YES?el('button',{class:'btn pri',onclick:()=>volverAYesod()},'Volver a Yesod'):el('button',{class:'btn pri',onclick:()=>$('#filefx').click()},'Cargar Yesod'),f?null:lut('Cargar otro LUT (.cube)'))));}
   if(fxListo()){p.append(el('div',{class:'grp'},sw('Grano',()=>!!pe().grano,v=>pon('grano',v),'comp'),el('p',{class:'nota',text:'Sobre la imagen ya copiada, nuevo en cada cuadro.'})),
       el('div',{class:'grp'},el('p',{class:'nota',text:(CG_PARAM.version||'FX de película')+(S.fx&&S.fx.nombre?' · '+S.fx.nombre:'')}),SOLA?el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar otro archivo de película')):null));}
@@ -6390,7 +6413,7 @@ async function boot(hot){hot=hot||{};try{for(const k of ['mesa.v1.astro','mesa.v
     try{const st=await IDB.get('mapas','lut:actual');if(st&&st.data&&st.data.byteLength===65*65*65*16){if(st.entrada==='applelog'){LUT=new Float32Array(st.data);S.lut={nombre:st.nombre||'LUT cargado'};ok=true;}
       else{await IDB.del('mapas',['lut:actual']);setTimeout(()=>toast('El LUT que habías cargado esperaba DaVinci Wide Gamut; la mesa ahora entra en Apple Log. Carga uno para Apple Log.'),1200);}}}catch(_){}
     try{const fx=await IDB.get('mapas','fx:actual');if(fx&&fxValida(fx.datos)){fxCargaDatos(fx.datos);S.fx={nombre:fx.nombre};}}catch(_){}
-    try{const c=await IDB.get('mapas','copia:actual');YES=(c&&yesLee(c.datos))||(YES_MESA&&yesLee(YES_MESA));try{S.copia=localStorage.getItem('mesa.v1.copia')||'formula';}catch(_){}if(YES&&!ok)S.copia='formula';if(copiaF()){await copiaLista();ok=true;}}catch(e){console.warn('copia',e);}
+    try{const c=await IDB.get('mapas','copia:actual');{const a=c&&yesLee(c.datos),b=YES_MESA&&yesLee(YES_MESA);YES=a&&(a.f||!(b&&b.f))?a:b||a||null;}try{S.copia=localStorage.getItem('mesa.v1.copia')||'formula';}catch(_){}if(YES&&!ok)S.copia='formula';if(copiaF()){await copiaLista();ok=true;}}catch(e){console.warn('copia',e);}
     setTimeout(gfMuda,4000);S.iaCayo=iaRevisa();if(S.iaCayo)setTimeout(()=>toast(iaCaidaTxt(S.iaCayo)),1500);
     if(ok){await arranca(hot);yesPrueba();}else{S.ready=true;pedirLut();}
   }catch(e){fail(e);}
