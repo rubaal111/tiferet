@@ -15,7 +15,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
 - Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
 - Al correr la toma, la primera vuelta calcula la luz de cada cuadro y la guarda en la gráfica; desde la segunda ya no la calcula. El cuadro que sigue se abre antes de que haga falta.
-- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso y lo que falló, sin nombres de tomas ni lugares.
+- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso, lo que falló y qué se le movió a lo que propuso Tikún, en puros números: sin nombres de tomas, lugares ni imágenes.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
@@ -33,6 +33,8 @@ Un grupo (unas botellas, una mesa puesta) no cabe en una sola pregunta: se repar
 
 La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro. La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia y resplandor, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
 
+Lo que no se recorta (una pared, un edificio, los árboles) termina donde la profundidad brinca: ahí hay aire y la luz no lo cruza. Tikún calcula esa profundidad solo, al final y por detrás. En 359 puntos de orilla de tres tomas, la luz que se regaba a 12 px del otro lado bajó de 14 % a 1.4 %.
+
 Cuando una capa es solo una parte de algo (la falda de una estatua), por fuera termina en la orilla de la estatua y por dentro pasa suave de una parte a otra. Y la luz de una cosa que tiene otras adentro (la pared con su letrero) no cae en las que ya tienen la suya.
 
 En una toma con gente del mismo uniforme que se cruza, comparada con 15 siluetas dibujadas a mano, la luz que todavía queda a 12 px de la orilla (en 960) bajó de 27 % a 11 %, y el error de la orilla, a menos de la mitad.
@@ -42,6 +44,8 @@ La profundidad de toda la toma se resuelve junta, anclada a lo que no se mueve: 
 ## Tikún: cada cosa con su luz
 
 Es el dodge & burn de Tiferet. En vez de dibujar ventanas, separa la toma en sus partes (la mesa, el coche, el cielo, con su forma real), decide cuánta luz le toca a cada una y la sigue cuadro por cuadro. Todo se suma en un solo mapa de luz, en stops y en lineal, que se pega a los bordes de la imagen. No hay curva: la curva la pone la copia.
+
+Puesta a mano, la capa «Luz desde la fuente» cae desde lo que alumbra a la toma (una ventana, una lámpara, una pantalla o el sol), se apaga con la distancia como la de una lámpara y la sigue cuadro por cuadro.
 
 La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella.
 
