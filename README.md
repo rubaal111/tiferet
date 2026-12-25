@@ -15,7 +15,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
 - Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
 - Al correr la toma, la primera vuelta calcula la luz de cada cuadro y la guarda en la gráfica; desde la segunda ya no la calcula. El cuadro que sigue se abre antes de que haga falta.
-- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso, lo que falló y qué se le movió a lo que propuso Tikún, en puros números: sin nombres de tomas, lugares ni imágenes.
+- «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. La primera vez que corre Tikún, si nadie lo ha probado, lo prueba la app sola en unos segundos. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso, lo que falló y qué se le movió a lo que propuso Tikún, en puros números: sin nombres de tomas, lugares ni imágenes.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
 - Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
 
@@ -24,6 +24,12 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. En la lista, cada capa enseña qué parte de la imagen toca, cuánta luz le da y, con una gota, si también cambia su color. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
 
 La luz va con el dedo: se desliza sobre la cosa hacia arriba y sube, hacia abajo y baja. En la regla de zonas, una marca dice en cuál está; al jalarla a otra zona, la mesa pone los stops que faltan. Con el dedo quieto sobre la imagen se ve sin las zonas, con la misma exposición.
+
+Si lo que se tocó tiene caras (una caja, una pared con su esquina), el letrero también ofrece solo esa cara. Cuál es lo dice la geometría de la profundidad; dónde termina, la imagen.
+
+## La lámpara
+
+Una luz que se pone con el dedo, en «Añadir». Alumbra la escena como lo haría una de verdad: cada superficie la recibe según hacia dónde mira y qué tan cerca está, se apaga con la distancia y va con ese lugar en toda la toma, aunque la cámara camine. «Separación» la despega de la superficie y «Alcance» dice hasta dónde llega; bajo cero, quita luz. El punto tocado recibe lo que se le pidió, y del otro lado de una esquina casi nada. No hace sombras.
 
 ## La orilla
 
@@ -44,6 +50,8 @@ La profundidad de toda la toma se resuelve junta, anclada a lo que no se mueve: 
 ## Tikún: cada cosa con su luz
 
 Es el dodge & burn de Tiferet. En vez de dibujar ventanas, separa la toma en sus partes (la mesa, el coche, el cielo, con su forma real), decide cuánta luz le toca a cada una y la sigue cuadro por cuadro. Todo se suma en un solo mapa de luz, en stops y en lineal, que se pega a los bordes de la imagen. No hay curva: la curva la pone la copia.
+
+Una capa, o la exposición, puede cambiar a lo largo de la toma: en «Movimiento», cada cuadro donde se mueve la luz queda como una clave, y va de una a otra despacio.
 
 Puesta a mano, la capa «Luz desde la fuente» cae desde lo que alumbra a la toma (una ventana, una lámpara, una pantalla o el sol), se apaga con la distancia como la de una lámpara y la sigue cuadro por cuadro.
 
@@ -90,6 +98,7 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | Pintor (propio; imágenes CC0 o de dominio público de The Met, National Gallery of Art, Cleveland Museum of Art, Art Institute of Chicago, Rijksmuseum y Library of Congress) | cuánta luz va en cada parte | GPL‑3.0 o posterior, como la app |
 | Ariadna (propio; videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y las mismas imágenes de dominio público) | quién es quién de un cuadro a otro | GPL‑3.0 o posterior, como la app |
 | Balance (propio; aprendió con [SimpleCube++](https://github.com/Visillect/CubePlusPlus), CC BY 4.0) | de qué color es la luz | GPL‑3.0 o posterior, como la app |
+| Protagonista (propio; aprendió a dónde mira la gente con [SALICON](https://salicon.net), CC BY 4.0, sobre 700 fotos de COCO con licencia CC BY 2.0, listadas en `codigo/mirada/FOTOS_SALICON.csv`) | quién manda en la toma (en prueba) | GPL‑3.0 o posterior, como la app |
 | Dispersión del lente: lo que midieron Ritt y otros, [*Sensors* 2020](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7663958/) | el bloom «Lente» | CC BY 4.0 |
 | [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | recortar cada cosa y seleccionar con toques | Apache‑2.0 |
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
