@@ -2323,7 +2323,7 @@ function makeEngine(cv){
   function storyAlloc(G){const key=[F.w,F.h,G.ow,G.oh,G.W1,G.H1,F.exporting?1:0].join();if(T.sKey===key)return;T.sKey=key;
     T.gb=tex(F.w,F.h,FW);T.mn=tex(F.w,F.h,FW);T.mx=tex(F.w,F.h,FW);T.mmf=mrt(T.mn,T.mx);
     T.lzh=tex(G.ow,F.h,FW);T.lzv=tex(G.ow,G.oh,FW);T.amn=tex(G.ow,G.oh,FW);T.amx=tex(G.ow,G.oh,FW);T.af=mrt(T.amn,T.amx);T.win=tex(G.ow,G.oh,FW);
-    T.sm=tex(G.W1/8,G.H1/8,FM);T.cov=tex(135,240,FM);T.cb1=tex(135,240,FM);T.cb2=tex(135,240,FM);
+    T.hsm=tex(G.W1/8,G.H1/8,FM);T.cov=tex(135,240,FM);T.cb1=tex(135,240,FM);T.cb2=tex(135,240,FM);
     T.story=(F.exporting||HI)?tex(1080,1920,FW):texMip(1080,1920);}
   function gaussR(src,dst,dx,dy,sig){const r=(Math.round(sig*8+1)|1)>>1;use(P.gauss,fb(dst),src.w,src.h);tx('uT',src);tx('uAcc',src);i2('uDir',dx,dy);i1('uR',r);f1('uSig',sig);f1('uW',1);i1('uUse',0);i1('uBorder',1);draw();}
   function runStory(st){const {w,h,qw,qh}=F,rot=F.rot||0,G=storyGeom(rot,w,h);storyAlloc(G);
@@ -2335,9 +2335,9 @@ function makeEngine(cv){
     use(P.sarea,T.af,G.ow,G.oh);tx('uA',T.mn);tx('uB',T.mx);f2('uS',sx,sy);draw();
     use(P.sclamp,fb(T.win),G.ow,G.oh);tx('uT',T.lzv);tx('uMn',T.amn);tx('uMx',T.amx);toneU(false);draw();
     const tW=fxHalOn()?fxHal(T.win,G.ow,G.oh,fxPool(G.ow,G.oh),true):T.win,gW=fxGrOn()?fxRuido(1080,1920,fxPool(1080,1920),semilla()):null;
-    const sw=G.W1/8,sh=G.H1/8;use(P.ssm,fb(T.sm),sw,sh);tx('uT',tW);i2('uOsz',G.ow,G.oh);i1('uRot',rot);draw();
+    const sw=G.W1/8,sh=G.H1/8;use(P.ssm,fb(T.hsm),sw,sh);tx('uT',tW);i2('uOsz',G.ow,G.oh);i1('uRot',rot);draw();
     const cw_=Math.round(1920*G.W1/G.H1/8),x_=Math.floor((cw_-135)/2);
-    use(P.scov,fb(T.cov),135,240);tx('uT',T.sm);f2('uSc',sw/cw_,sh/240);f1('uX',x_);draw();
+    use(P.scov,fb(T.cov),135,240);tx('uT',T.hsm);f2('uSc',sw/cw_,sh/240);f1('uX',x_);draw();
     const bs=Math.max(st.sig,1)/8;gaussR(T.cov,T.cb1,1,0,bs);gaussR(T.cb1,T.cb2,0,1,bs);
     const K=wiggleK(G,st.n||0);
     use(P.scomp,fb(T.story),1080,1920);tx('uWin',tW);granoU(gW);tx('uBg',T.cb2);f2('uBsc',135/1080,240/1920);f1('uBgk',Math.pow(2,st.ev));gl.uniform4i(cur.l('uWr'),G.X0,G.Y0,G.W1,G.H1);i2('uOsz',G.ow,G.oh);i1('uRot',rot);i1('uMarco',st.marco?1:0);
@@ -2588,7 +2588,7 @@ function closeSheet(v){if($('#hoja').hidden)return;cierraModal('#hoja',typeof v=
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0)S.takes[i]=t;else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.12.1',VERSION_FECHA='24 de diciembre de 2026';
+const VERSION='1.12.2',VERSION_FECHA='25 de diciembre de 2026';
 function ayudaTxt(){return [
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El Saturno de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
