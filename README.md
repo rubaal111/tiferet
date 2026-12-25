@@ -41,6 +41,8 @@ La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: 
 
 Lo que no se recorta (una pared, un edificio, los árboles) termina donde la profundidad brinca: ahí hay aire y la luz no lo cruza. Tikún calcula esa profundidad solo, al final y por detrás. En 359 puntos de orilla de tres tomas, la luz que se regaba a 12 px del otro lado bajó de 14 % a 1.4 %.
 
+Al final pasa **la navaja**, un modelo propio y chico (260 mil números, 0.5 MB). Ve la imagen y cada máscara, y lleva la orilla a la que se ve; donde no hay orilla, la deja desvanecida. Aprendió con fotos y videos públicos: cosas puestas sobre otra foto, enfocadas, desenfocadas y movidas, donde se sabe exacto dónde va la orilla. En fotos que nunca vio, la mitad de las orillas pasó de quedar a 3.4 puntos (de 960) de la buena a 1.3. Y en cada cuadro, donde la luz cambia de golpe, cada punto toma la de sus vecinos del mismo color: entre dos máscaras no queda ninguna raya.
+
 Cuando una capa es solo una parte de algo (la falda de una estatua), por fuera termina en la orilla de la estatua y por dentro pasa suave de una parte a otra. Y la luz de una cosa que tiene otras adentro (la pared con su letrero) no cae en las que ya tienen la suya.
 
 En una toma con gente del mismo uniforme que se cruza, comparada con 15 siluetas dibujadas a mano, la luz que todavía queda a 12 px de la orilla (en 960) bajó de 27 % a 11 %, y el error de la orilla, a menos de la mitad.
@@ -55,7 +57,7 @@ Una capa, o la exposición, puede cambiar a lo largo de la toma: en «Movimiento
 
 Puesta a mano, la capa «Luz desde la fuente» cae desde lo que alumbra a la toma (una ventana, una lámpara, una pantalla o el sol), se apaga con la distancia como la de una lámpara y la sigue cuadro por cuadro.
 
-La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella.
+La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella. Y va en la piel, con la forma de la cara: ni la gorra ni la ropa ni lo de atrás se prenden con ella.
 
 Lo mismo pasa con todo lo que entra y sale de cuadro, y con lo que algo tapa. Quien reconoce cada cosa de un cuadro a otro es **Ariadna**, un modelo propio y chico (396 mil números, 1.6 MB) hecho solo para eso. Si alguien pasa por delante, la luz no se le pega. Si la cosa se esconde, su luz se va con lo que se le ve y regresa cuando vuelve. Y entre dos con el mismo uniforme, se queda con quien se escogió. Una elipse puesta a mano se cuida igual: lo que cruza por delante se recorta de ella con su propia forma.
 
@@ -97,11 +99,13 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | [DINOv2](https://github.com/facebookresearch/dinov2) ViT‑S/14 + cabeza ADE20K | qué es cada cosa, y los rasgos que leen el Pintor y Ariadna | Apache‑2.0 |
 | Pintor (propio; imágenes CC0 o de dominio público de The Met, National Gallery of Art, Cleveland Museum of Art, Art Institute of Chicago, Rijksmuseum y Library of Congress) | cuánta luz va en cada parte | GPL‑3.0 o posterior, como la app |
 | Ariadna (propio; videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y las mismas imágenes de dominio público) | quién es quién de un cuadro a otro | GPL‑3.0 o posterior, como la app |
+| La navaja (propia; aprendió con fotos de Flickr de licencia CC BY 2.0, listadas en `codigo/navaja/FOTOS.csv`, con videos de [SA‑V](https://ai.meta.com/datasets/segment-anything-video/), de Meta, CC BY 4.0, y con EdgeTAM de maestro) | llevar cada orilla a la que se ve en la imagen | GPL‑3.0 o posterior, como la app |
 | Balance (propio; aprendió con [SimpleCube++](https://github.com/Visillect/CubePlusPlus), CC BY 4.0) | de qué color es la luz | GPL‑3.0 o posterior, como la app |
 | Protagonista (propio; aprendió a dónde mira la gente con [SALICON](https://salicon.net), CC BY 4.0, sobre 700 fotos de COCO con licencia CC BY 2.0, listadas en `codigo/mirada/FOTOS_SALICON.csv`) | quién manda en la toma (en prueba) | GPL‑3.0 o posterior, como la app |
 | Dispersión del lente: lo que midieron Ritt y otros, [*Sensors* 2020](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7663958/) | el bloom «Lente» | CC BY 4.0 |
 | [EdgeTAM](https://github.com/facebookresearch/EdgeTAM) | recortar cada cosa y seleccionar con toques | Apache‑2.0 |
 | [YuNet](https://github.com/opencv/opencv_zoo) | caras | MIT |
+| [MediaPipe Selfie Multiclass](https://github.com/google-ai-edge/mediapipe) | la forma de la cara: qué es piel, pelo, ropa o fondo | Apache‑2.0 |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 | motor de los modelos | MIT |
 | [TurboRes](https://github.com/Vanilagy/turbores) | leer ProRes | MPL‑2.0 |
 | Codificador de ProRes (propio, en `codigo/prores`, escrito con la norma SMPTE RDD 36:2022) | escribir ProRes | GPL‑3.0 o posterior, como la app |

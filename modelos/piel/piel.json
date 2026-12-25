@@ -1,0 +1,18 @@
+{
+ "version": "piel-1",
+ "modelo": "MediaPipe Selfie Multiclass 256 \u00d7 256, en medio flotante",
+ "grafo": {
+  "archivo": "piel.onnx",
+  "png": true,
+  "bytes": 8170354,
+  "pngbytes": 7582774
+ },
+ "clases": [
+  "fondo",
+  "pelo",
+  "piel del cuerpo",
+  "piel de la cara",
+  "ropa",
+  "lo dem\u00e1s"
+ ]
+}

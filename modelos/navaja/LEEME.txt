@@ -1,0 +1,17 @@
+La navaja: la orilla fina de todo lo que lleva luz (modelo propio de Tiferet, 260 mil números, 0.5 MB)
+
+Qué hace: recibe la imagen a 960 puntos y una máscara gruesa (160 puntos: así se guardan los recortes y los mapas de cada cosa) y devuelve la máscara a 480 con su orilla en la que se ve en la imagen. Donde la imagen no tiene
+orilla, la deja desvanecida, como venía. La imagen se lee una sola vez y vale para todas las máscaras de ese cuadro.
+
+Con qué aprendió: de cada foto o cuadro de video, ventanas vistas muy de cerca por EdgeTAM, que ahí hace de maestro; la máscara buena se maltrata a propósito como llegan las de la app (corrida, con mordidas, desvanecida, a 160
+puntos) y ella aprende a regresarla a su lugar. Casi la mitad son cosas de una foto puestas sobre otra, donde la orilla se sabe exacta: enfocadas, desenfocadas y movidas (la orilla barrida de un brazo que pasa es una rampa del largo
+de lo que se movió). Una de cada seis es una mancha suave que no sale de esa imagen, para que aprenda a no pegarla a la primera raya que encuentre.
+
+Cómo salió, en fotos que nunca vio, en puntos de 960 (la mitad de las orillas queda a menos de esto): fotos, de 3.4 a 1.3; cosas puestas sobre otra foto, de 3.2 a 0.8; cosas movidas, de 3.6 a 2.3.
+Lo que más le cuesta: el pelo suelto, lo transparente y decidir cuál de dos cosas que se tocan es la que lleva la luz (eso lo dice la máscara gruesa).
+
+De dónde viene lo que vio: fotos de Flickr con licencia CC BY 2.0, tomadas de CommonCatalog (la lista, con autor, licencia y página de cada una, está en el repositorio, en codigo/navaja/FOTOS.csv); cuadros de videos de SA-V (Segment
+Anything Video), de Meta, licencia CC BY 4.0, https://ai.meta.com/datasets/segment-anything-video/ . Se recortaron, se encimaron y se les cambió la luz para armar los ejemplos. El maestro es EdgeTAM (Apache 2.0). Aquí no viene ninguna
+foto ni video.
+
+Para la mesa: ONNX en medio flotante, envuelto como PNG de 8 bits en gris. Licencia: GPL-3.0 o posterior, como la app.
