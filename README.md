@@ -43,6 +43,10 @@ Lo que no se recorta (una pared, un edificio, los árboles) termina donde la pro
 
 Al final pasa **la navaja**, un modelo propio y chico (260 mil números, 0.5 MB). Ve la imagen y cada máscara, y lleva la orilla a la que se ve; donde no hay orilla, la deja desvanecida. Aprendió con fotos y videos públicos: cosas puestas sobre otra foto, enfocadas, desenfocadas y movidas, donde se sabe exacto dónde va la orilla. En fotos que nunca vio, la mitad de las orillas pasó de quedar a 3.4 puntos (de 960) de la buena a 1.3. Y en cada cuadro, donde la luz cambia de golpe, cada punto toma la de sus vecinos del mismo color: entre dos máscaras no queda ninguna raya.
 
+Una pared, un techo y un piso son **planos**, y la luz de cada uno cae solo en él: lo que está enfrente (una estola, un micrófono, una vela) no se la lleva, y la pared que se alcanza a ver entre dos personas, o por unos lentes, sí. Si la capa se acaba a media pared lisa, la luz se va desvaneciendo.
+
+Un cabello es más delgado que cualquier máscara. Donde la pared se asoma **por entre el pelo**, cada punto se compara con el color de la pared de junto y con el del pelo de junto; si es una mezcla de los dos, su luz es la misma mezcla de las dos luces.
+
 Cuando una capa es solo una parte de algo (la falda de una estatua), por fuera termina en la orilla de la estatua y por dentro pasa suave de una parte a otra. Y la luz de una cosa que tiene otras adentro (la pared con su letrero) no cae en las que ya tienen la suya.
 
 En una toma con gente del mismo uniforme que se cruza, comparada con 15 siluetas dibujadas a mano, la luz que todavía queda a 12 px de la orilla (en 960) bajó de 27 % a 11 %, y el error de la orilla, a menos de la mitad.
@@ -57,7 +61,9 @@ Una capa, o la exposición, puede cambiar a lo largo de la toma: en «Movimiento
 
 Puesta a mano, la capa «Luz desde la fuente» cae desde lo que alumbra a la toma (una ventana, una lámpara, una pantalla o el sol), se apaga con la distancia como la de una lámpara y la sigue cuadro por cuadro.
 
-La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella. Y va en la piel, con la forma de la cara: ni la gorra ni la ropa ni lo de atrás se prenden con ella.
+La luz de un rostro va con la persona: se busca en toda la toma y, donde la cara queda chica o de perfil, se vuelve a mirar de cerca a la resolución original. Donde de veras no se ve, su luz se va suave y regresa con ella. Y va en la piel, con la forma de la cara: ni la gorra ni la ropa ni lo de atrás se prenden con ella, y una barba o un pelo negros se quedan negros.
+
+En 6,725 pinturas con gente, lo que queda detrás de la figura va más oscuro que su piel en 87 de cada 100. Cuando en una toma no es así, Tikún lo dice y deja una capa apagada, «Lo de atrás», con cuánto bajarlo: prenderla es decisión de quien etalona. Qué está atrás lo dice la profundidad, no qué es cada cosa.
 
 Lo mismo pasa con todo lo que entra y sale de cuadro, y con lo que algo tapa. Quien reconoce cada cosa de un cuadro a otro es **Ariadna**, un modelo propio y chico (396 mil números, 1.6 MB) hecho solo para eso. Si alguien pasa por delante, la luz no se le pega. Si la cosa se esconde, su luz se va con lo que se le ve y regresa cuando vuelve. Y entre dos con el mismo uniforme, se queda con quien se escogió. Una elipse puesta a mano se cuida igual: lo que cruza por delante se recorta de ella con su propia forma.
 
