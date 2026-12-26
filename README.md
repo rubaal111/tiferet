@@ -13,17 +13,17 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 - Halación y grano de película: la halación en lineal, justo antes de la copia, con un solo desenfoque para el halo y la suavidad (dos deslizadores que en ×1 dan su medida original), y el grano al final, sobre la imagen ya copiada, nuevo en cada cuadro. Los números del color, la halación y el grano vienen en un archivo de película (`.tiferetfx`) que la app pide una vez.
 - **Tikún**: propone el dodge & burn sola, con cada cosa en su forma real y su luz (ver abajo). Con varias tomas abiertas, las hace todas, una tras otra. Saca historias 9:16 y la toma completa, hasta 4K (H.264; HEVC si la toma es más grande que 4K de 16:9).
 - Exporta en H.264 para publicar o en **ProRes 422** de 10 bits para seguir editando (Proxy, LT, 422 y HQ), con la copia puesta o en Apple Log, con el código de tiempo de la cámara y su audio. Todo se codifica en el aparato y se escribe en su disco conforme sale, así que cabe una toma larga; si el archivo es muy grande, también sale en partes seguidas.
-- Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha.
+- Se maneja como se espera en un iPhone: los controles se arrastran desde donde sea y un doble toque los reinicia, el panel se jala para verlo más grande o dejar sola la imagen, y con el teléfono acostado la imagen queda a la izquierda y los controles a la derecha. El trim se jala de sus orillas; un toque con dos dedos regresa un paso, y cada toma guarda los suyos. Los controles son de vidrio y no echan sombra: el gris que rodea la imagen es el mismo en todos lados, porque con él se juzga la luz.
 - Al correr la toma, la primera vuelta calcula la luz de cada cuadro y la guarda en la gráfica; desde la segunda ya no la calcula. El cuadro que sigue se abre antes de que haga falta.
 - «Medir este aparato»: prueba si los modelos corren más rápido con la gráfica (WebGPU) o con varios núcleos, y se queda con lo más rápido que dé lo mismo. Si gana la gráfica, también leen con ella qué es cada cosa y la profundidad; antes de creerle, comparan un cuadro con el procesador. La primera vez que corre Tikún, si nadie lo ha probado, lo prueba la app sola en unos segundos. Hace una carta de zonas en video y la vuelve a leer, para saber si el aparato enseña los videos igual que la mesa. Junta un reporte de lo que tarda cada paso, lo que falló y qué se le movió a lo que propuso Tikún, en puros números: sin nombres de tomas, lugares ni imágenes.
 - El color sigue la mirada: lejos del protagonista el color se va perdiendo poco a poco, en lineal y sin tocar la luz, como en las pinturas.
-- Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez.
+- Trabaja por proyectos, como DaVinci: las tomas se quedan donde están, en Archivos, y la app solo guarda el proyecto (recetas, cuadro y miniaturas), sin copiar video. Cada proyecto se puede exportar e importar como archivo `.tiferet`. Al volver a abrirlo, eliges la carpeta de las tomas y se enlazan todas de una vez. El color de una toma se puede llevar a las demás del proyecto; la luz de cada una se queda como está.
 
 ## Toca una cosa
 
-En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. En la lista, cada capa enseña qué parte de la imagen toca, cuánta luz le da y, con una gota, si también cambia su color. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto.
+En la pestaña Zonas, toca cualquier cosa de la imagen: una línea de oro le da la vuelta por su forma real y su luz queda en el panel. Al moverla nace como capa y la sigue en toda la toma. En la lista, cada capa enseña qué parte de la imagen toca, cuánta luz le da y, con una gota, si también cambia su color. Otro toque en el mismo lugar toma lo que la contiene: la taza, la mesa, ese lado del cuarto. Tocar una cara escoge la luz de esa cara, con la forma de su piel.
 
-La luz va con el dedo: se desliza sobre la cosa hacia arriba y sube, hacia abajo y baja. En la regla de zonas, una marca dice en cuál está; al jalarla a otra zona, la mesa pone los stops que faltan. Con el dedo quieto sobre la imagen se ve sin las zonas, con la misma exposición.
+La luz va con el dedo: se desliza sobre la cosa hacia arriba y sube, hacia abajo y baja; mientras tanto, nada queda encima de la imagen. En la regla de zonas, una marca dice en cuál está; al jalarla a otra zona, la mesa pone los stops que faltan. Con el dedo quieto sobre la imagen se ve sin las zonas, con la misma exposición.
 
 Si lo que se tocó tiene caras (una caja, una pared con su esquina), el letrero también ofrece solo esa cara. Cuál es lo dice la geometría de la profundidad; dónde termina, la imagen.
 
@@ -37,7 +37,7 @@ Para dar luz no basta con seguir una cosa: hay que saber dónde termina. Ariadna
 
 Un grupo (unas botellas, una mesa puesta) no cabe en una sola pregunta: se reparte cosa por cosa en la lectura donde mejor se deja, y de ahí cada una viaja a las demás con el movimiento y se vuelve a cortar.
 
-La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro. La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia y resplandor, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
+La pared, el piso y la profundidad terminan justo donde empieza lo de adelante: cada lado de la orilla se filtra por su cuenta, sin tomar nada del otro, aunque los dos se parezcan (una túnica blanca en sombra frente a una pared clara). La luz de un rostro termina en la silueta de la persona, para que la pared de atrás no se prenda con él. Donde la imagen no tiene orilla, el corte se desvanece. Y lo que tiene luz propia y resplandor, como un neón, no se corta en seco: baja como si se le bajara al dimmer.
 
 Lo que no se recorta (una pared, un edificio, los árboles) termina donde la profundidad brinca: ahí hay aire y la luz no lo cruza. Tikún calcula esa profundidad solo, al final y por detrás. En 359 puntos de orilla de tres tomas, la luz que se regaba a 12 px del otro lado bajó de 14 % a 1.4 %.
 
@@ -88,9 +88,9 @@ Ni el archivo de película (`.tiferetfx`), ni ningún LUT, ni tomas: la app los 
 
 Tiferet es la sexta sefirá del Árbol de la Vida: la belleza y la armonía, el centro que equilibra a Chesed (lo que da) y Gevurah (lo que contiene), como el dodge y el burn. Es la sefirá del sol; en la escala de Adams su lugar es la Zona V, el gris medio que rodea la imagen en la app.
 
-La marca es una sola línea. Nace en el centro del planeta, da 34 vueltas sin cortarse nunca y su grueso es la luz: donde se ensancha hay luz, donde adelgaza hay sombra, y con eso nada más dibuja a Saturno, sin un solo contorno. Así grabó Claude Mellan el rostro del Velo de la Verónica en 1649, y así trabaja la app: no dibuja bordes, reparte luz. En la pantalla de inicio Saturno se queda quieto y la línea corre sin fin.
+La marca es Saturno visto desde su polo, y es una sola línea. Nace en el centro, hace el hexágono que el planeta de veras tiene ahí, se abre en el globo, sigue por los anillos y graba el nombre, sin cortarse nunca. Su grueso es la luz: donde se ensancha hay luz, donde adelgaza hay sombra, y no lleva un solo contorno. Así grabó Claude Mellan el rostro del Velo de la Verónica en 1649, y así trabaja la app: no dibuja bordes, reparte luz. En la pantalla de inicio la línea corre sin fin y el dedo mueve la luz.
 
-Saturno es Cronos, el tiempo, y en la alquimia el plomo que se hace oro, como el log gris que se vuelve copia. Su anillo va ladeado 360°/φ⁶. La interfaz sigue la misma proporción: grises que son zonas de la copia, espacios 3·5·8·13·21·34·55 y letra en pasos de √φ.
+Saturno es Cronos, el tiempo, y en la alquimia el plomo que se hace oro, como el log gris que se vuelve copia: en la sombra la línea es de plomo; donde pega la luz, de oro. Seis lados tiene el hexágono de su polo, y sexta es Tiferet. La interfaz lleva grises que son zonas de la copia y espacios 3·5·8·13·21·34·55; las zonas van numeradas en romanas de inscripción.
 
 ## Licencias
 
@@ -116,7 +116,7 @@ Componentes de otros, cada uno con su licencia en su carpeta:
 | [TurboRes](https://github.com/Vanilagy/turbores) | leer ProRes | MPL‑2.0 |
 | Codificador de ProRes (propio, en `codigo/prores`, escrito con la norma SMPTE RDD 36:2022) | escribir ProRes | GPL‑3.0 o posterior, como la app |
 | Movimiento de cuadro en cuadro (propio, en `codigo/fino`: Lucas‑Kanade en pirámide) | que la orilla viaje con la cosa | GPL‑3.0 o posterior, como la app |
-| Hanken Grotesk, Newsreader | letra | SIL OFL 1.1 |
+| Hanken Grotesk, Marcellus | letra | SIL OFL 1.1 |
 
 Apple ProRes es una marca de Apple Inc. El codificador de Tiferet es independiente y no está certificado por Apple.
 
