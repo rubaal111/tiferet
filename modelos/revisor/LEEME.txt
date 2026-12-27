@@ -1,0 +1,20 @@
+El revisor: mira el mapa de luz ya terminado y dice dónde la luz no termina en su orilla (modelo propio de Tiferet, 260 mil números, 0.5 MB)
+
+La idea es de Ivan Rubal, que revisa así su dodge & burn: en el mapa, un hueco tapado o un recorte corrido se nota aunque en la imagen pase.
+
+Qué hace: recibe la imagen a 960 puntos y el mapa de luz visto como si fuera una máscara: en cada punto, dónde cae su luz entre la más baja y la más alta que hay a 32 puntos a la redonda (0 a 1). Devuelve, a 480, dónde debería caer. La
+diferencia, por lo que hay entre la más baja y la más alta, son los stops que ahí faltan o sobran: un hueco tapado, un recorte que llegó tarde, un pedazo que falta, una isla de luz donde no hay nada, luz que se derrama. No opina del gusto:
+si una zona va clara u oscura no es asunto suyo.
+
+Cómo lo usa la app: después de la navaja, por detrás, en lecturas repartidas por la toma. Se le pregunta lo mismo de cuatro maneras (tal cual; en espejo y con la luz al revés; al revés y más grande; en espejo, más oscura y más chica) y solo
+cuenta lo que contesta igual en todas: lo que dice por casualidad cambia de una a otra, un defecto de veras no. Donde marca algo, la app mueve ahí la máscara de quien lleva esa luz y se lo vuelve a enseñar; si no quedó mejor, la deja como
+estaba y dice en qué cuadro conviene ver. Junto con la red va una regla, que no usa este modelo: en lo liso, la luz no puede brincar de golpe.
+
+Con qué aprendió: es la misma red de la navaja (navaja6), que ya sabe de qué lado de la orilla va cada punto, y siguió aprendiendo con mapas. Con los mismos ejemplos (fotos CC BY 2.0 de Flickr, listadas en codigo/navaja/FOTOS.csv del
+repositorio, y videos de SA-V, de Meta, CC BY 4.0) se arma un mapa bien puesto, con sus capas, sus óvalos y su viñeta, y el mismo descompuesto a propósito de las maneras en que de veras se descompone. Como se sabe qué se le hizo, la
+respuesta es exacta.
+
+Cómo salió, en 800 mapas descompuestos con fotos y videos que nunca vio: 3 de cada 4 arreglos dejaron el mapa más cerca del bueno, 1 de cada 5 más lejos, y en esos lugares el error bajó a dos tercios. No lo ve todo, y varios de los defectos que pone la prueba no los distinguiría nadie (un cuarto a oscuras, dos cosas del mismo color): el revisor ayuda al ojo,
+no lo sustituye.
+
+Para la mesa: ONNX en medio flotante, envuelto como PNG de 8 bits en gris. Licencia: GPL-3.0 o posterior, como la app.
