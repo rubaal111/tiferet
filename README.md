@@ -5,6 +5,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 ## Qué hace
 
 - Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
+- **Obturador**: una toma grabada a 1/500 o a 1/2000 sale como si se hubiera grabado a 1/48. Lee en la ficha de la cámara a qué velocidad se grabó y agrega solo el motion blur que falta (ver abajo). Las tomas de 60 cuadros salen a 24 a velocidad normal.
 - Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», color y óptica.
 - Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
 - Saturación, altas luces y sombras, de −1 a +1, en lineal y antes de la copia. La saturación cambia el color y deja cada cosa en su zona; se frena sola en los colores más vivos. Altas luces y sombras mueven la luz por zonas y el color la acompaña.
@@ -30,6 +31,18 @@ Si lo que se tocó tiene caras (una caja, una pared con su esquina), el letrero 
 ## La lámpara
 
 Una luz que se pone con el dedo, en «Añadir». Alumbra la escena como lo haría una de verdad: cada superficie la recibe según hacia dónde mira y qué tan cerca está, se apaga con la distancia y va con ese lugar en toda la toma, aunque la cámara camine. «Separación» la despega de la superficie y «Alcance» dice hasta dónde llega; bajo cero, quita luz. El punto tocado recibe lo que se le pidió, y del otro lado de una esquina casi nada. No hace sombras.
+
+## El obturador
+
+A pleno sol y sin filtro ND, el teléfono graba a 1/500 o a 1/2000, y el movimiento sale cortado. Tiferet vuelve a abrir el obturador hasta donde se pida: 180° son 1/48 a 24 cuadros.
+
+- **No se adivina cuánto.** La velocidad la trae la toma. Si estuvo abierta *ta* y se quiere *T*, el barrido que falta mide √(T² − ta²): por eso 1/500 y 1/2000 quedan igual, y a una de 1/48 no se le agrega nada.
+- **Cada cosa con su camino.** Con el cuadro de antes y el de después se saca a dónde va cada punto, en curva, y quién va adelante de quién. Luego, momento a momento, se junta la luz que habría pasado por cada lugar; lo que un cuadro no alcanza a ver se toma del vecino donde sí se veía.
+- **En su lugar.** Va en luz lineal, después de estabilizar y del dodge & burn (cada cosa se barre con la luz que se le puso) y antes de la óptica, la halación, la copia y el grano.
+- **De 60 a 24.** Cada cuadro se arma en su momento exacto con los de la toma que lo rodean, sin repetir ni saltarse ninguno, y el audio queda en su lugar.
+- **Abre y cierra suave**, si se quiere: un obturador de verdad abre y cierra de golpe; aquí la luz puede entrar y salir poco a poco.
+
+En el examen con respuesta exacta, junto a las orillas que se mueven, el error baja de 3.56 a 0.76 (0.5, si la toma es de 60 cuadros). Con tomas de verdad a 240 cuadros, donde cinco cuadros juntos son la exposición exacta de 1/48, baja de 5.4 a 1.5. La cuenta, los pasos y el examen están en `codigo/obturador`.
 
 ## La orilla
 
