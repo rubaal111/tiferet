@@ -944,12 +944,12 @@ const GF=(()=>{
 </script>
 <script>
 /* Portado de Gyroflow 1.7.1 (github.com/gyroflow/gyroflow, © Adrian y colaboradores), GPL-3.0-or-later: este bloque se distribuye con la misma licencia. */
-/* ───────────── Gyroflow sin giroscopio: "Analyze image optically" de Gyroflow 1.7.1 (GPL-3.0) portado a la mesa.
+/* ───────────── Gyroflow sin giroscopio: "Analyze image optically" de Gyroflow 1.7.1 (GPL-3.0) portado a la mesa, con cambios de Tiferet: el costo de la profundidad libre en la odometría, y que el rastreo aguante que le quiten la gráfica.
    KLT piramidal como calcOpticalFlowPyrLK (ventana 21, 4 niveles, Scharr, ida y vuelta a 0.1 px) en WebGL2, esquinas de
    cornerMinEigenVal (Sobel 3, bloque 7) repartidas en una retícula de 6×4, odometría visual (giro + traslación +
    profundidad por pista), y la corrección por bandas de renglones con su spline (fuerza 0.5) ───────────── */
 const GFO=(()=>{
-  const WIN=21,HALF=10,LEVELS=4,MAX_IT=50,EPS2=0.001*0.001,MIN_EIG=1e-4,FB_MAX=0.1,MAX_POINTS=1500,GRID_R=6,GRID_C=4,QUALITY=0.002,NOISE_MULT=8,
+  const LOTE=512,WIN=21,HALF=10,LEVELS=4,MAX_IT=50,EPS2=0.001*0.001,MIN_EIG=1e-4,FB_MAX=0.1,MAX_POINTS=1500,GRID_R=6,GRID_C=4,QUALITY=0.002,NOISE_MULT=8,
     GLARE_RADII=2.5,GLARE_MIN_AREA=30,GLARE_LEVEL=249,BANDS=6,HP_MAX=61,HP_MIN=15,MIN_BAND_POINTS=25,MIN_TRACK_PAIRS=15,SIGMA_FLOOR_PX=0.01;
   /* ───────── álgebra chica ───────── */
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm=a=>Math.hypot(a[0],a[1],a[2]);
@@ -1005,6 +1005,8 @@ const GFO=(()=>{
           const j1=mm(bx,skew(ma)).map(x=>-x),j2=bx.map(x=>-x*rho[i]),jr=cross(b[i],v).map(x=>-x);
           const J=[j1[0],j1[1],j1[2],j2[0],j2[1],j2[2],j1[3],j1[4],j1[5],j2[3],j2[4],j2[5],j1[6],j1[7],j1[8],j2[6],j2[7],j2[8]];  // 3×6 por renglones
           for(let p=0;p<6;p++){for(let q=0;q<6;q++)hxx[p*6+q]+=(J[p]*J[q]+J[6+p]*J[6+q]+J[12+p]*J[12+q])*w;gx[p]+=(J[p]*r[0]+J[6+p]*r[1]+J[12+p]*r[2])*w;}
+          /* lo que cuesta que cada profundidad sea libre: sin esto, entre más desplazamiento, mejor se explica el ruido, y con un tele la toma se pierde a los 200 cuadros */
+          {const bi=b[i],bv=dot(bi,v),vw=vr[i]*w,u=vw/(1+vw*dot(jr,jr));for(let k=0;k<3;k++){gx[3+k]+=u*(v[k]-bi[k]*bv);for(let l=0;l<3;l++)hxx[(3+k)*6+3+l]+=u*((k===l?1:0)-bi[k]*bi[l]);}}
           hxr[i]=[0,1,2,3,4,5].map(p=>(J[p]*jr[0]+J[6+p]*jr[1]+J[12+p]*jr[2])*w);hrr[i]=w*dot(jr,jr)+1/vr[i];gr[i]=w*dot(jr,r)+(rho[i]-rho0[i])/vr[i];}
         for(let k=0;k<3;k++){hxx[(3+k)*6+3+k]+=1/vVar[k];gx[3+k]+=(v[k]-v0[k])/vVar[k];}
         H=hxx;const g=gx;for(let i=0;i<n;i++){const h=hxr[i],d=hrr[i];for(let p=0;p<6;p++){for(let q=0;q<6;q++)H[p*6+q]-=h[p]*h[q]/d;g[p]-=h[p]*(gr[i]/d);}}
@@ -1067,25 +1069,31 @@ void main(){int pid=int(gl_FragCoord.x);vec4 st=texelFetch(uPts,ivec2(pid,0),0);
     if(dot(dl,dl)<=uEps2)break;if(j>0&&abs(dl.x+pd.x)<.01&&abs(dl.y+pd.y)<.01){nxt-=dl*.5;break;}pd=dl;}
   o=vec4(nxt,status?1.:0.,iters);}`};
   class KLT{
-    constructor(w,h){this.w=w;this.h=h;const cv=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(4,4):Object.assign(document.createElement('canvas'),{width:4,height:4});
-      const gl=cv.getContext('webgl2',{antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl)throw new Error('sin WebGL2');
-      if(!gl.getExtension('EXT_color_buffer_float'))throw new Error('sin texturas flotantes');this.gl=gl;
+    /* de: la gráfica de la mesa, cuando el sistema no presta otra. Con ella no se toca nada de lo que la mesa dejó puesto */
+    constructor(w,h,de){this.w=w;this.h=h;this.ajena=!!de;this.mala=false;let gl=de;if(!gl){const cv=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(4,4):Object.assign(document.createElement('canvas'),{width:4,height:4});
+        gl=cv.getContext('webgl2',{antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false});}if(!gl)throw new Error('sin WebGL2');
+      if(gl.isContextLost()||!gl.getExtension('EXT_color_buffer_float'))throw new Error(gl.isContextLost()?'perdida':'sin texturas flotantes');this.gl=gl;const T=this.T=[],F_=this.F=[];this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);gl.activeTexture(gl.TEXTURE0);
       const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;},vs=sh(gl.VERTEX_SHADER,VS);
       this.P={};for(const k in FS){const p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS[k]));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
         const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name);}this.P[k]={p,u};}
-      const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+      const b=this.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       this.sizes=[[w,h]];for(let l=1;l<LEVELS;l++){const [pw,ph]=this.sizes[l-1];this.sizes.push([(pw+1)>>1,(ph+1)>>1]);}
       const tex=(tw,th,fmt)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);const F={r32:[gl.R32F,gl.RED,gl.FLOAT],rg32:[gl.RG32F,gl.RG,gl.FLOAT],rgba32:[gl.RGBA32F,gl.RGBA,gl.FLOAT],r8:[gl.R8,gl.RED,gl.UNSIGNED_BYTE]}[fmt];
         gl.texImage2D(gl.TEXTURE_2D,0,F[0],tw,th,0,F[1],F[2],null);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
-        const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return {t,f,w:tw,h:th};};
+        const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);T.push(t);F_.push(f);return {t,f,w:tw,h:th};};
       this.tex=tex;this.raw=tex(w,h,'r8');this.rows=tex(w,h,'rgba32');this.eig=tex(w,h,'r32');
       this.slots=[0,1].map(()=>({img:this.sizes.map(([a,c])=>tex(a,c,'r32')),grad:this.sizes.map(([a,c])=>tex(a,c,'rg32'))}));
-      this.mrt=gl.createFramebuffer();this.cur=0;this.eigBuf=new Float32Array(w*h);this.cap=0;}
+      this.mrt=gl.createFramebuffer();F_.push(this.mrt);this.cur=0;this.eigBuf=new Float32Array(w*h);this.cap=0;this.sale();if(gl.isContextLost())throw new Error('perdida');}
+    entra(){const gl=this.gl;gl.bindVertexArray(this.vao);gl.activeTexture(gl.TEXTURE0);if(this.ajena){gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);}}
+    sale(){const gl=this.gl;gl.bindVertexArray(null);if(!this.ajena)return;for(let u=0;u<5;u++){gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,null);}gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+    /* leer de una gráfica que ya no está no da error: deja lo que había. Por eso antes se pone una marca, y si al leer sigue ahí, se murió */
+    lee(w,h,f,o){const gl=this.gl,z=o.length-1,m=[0,z>>1,z];if(o.length>=4*w*h||f===gl.RED)m[1]=(w*h*(f===gl.RED?1:4)-1)>>1,m[2]=w*h*(f===gl.RED?1:4)-1;for(const i of m)o[i]=NaN;gl.readPixels(0,0,w,h,f,gl.FLOAT,o);if(m.some(i=>o[i]!==o[i])||gl.getError()===37442||gl.isContextLost())this.mala=true;}
+    get muerta(){return this.mala||this.gl.isContextLost();}
     use(k,t,W,H){const gl=this.gl,P=this.P[k];gl.useProgram(P.p);gl.bindFramebuffer(gl.FRAMEBUFFER,t.f||t);gl.viewport(0,0,W,H);this.u=P.u;this.unit=0;return P.u;}
     bind(name,t){const gl=this.gl;gl.activeTexture(gl.TEXTURE0+this.unit);gl.bindTexture(gl.TEXTURE_2D,t.t);gl.uniform1i(this.u[name],this.unit++);}
     draw(){this.gl.drawArrays(this.gl.TRIANGLES,0,3);}
     /* un cuadro de 8 bits a la ranura actual: pirámide, derivadas y fuerza de esquina */
-    frame(luma){const gl=this.gl,s=this.slots[this.cur],[w,h]=[this.w,this.h];
+    frame(luma){const gl=this.gl,s=this.slots[this.cur],[w,h]=[this.w,this.h];this.entra();
       gl.bindTexture(gl.TEXTURE_2D,this.raw.t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,h,gl.RED,gl.UNSIGNED_BYTE,luma);
       this.use('toImg',s.img[0],w,h);this.bind('uR',this.raw);this.draw();
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.mrt);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.rows.t,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,s.grad[0].t,0);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
@@ -1095,19 +1103,21 @@ void main(){int pid=int(gl_FragCoord.x);vec4 st=texelFetch(uPts,ivec2(pid,0),0);
         this.use('sch',s.grad[l],lw,lh);this.bind('uI',s.img[l]);gl.uniform2i(this.u.uS,lw,lh);this.draw();}
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.eig.f);
       if(this.readRed===undefined)this.readRed=gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT)===gl.RED&&gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE)===gl.FLOAT;
-      if(this.readRed)gl.readPixels(0,0,w,h,gl.RED,gl.FLOAT,this.eigBuf);   /* RED/FLOAT no siempre se puede leer (WebKit): entonces RGBA */
-      else{if(!this.eig4)this.eig4=new Float32Array(4*w*h);gl.readPixels(0,0,w,h,gl.RGBA,gl.FLOAT,this.eig4);for(let i=0,n=w*h;i<n;i++)this.eigBuf[i]=this.eig4[4*i];}
-      return this.eigBuf;}
+      if(this.readRed)this.lee(w,h,gl.RED,this.eigBuf);   /* RED/FLOAT no siempre se puede leer (WebKit): entonces RGBA */
+      else{if(!this.eig4)this.eig4=new Float32Array(4*w*h);this.lee(w,h,gl.RGBA,this.eig4);for(let i=0,n=w*h;i<n;i++)this.eigBuf[i]=this.eig4[4*i];}
+      this.sale();return this.eigBuf;}
     swap(){this.cur^=1;}
     /* LK de la ranura `from` a la `to`, para n puntos (x,y en píxeles del nivel 0) */
-    lk(from,to,pts,n){const gl=this.gl;if(n>this.cap){this.cap=Math.max(n,256);this.pts=this.tex(this.cap,1,'rgba32');this.pa=this.tex(this.cap,1,'rgba32');this.pb=this.tex(this.cap,1,'rgba32');this.out=new Float32Array(4*this.cap);}
+    lk(from,to,pts,n){const gl=this.gl;this.entra();if(n>this.cap){this.cap=Math.max(n,256);this.pts=this.tex(this.cap,1,'rgba32');this.pa=this.tex(this.cap,1,'rgba32');this.pb=this.tex(this.cap,1,'rgba32');this.out=new Float32Array(4*this.cap);}
       const buf=new Float32Array(4*n);for(let i=0;i<n;i++){buf[4*i]=pts[2*i];buf[4*i+1]=pts[2*i+1];buf[4*i+2]=1;}
       gl.bindTexture(gl.TEXTURE_2D,this.pts.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,1,gl.RGBA,gl.FLOAT,buf);
       const A=this.slots[from],B=this.slots[to];let src=this.pa,dst=this.pb;
       for(let li=0;li<LEVELS;li++){const l=LEVELS-1-li,[lw,lh]=this.sizes[l];this.use('lk',dst,n,1);this.bind('uI',A.img[l]);this.bind('uG',A.grad[l]);this.bind('uJ',B.img[l]);this.bind('uPts',this.pts);this.bind('uPrev',src);
-        gl.uniform2i(this.u.uS,lw,lh);gl.uniform1i(this.u.uLevel,l);gl.uniform1i(this.u.uFirst,li===0?1:0);gl.uniform1i(this.u.uMaxIt,MAX_IT);gl.uniform1f(this.u.uEps2,EPS2);gl.uniform1f(this.u.uMinEig,MIN_EIG);this.draw();[src,dst]=[dst,src];}
-      gl.bindFramebuffer(gl.FRAMEBUFFER,src.f);gl.readPixels(0,0,n,1,gl.RGBA,gl.FLOAT,this.out);return this.out;}
-    dispose(){const e=this.gl.getExtension('WEBGL_lose_context');if(e)e.loseContext();}}
+        gl.uniform2i(this.u.uS,lw,lh);gl.uniform1i(this.u.uLevel,l);gl.uniform1i(this.u.uFirst,li===0?1:0);gl.uniform1i(this.u.uMaxIt,MAX_IT);gl.uniform1f(this.u.uEps2,EPS2);gl.uniform1f(this.u.uMinEig,MIN_EIG);
+        /* de a pocos puntos, cada tanda en su propio trabajo: a la gráfica del teléfono no se le da nada largo */for(let x=0;x<n;x+=LOTE){gl.viewport(x,0,Math.min(LOTE,n-x),1);this.draw();gl.flush();}[src,dst]=[dst,src];}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,src.f);this.lee(n,1,gl.RGBA,this.out);this.sale();return this.out;}
+    dispose(){const gl=this.gl;if(!this.ajena){const e=gl.getExtension('WEBGL_lose_context');if(e)e.loseContext();return;}if(gl.isContextLost())return;
+      for(const t of this.T)gl.deleteTexture(t);for(const f of this.F)gl.deleteFramebuffer(f);for(const k in this.P)gl.deleteProgram(this.P[k].p);gl.deleteBuffer(this.buf);gl.deleteVertexArray(this.vao);this.T=[];this.F=[];this.mala=true;}}
   /* ───────── el rastreador (tracker.rs): pistas que persisten, esquinas nuevas en la retícula, lejos del brillo ───────── */
   function localMaxima(eig,w,h){const out=[];for(let y=1;y<h-1;y++){const r=y*w;for(let x=1;x<w-1;x++){const v=eig[r+x];if(!(v>0))continue;
     if(eig[r+x-1]>v||eig[r+x+1]>v||eig[r-w+x-1]>v||eig[r-w+x]>v||eig[r-w+x+1]>v||eig[r+w+x-1]>v||eig[r+w+x]>v||eig[r+w+x+1]>v)continue;out.push([v,y,x]);}}
@@ -1155,7 +1165,14 @@ void main(){int pid=int(gl_FragCoord.x);vec4 st=texelFetch(uPts,ivec2(pid,0),0);
       if(cont&&obs.length){obs.sort((x,y)=>x.id-y.id);const n=obs.length,id=new Uint32Array(n),a=new Float32Array(2*n),b=new Float32Array(2*n);
         for(let i=0;i<n;i++){const q=obs[i];id[i]=q.id;a[2*i]=FIX(q.a[0]);a[2*i+1]=FIX(q.a[1]);b[2*i]=FIX(q.b[0]);b[2*i+1]=FIX(q.b[1]);}
         this.pairs.push({ta:this.last.ms,tb:ms,n,id,a,b});}
-      this.last={index,ms};this.frames++;}
+      this.last={index,ms};this.frames++;this.luma=luma;}
+    get perdida(){return this.tracker.klt.muerta;}
+    /* lo que hace falta para seguir desde este cuadro con otra gráfica, como si nada */
+    foto(){const T=this.tracker;return {n:this.last.index,luma:this.luma,pts:T.pts.slice(),ids:T.ids.slice(),next:T.next,cands:T.cands,noise:T.noise,glare:T.glare,np:this.pairs.length,last:this.last,frames:this.frames};}
+    vuelve(f,klt){const T=this.tracker;try{T.klt.dispose();}catch(_){}T.klt=klt;this.pairs.length=f?f.np:0;this.last=f?f.last:null;this.frames=f?f.frames:0;if(!f){T.reset();T.next=0;T.cands=T.noise=null;T.glare=[];return;}
+      T.pts=f.pts.slice();T.ids=f.ids.slice();T.next=f.next;T.cands=f.cands;T.noise=f.noise;T.glare=f.glare;T.first=false;klt.frame(f.luma);klt.swap();}
+    /* los tiempos de los cuadros que sí tuvieron qué seguir; de los demás no se sabe cómo se movió la cámara */
+    firmes(){const o=new Set();for(const p of this.pairs)if(p.n>=2*MIN_BAND_POINTS)o.add(p.tb);return o;}
     finish(opts){const o=this.o;return finish(this.pairs,o.durMs,o.cam,o.track,Object.assign({fps:o.fps},opts||{}));}
     dispose(){this.tracker.dispose();}}
   /* ───────── medición (mod.rs): cadena de odometría, residuos por pista con paso alto y un giro por banda de renglones ───────── */
@@ -3536,7 +3553,7 @@ function closeSheet(v){if($('#hoja').hidden)return;cierraModal('#hoja',typeof v=
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0){if(!t._pasos)t._pasos=S.takes[i]._pasos;S.takes[i]=t;}else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.18.2',VERSION_FECHA='27 de diciembre de 2026';
+const VERSION='1.18.3',VERSION_FECHA='27 de diciembre de 2026';
 function ayudaTxt(){return [
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El Saturno de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
@@ -4420,7 +4437,9 @@ function grpEstab(){const R=S.rec,t=S.take,busy=!!S.render,g=el('div',{class:'gr
   g.append(ll());if(mm&&Math.abs(Math.log(mm/((t.gf.info||{}).mm||27.7)))>.12)g.append(el('p',{class:'nota aviso-ia',text:'El movimiento se analizó suponiendo un lente de '+Math.round((t.gf.info||{}).mm||28)+' mm, y se grabó con uno de '+mm+'. Analiza de nuevo para que las esquinas no se tuerzan.'}));
   const inf=t.gf.info||{},[ga,gb]=gfRango(t),rq=rango(),fuera=rq.ini<ga||rq.fin>gb;
   if(fuera)g.append(el('p',{class:'nota aviso-ia',text:'El trim (cuadros '+rq.ini+'–'+rq.fin+') se sale de lo analizado ('+ga+'–'+gb+'): fuera de ahí la toma no se estabiliza. Analiza de nuevo.'}));
-  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:busy||!!S.track,onclick:()=>{gfOlvida(t);analizarMovimiento();}},'Analizar de nuevo')),
+  g.append(el('div',{class:'fila'},el('button',{class:'btn',disabled:busy||!!S.track,onclick:analizarMovimiento},'Analizar de nuevo')),
+    /* los de antes de la 1.18.3 podían quedarse a medias sin decirlo */inf.pares&&!inf.v&&inf.pares<.97*(gb-ga)?el('p',{class:'nota aviso-ia',text:'Este análisis se quedó a medias: alcanzó a seguir '+inf.pares+' de '+(gb-ga)+' cuadros. Analiza de nuevo.'}):null,
+    inf.flojo?el('p',{class:'nota aviso-ia',text:inf.flojo[2]===1?'En el cuadro '+inf.flojo[0]+' casi no hubo detalle que seguir: ahí la estabilización puede soltarse.':'Entre los cuadros '+inf.flojo[0]+' y '+inf.flojo[1]+' hay '+inf.flojo[2]+' con muy poco detalle que seguir: ahí la estabilización puede soltarse.'}):null,
     inf.pares?el('p',{class:'nota',text:'Analizado: cuadros '+ga+'–'+gb+' ('+inf.pares+' pares, '+inf.pistas+' puntos seguidos).'}):null);
   return g;}
 /* ───────────── Salida ───────────── */
@@ -4691,15 +4710,23 @@ async function gfMuda(){try{const L=[];for(let i=0;i<localStorage.length;i++){co
 function gfOlvida(t){t.gf=null;estabCache=null;try{localStorage.removeItem(gfKey(t));}catch(_){}IDB.del('mapas',[gfKey(t)]);}
 async function analizarMovimiento(){await stopPlay();const t=S.take;if(!t||t.src!=='prores'||S.render||S.busy||S.track)return;
   const N=t.N,[tw,th]=GFO.trackSize(t.W,t.H),rg=rango(),a=Math.max(0,rg.ini-GF_COLA),b=Math.min(N-1,rg.fin+GF_COLA),M=b-a+1;S.track={i:0,n:M,stop:false,kind:'estab'};buildPanel();let A=null;
-  try{const mm=lenteDe(t);A=new GFO.Analysis({track:{w:tw,h:th},cam:camDe(t,mm),fps:gfFps(t),durMs:t.durMs});const t0=performance.now();
-    for(let n=a;n<=b&&!S.track.stop;n++){A.feed(GFO.luma8(await t.raw(n),tw,th),n,t.times[n]);S.track.i=n-a+1;
-      if((n-a)%3===0){const e=$('#tk-txt'),bar=$('#tk-bar');if(e)e.textContent='Analizando: '+(n-a+1)+' de '+M+' cuadros';if(bar)bar.style.width=((n-a+1)/M*100).toFixed(1)+'%';await sleep(0);}}
+  /* El rastreo tiene su propia gráfica, aparte de la de la imagen. El sistema se la puede quitar a media toma (al cambiar de app, por ejemplo) y ya no prestarle otra: entonces usa la de la mesa. Se vuelve unos cuadros atrás, a donde seguro iba bien, y sale lo mismo que sin el tropiezo */
+  let propia=true,caidas=0;const presta=async()=>{for(let k=0;k<70&&!S.track.stop;k++){await siSeVe();
+      if(propia)try{return new GFO.KLT(tw,th);}catch(e){propia=false;repError('Gyroflow: sin gráfica propia, usa la de la mesa ('+(e&&e.message)+')');}
+      if(E&&!S.lost&&!E.lost())try{return new GFO.KLT(tw,th,E.gl);}catch(e){if(!E.lost())throw e;}
+      await sleep(500);}throw new Error(S.track.stop?'detenido':'sin-grafica');};
+  try{const mm=lenteDe(t);A=new GFO.Analysis({track:{w:tw,h:th},cam:camDe(t,mm),fps:gfFps(t),durMs:t.durMs,klt:await presta()});const t0=performance.now(),fotos=[];
+    for(let n=a;n<=b&&!S.track.stop;){const r=await t.raw(n);await siSeVe();if(!A.perdida)A.feed(GFO.luma8(r,tw,th),n,t.times[n]);if(n===b)await sleep(60);
+      if(A.perdida){const f=fotos[0]||null,d=n-(f?f.n:a);repError('Gyroflow: el sistema le quitó la gráfica al rastreo, cuadro '+(n-a+1)+' de '+M);if(++caidas>8)throw new Error('sin-grafica');if(d<2||A.tracker.klt.ajena||caidas>2)propia=false;
+        const k=await presta();A.vuelve(f,k);await sleep(0);if(A.perdida){propia=false;continue;}fotos.length=f?1:0;n=f?f.n+1:a;continue;}
+      fotos.push(A.foto());if(fotos.length>4)fotos.shift();n++;S.track.i=n-a;
+      if((n-a)%3===1||n>b){const e=$('#tk-txt'),bar=$('#tk-bar');if(e)e.textContent='Analizando: '+(n-a)+' de '+M+' cuadros';if(bar)bar.style.width=((n-a)/M*100).toFixed(1)+'%';await sleep(0);}}
     if(!S.track.stop){const e=$('#tk-txt');if(e)e.textContent='Calculando cómo se movió la cámara…';await sleep(40);
       const r=A.finish();if(!r||!r.meas)throw new Error('poca-textura');
-      const info={pares:A.pairs.length,medidas:r.meas,pistas:r.tracks,s:Math.round((performance.now()-t0)/100)/10,rango:[a,b],mm:mm||null};t.gf={Q:r.Q,info};estabCache=null;
+      const info={pares:A.pairs.length,medidas:r.meas,pistas:r.tracks,s:Math.round((performance.now()-t0)/100)/10,rango:[a,b],mm:mm||null,v:2},fi=A.firmes(),fl=[];for(let i=a+1;i<=b;i++)if(!fi.has(t.times[i]))fl.push(i);if(fl.length)info.flojo=[fl[0],fl[fl.length-1],fl.length];t.gf={Q:r.Q,info};estabCache=null;
       await gfGuarda(t,GFO.pack(r,{info}));
       S.rec.estab=Object.assign({},ESTAB_DEF,S.rec.estab||{},{on:true});commit();toast('Movimiento analizado como en Gyroflow');}
-  }catch(e){console.error(e);const m=String(e&&e.message||e);toast(/WebGL|flotantes/.test(m)?'Este aparato no puede correr el análisis de Gyroflow':m==='poca-textura'?'La toma no tiene detalle suficiente que seguir':'No se pudo analizar el movimiento');}
+  }catch(e){console.error(e);const m=String(e&&e.message||e);if(m!=='detenido')toast(/WebGL|flotantes|sin-grafica|perdida/.test(m)?'El sistema no presta la gráfica. Cierra Tiferet por completo, ábrela y analiza otra vez':m==='poca-textura'?'La toma no tiene detalle suficiente que seguir':'No se pudo analizar el movimiento');}
   finally{if(A)try{A.dispose();}catch(_){}}
   S.track=null;estabCache=null;buildPanel();touch();}
 /* ── Profundidad en el aparato: Depth Anything 3 Mono-Large (Apache-2.0) con los pesos de MatMul a 8 bits y las convoluciones a int8,

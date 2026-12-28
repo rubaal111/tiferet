@@ -4,7 +4,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 
 ## Qué hace
 
-- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
+- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Lleva un término que a Gyroflow 1.7.1 le falta (lo que cuesta dejar libre la profundidad de cada punto): sin él, en una toma larga con tele y todo lejos el giro se le va achacando a un desplazamiento que no existe, y a los 200 cuadros la toma se pierde. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
 - **Obturador**: una toma grabada a 1/500 o a 1/2000 sale como si se hubiera grabado a 1/48. Lee en la ficha de la cámara a qué velocidad se grabó y agrega solo el motion blur que falta (ver abajo). Las tomas de 60 cuadros salen a 24 a velocidad normal.
 - Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», color y óptica.
 - Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
