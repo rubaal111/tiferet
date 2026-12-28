@@ -23,6 +23,10 @@ Todo en luz lineal y después del dodge & burn, así que cada cosa se barre con 
 
 **Abrir y cerrar suave.** Un obturador abre y cierra de golpe. Aquí la luz puede entrar y salir poco a poco: la forma es un trapecio que, al tope, llega a ser un triángulo.
 
+## Por turnos
+
+En un teléfono la gráfica es de todos: si una app la acapara, la pantalla se traba y el sistema puede cortarle el trabajo. En Safari, un solo trabajo que falla basta para que la página pierda la gráfica hasta que se cierra la app. Por eso, en `index.html`, los pasos son generadores: cada turno dura unos milisegundos (9 en la vista, 14 al salir), hay a lo mucho dos mandados y no sale otro hasta que la gráfica avisa que va acabando (`fenceSync`). Cada paso trae lo que cuesta, y de lo que tarda en cada aparato se aprende de qué tamaño puede ser el siguiente pedazo. Partido o de un jalón, la imagen es la misma, bit por bit.
+
 ## El examen
 
 `examen.py` mueve recortes de fotos sobre otra foto, en luz lineal, y expone de veras: así hay una respuesta exacta. Error en % del tono de pantalla, junto a las orillas que se mueven (cosas que cruzan rápido frente a un fondo con detalle):
