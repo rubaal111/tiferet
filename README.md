@@ -4,7 +4,7 @@ Tiferet es una mesa de luz para etalonar por zonas, a la manera de Ansel Adams, 
 
 ## Qué hace
 
-- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Lleva un término que a Gyroflow 1.7.1 le falta (lo que cuesta dejar libre la profundidad de cada punto): sin él, en una toma larga con tele y todo lejos el giro se le va achacando a un desplazamiento que no existe, y a los 200 cuadros la toma se pierde. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
+- Abre tomas ProRes en Apple Log y fotos, y las estabiliza con el análisis óptico de Gyroflow (sin giroscopio), con el lente que apuntó la cámara. Lleva un término que a Gyroflow 1.7.1 le falta (lo que cuesta dejar libre la profundidad de cada punto): sin él, en una toma larga con tele y todo lejos el giro se le va achacando a un desplazamiento que no existe, y a los 200 cuadros la toma se pierde. Y no se casa con lo primero que le cuadró: si lo de cerca llena el cuadro (un paisaje desde el coche, gente que cruza), prueba a empezar de nuevo y se queda con lo que explica la imagen con menos. Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.
 - **Obturador**: una toma grabada a 1/500 o a 1/2000 sale como si se hubiera grabado a 1/48. Lee en la ficha de la cámara a qué velocidad se grabó y agrega solo el motion blur que falta (ver abajo). Las tomas de 60 cuadros salen a 24 a velocidad normal.
 - Todo en lineal de escena: exposición, balance con Printer Lights, dodge & burn por capas que siguen el movimiento, profundidad, caras y «qué es cada cosa», color y óptica.
 - Balance de blancos: vive entero en los tres números de Printer Lights. Un modelo propio (25 mil números) lee de qué color es la luz de la toma y la lleva hacia neutro, tanto como se le pida; también se puede tocar algo gris.
@@ -37,12 +37,12 @@ Una luz que se pone con el dedo, en «Añadir». Alumbra la escena como lo harí
 A pleno sol y sin filtro ND, el teléfono graba a 1/500 o a 1/2000, y el movimiento sale cortado. Tiferet vuelve a abrir el obturador hasta donde se pida: 180° son 1/48 a 24 cuadros.
 
 - **No se adivina cuánto.** La velocidad la trae la toma. Si estuvo abierta *ta* y se quiere *T*, el barrido que falta mide √(T² − ta²): por eso 1/500 y 1/2000 quedan igual, y a una de 1/48 no se le agrega nada.
-- **Cada cosa con su camino.** Con el cuadro de antes y el de después se saca a dónde va cada punto, en curva, y quién va adelante de quién. Luego, momento a momento, se junta la luz que habría pasado por cada lugar; lo que un cuadro no alcanza a ver se toma del vecino donde sí se veía.
+- **Cada cosa con su camino.** Con el cuadro de antes y el de después se saca qué se mueve junto (una persona, un coche, el piso, el fondo), por qué camino, en curva, y quién va adelante de quién. Luego se abre el obturador y todo pasa junto, cada cosa completa y con su orilla. Lo que un cuadro no alcanza a ver se toma del vecino donde sí se veía, así que aguanta postes, ramas y letreros que cruzan el cuadro en dos o tres pasos.
 - **En su lugar.** Va en luz lineal, después de estabilizar y del dodge & burn (cada cosa se barre con la luz que se le puso) y antes de la óptica, la halación, la copia y el grano.
 - **De 60 a 24.** Cada cuadro se arma en su momento exacto con los de la toma que lo rodean, sin repetir ni saltarse ninguno, y el audio queda en su lugar.
 - **Abre y cierra suave**, si se quiere: un obturador de verdad abre y cierra de golpe; aquí la luz puede entrar y salir poco a poco.
 
-En el examen con respuesta exacta, junto a las orillas que se mueven, el error baja de 3.56 a 0.76 (0.5, si la toma es de 60 cuadros). Con tomas de verdad a 240 cuadros, donde cinco cuadros juntos son la exposición exacta de 1/48, baja de 5.4 a 1.5. La cuenta, los pasos y el examen están en `codigo/obturador`.
+En doce escenas con respuesta exacta, por donde pasa lo rápido, el error baja de 5.0 a 0.5 (la versión anterior lo dejaba en 1.8). Con tomas de verdad a 240 cuadros, donde cinco cuadros juntos son la exposición exacta de 1/48, baja de 5.4 a 1.6, igual que la versión anterior pero con menos marcas. La cuenta, los pasos y el examen están en `codigo/obturador`.
 
 ## La orilla
 
