@@ -37,12 +37,14 @@ Una luz que se pone con el dedo, en «Añadir». Alumbra la escena como lo harí
 A pleno sol y sin filtro ND, el teléfono graba a 1/500 o a 1/2000, y el movimiento sale cortado. Tiferet vuelve a abrir el obturador hasta donde se pida: 180° son 1/48 a 24 cuadros.
 
 - **No se adivina cuánto.** La velocidad la trae la toma. Si estuvo abierta *ta* y se quiere *T*, el barrido que falta mide √(T² − ta²): por eso 1/500 y 1/2000 quedan igual, y a una de 1/48 no se le agrega nada.
-- **Cada cosa con su camino.** Con el cuadro de antes y el de después se saca qué se mueve junto (una persona, un coche, el piso, el fondo), por qué camino, en curva, y quién va adelante de quién. Luego se abre el obturador y todo pasa junto, cada cosa completa y con su orilla. Lo que un cuadro no alcanza a ver se toma del vecino donde sí se veía, así que aguanta postes, ramas y letreros que cruzan el cuadro en dos o tres pasos.
+- **Cada cosa con su camino.** Con el cuadro de antes y el de después se saca qué se mueve junto (una persona, un coche, el piso, el fondo), por qué camino, en curva, y quién va adelante de quién. Luego se abre el obturador y todo pasa junto, cada cosa completa y con su orilla. Lo que un cuadro no alcanza a ver se toma del vecino donde sí se veía, así que aguanta postes, ramas y letreros que cruzan el cuadro en dos o tres pasos, y una reja con algo corriendo atrás, aunque sea de alambre.
+- **Lo chico y rápido.** Una chispa, una gota, un papelito o un pájaro son un punto en cada cuadro, lejos uno del otro. Se buscan aparte y cada uno deja su propia raya.
+- **Si la luz ya está, se suma.** Una toma a 120 cuadros con 1/120, o a 60 con 1/60, tiene el obturador abierto todo el tiempo: cada cuadro que sale es la suma de los que le tocan, y no hay nada que calcular.
 - **En su lugar.** Va en luz lineal, después de estabilizar y del dodge & burn (cada cosa se barre con la luz que se le puso) y antes de la óptica, la halación, la copia y el grano.
 - **De 60 a 24.** Cada cuadro se arma en su momento exacto con los de la toma que lo rodean, sin repetir ni saltarse ninguno, y el audio queda en su lugar.
 - **Abre y cierra suave**, si se quiere: un obturador de verdad abre y cierra de golpe; aquí la luz puede entrar y salir poco a poco.
 
-En doce escenas con respuesta exacta, por donde pasa lo rápido, el error baja de 5.0 a 0.5 (la versión anterior lo dejaba en 1.8). Con tomas de verdad a 240 cuadros, donde cinco cuadros juntos son la exposición exacta de 1/48, baja de 5.4 a 1.6, igual que la versión anterior pero con menos marcas. La cuenta, los pasos y el examen están en `codigo/obturador`.
+En doce escenas con respuesta exacta, por donde pasa lo rápido, el error baja de 5.0 a 0.3. Con algo corriendo atrás de una reja (barrotes gruesos y delgados, tablas, malla de alambre) baja de 5.2 a 1.0; la versión anterior lo dejaba en 2.8. Con tomas de verdad a 240 cuadros, donde cinco cuadros juntos son la exposición exacta de 1/48, baja de 5.4 a 1.6. La cuenta, los pasos y el examen están en `codigo/obturador`.
 
 ## La orilla
 
