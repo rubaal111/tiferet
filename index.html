@@ -1426,7 +1426,7 @@ function gotaNom(){let n=$('#gota-n');if(!n){n=el('i',{id:'gota-n','aria-hidden'
 const tabFoto=()=>$$('#tabs button').map(b=>[b,b.offsetLeft]);
 function tabCorre(F){if(sinMov()||!dePie())return;const c=curva(.42,1);for(const [b,x] of F){const d=x-b.offsetLeft;if(Math.abs(d)>1)b.animate([{transform:'translateX('+d+'px)'},{transform:'none'}],{duration:c.duration,easing:c.easing});}}
 /* ── lo que se explica una vez ── lo que dice para qué sirve un control se guarda detrás de una ⓘ, junto a su nombre. En la hoja queda lo que se mueve y lo que dice cómo va la toma */
-const SABE=new Set(),SABE_Q=[/^Un halo rojo/,/^Sobre la imagen ya copiada/,/^Mueve la luz en otro cuadro/,/^La sRGB es para/,/^Donde no se le ve/,/^Cada una con su receta/,/^Al moverla queda como capa/,/^Son \.mov completos/];
+const SABE=new Set(),SABE_Q=[/^En el negativo: un halo/,/^También en el negativo/,/^Mueve la luz en otro cuadro/,/^La sRGB es para/,/^Donde no se le ve/,/^Cada una con su receta/,/^Al moverla queda como capa/,/^Son \.mov completos/];
 function sabePon(p){for(const n of [...p.querySelectorAll('.nota')]){const k=SABE_Q.findIndex(q=>q.test(n.textContent));if(k<0)continue;let h=n.previousElementSibling;while(h&&!h.matches('.sw,h3,.sl,.seg,.cab,.fila'))h=h.previousElementSibling;if(!h)continue;const ab=SABE.has(k),r=el('div',{class:'con-i'+(h.matches('.sl')?' de-sl':'')});h.replaceWith(r);
     r.append(h,el('button',{class:'inf','aria-expanded':ab?'true':'false','aria-label':'Para qué sirve',onclick:()=>{if(SABE.has(k))SABE.delete(k);else SABE.add(k);buildPanel();}},'i'));if(!ab)n.remove();}}
 /* ═══ 1.16: el vidrio (fin) ═══ */
@@ -1666,7 +1666,7 @@ vec4 bicubic(sampler2D t,vec2 dst,vec2 scale){ ivec2 sz=textureSize(t,0); vec2 f
   for(int j=0;j<4;j++) for(int i=0;i<4;i++){ ivec2 p=clamp(ivec2(i0)+ivec2(i-1,j-1),ivec2(0),sz-1); acc+=wx[i]*wy[j]*texelFetch(t,p,0); } return acc; }
 `;
 /* tono: saturación, altas luces y sombras (−1 … +1), directo sobre la luz; los números vienen del archivo de película (.tiferetfx) */
-let CG_PARAM=null,CG_GRANO=null,YES_MESA=null;
+let CG_PARAM=null,YES_MESA=null;
 /* cgTonoU(sat, altas, sombras) → valores de los uniformes de CG_TONO (se calculan una vez por cuadro) */
 function cgTonoU(sat, altas, sombras) {
   const S = CG_PARAM.tono.sat, T = CG_PARAM.tono.as, f = (s, c) => (1 + c) * s / (1 + c * s), F = [0, 0, 0], mas = (k, t) => { for (let i = 0; i < 3; i++) F[i] += k * t[i]; };
@@ -1823,69 +1823,84 @@ vec3 encLan(vec2 p){ vec2 q=clamp(p-.5,vec2(0.),uWmax),f=floor(q),t=q-f; ivec2 a
 float alogl(float P){ return P>=${AL.Pt.toPrecision(9)}?exp2((P-${AL.delta})/${AL.gam})-${AL.beta}:sqrt(max(P,0.)/${AL.c})+(${AL.R0}); }
 vec3 toLin(vec3 e){ return vec3(alogl(e.r),alogl(e.g),alogl(e.b)); }
 `;
-/* FX de película: el código; los números y la tabla del grano vienen del archivo .tiferetfx */
-/* ───────────── halación: halo y suavizado con UN solo desenfoque ───────────── */
-/* tamaños y pesos para un cuadro de w × h. Desde 4K los desenfoques van a media resolución. */
-function cgHalConfig(w, h, opciones) {
-  const H = CG_PARAM.halacion, k = Math.max(w, h) / 4032, media = k >= 0.75 && !(opciones && opciones.completo), R0 = Math.max(1, Math.round(H.corte * k)), s = H.sigma * k, g = j => Math.abs(j) <= R0 ? Math.exp(-0.5 * j * j / (s * s)) : 0;
-  const R = media ? Math.ceil(R0 / 2) : R0, K = []; let t = 0;
-  for (let m = 0; m <= R; m++) { const v = media ? g(2 * m) + 0.5 * (g(2 * m - 1) + g(2 * m + 1)) : g(m); K.push(v); t += m ? 2 * v : v; }
-  const p = H.suavizado.paso * k, e = Math.max(1, Math.round(p)), ent = Math.abs(p - e) <= 0.1;
-  return { k, media, R, K: K.map(v => v / t), paso: ent ? e : p, ent: ent ? 1 : 0 };
-}
-/* uniformes con los números de la halación; cantidad y suavidad en 1 = la app */
-function cgHalU(cantidad, suavidad) {
-  const H = CG_PARAM.halacion, S = H.suavizado, A = H.cantidad * (cantidad == null ? 1 : cantidad);
-  return { uCgE: H.eps, uCgLz: [H.luz[0], 1 / (H.luz[1] - H.luz[0])], uCgTi: H.tinte.map(t => t * A), uCgFr: [H.freno[0], 1 / (H.freno[1] - H.freno[0])], uCgGa: [1 / S.eps_g, S.g0, 1 / S.tau, suavidad == null ? 1 : suavidad] };
-}
-const CG_COD = `uniform float uCgE;
-vec3 cgCod(vec3 L){ L=max(L,0.)/uCgE; return log2(1.+L*L); }
-vec3 cgDec(vec3 e){ return uCgE*sqrt(max(exp2(e)-1.,0.)); }
+/* ── La película, en el negativo ── la halación y el grano viven en el código del negativo, antes de la copia: por eso la copia les da su contraste y su color, como en el laboratorio.
+   Aquí está la cuenta. Las curvas, los tamaños y la estadística del grano vienen en el archivo de película (.tiferetfx).
+   Halación: cada punto emite según su luz; el halo es un cono (baja parejo hasta cero) y cada canal lo recibe según qué tan oscuro está. Luego el suavizado: un detector de bordes (Sobel) se vuelve un mapa suave,
+   y solo ahí la imagen se mezcla con su versión desenfocada; en un campo parejo no cambia nada.
+   Grano: ruido de color en celdas del negativo (las mismas a lo largo del cuadro, sea HD o 4K); el rojo y el azul llevan parte del mismo grano que el verde y parte propia. */
+const ngHay=()=>!!(CG_PARAM&&CG_PARAM.negativo);
+const NG_COD=`const mat3 NGA=mat3(.89211212,.03261660,.06997705,.02436918,.78613752,.10474949,.08351870,.18124588,.82527346),NGB=mat3(1.13030218,-.02554706,-.09259861,-.02039285,1.31084932,-.16465302,-.10990933,-.28530226,1.25725163);
+vec3 ngCod(vec3 L){ vec3 x=NGA*max(L,0.); return mix(5.367655*x+.092809,.0744116*log2(max(5.555556*x+.052272,1e-9))+.385537,vec3(greaterThan(x,vec3(.010591)))); }
+vec3 ngLin(vec3 c){ return NGB*mix((c-.092809)/5.367655,(exp2((c-.385537)/.0744116)-.052272)/5.555556,vec3(greaterThan(c,vec3(.149658)))); }
 `;
-const CG_HAL = {
-/* 1 · qué emite halo: M en .r (a media resolución promedia 2×2) */
-emite: CG_COD + `uniform sampler2D uL; uniform int uMedia; uniform vec2 uCgLz; out vec4 o;
-float M(ivec2 q){ vec3 e=cgCod(texelFetch(uL,min(q,textureSize(uL,0)-1),0).rgb); return clamp((cgDec(vec3((e.r+e.g+e.b)/3.)).r-uCgLz.x)*uCgLz.y,0.,1.); }
+const NG_CV=`uniform sampler2D uCv; uniform vec2 uCvN;
+vec4 ngCv(float c){ float f=clamp(c*uCvN.x,0.,uCvN.y); int i=int(f); return mix(texelFetch(uCv,ivec2(i,0),0),texelFetch(uCv,ivec2(i+1,0),0),f-float(i)); }
+float ngMed(vec3 c){ return (c.r+c.g+c.b)/3.; }
+`;
+/* de media resolución a completa (Catmull-Rom). Siempre es al doble: cada punto cae a un cuarto del vecino y los pesos son fijos */
+const NG_SUBE=`vec4 ngSube(sampler2D t,ivec2 ip){ const vec4 W=vec4(-.0703125,.8671875,.2265625,-.0234375); ivec2 z=textureSize(t,0)-1,q=((ip-1)>>1)-1; vec4 x=(ip.x&1)==1?W:W.wzyx,y=(ip.y&1)==1?W:W.wzyx,a=vec4(0.);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++) a+=x[i]*y[j]*texelFetch(t,clamp(q+ivec2(i,j),ivec2(0),z),0); return a; }
+`;
+/* el cono no se puede separar en dos pasadas como una gaussiana, pero cuatro núcleos separables lo dan con un error que no se ve: caben en una textura de cuatro canales. Salen de los valores propios de su matriz (Jacobi) */
+function ngCono(R){const n=Math.min(19,Math.max(1,Math.ceil(R)-1)),m=n+1,w=j=>j?Math.SQRT2:1,A=[],V=[];let s=0;
+  for(let i=0;i<m;i++){A.push([]);V.push([]);for(let j=0;j<m;j++){const k=Math.max(1-Math.hypot(i,j)/R,0);s+=k*(i?2:1)*(j?2:1);A[i].push(w(i)*w(j)*k);V[i].push(i===j?1:0);}}
+  for(let v=0;v<60;v++){let f=0;for(let p=0;p<m;p++)for(let q=p+1;q<m;q++){const a=A[p][q];if(Math.abs(a)<1e-12)continue;f=1;const h=(A[q][q]-A[p][p])/(2*a),t=(h<0?-1:1)/(Math.abs(h)+Math.sqrt(h*h+1)),c=1/Math.sqrt(t*t+1),z=t*c;
+      for(let k=0;k<m;k++){const x=A[k][p],y=A[k][q];A[k][p]=c*x-z*y;A[k][q]=z*x+c*y;}for(let k=0;k<m;k++){const x=A[p][k],y=A[q][k];A[p][k]=c*x-z*y;A[q][k]=z*x+c*y;}for(let k=0;k<m;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-z*y;V[k][q]=z*x+c*y;}}if(!f)break;}
+  const o=Array.from({length:m},(_,k)=>k).sort((a,b)=>Math.abs(A[b][b])-Math.abs(A[a][a])).slice(0,4),H=new Float32Array(80),W=new Float32Array(80);let t=0;
+  for(const k of o){let e=0;for(let j=0;j<m;j++)e+=(j?2:1)*V[j][k]/w(j);t+=A[k][k]*e*e;}
+  o.forEach((k,c)=>{const l=A[k][k],r=Math.sqrt(Math.abs(l));for(let j=0;j<m;j++){const a=V[j][k]/w(j)*r;H[4*j+c]=a;W[4*j+c]=a*Math.sign(l)/t;}});return {n,H,W};}
+/* tamaños para un cuadro de w × h: todo va con el lado largo. Desde 3024 los desenfoques van a media resolución.
+   sale: el lado largo de lo que va a salir, cuando w × h es una vista más chica. El detector de bordes mira de pixel en pixel, y en una vista chica los bordes se ven más duros de lo que son: sin esto, la vista
+   suavizaría más que el exporte. El 0.7 está calibrado con fotos: la vista a 960 queda de 2 a 4 veces más cerca de lo que sale en 4K */
+function ngConf(w,h,sale,completo){const N=CG_PARAM.negativo,L=Math.max(w,h),Ls=Math.max(L,sale||0),e=L/Ls,g=Math.pow(e,.7),media=L>=3024&&!completo?1:0,t=(Ls-N.anchos[0])/(N.anchos[1]-N.anchos[0]),de=(s,x)=>{s=Math.max(x,(s[0]+(s[1]-s[0])*t)*e);return media?Math.sqrt(s*s-.25)/2:s;},
+    sb=de(N.suave.sigma,.45),sm=de(N.borde.sigma,.3),n=Math.min(19,Math.ceil(3.3*sb)),K=new Float32Array(40),b=N.borde.curva;
+  [sb,sm].forEach((s,c)=>{let e=0;for(let j=0;j<=n;j++){const g=Math.exp(-j*j/(2*s*s));K[2*j+c]=g;e+=j?2*g:g;}for(let j=0;j<=n;j++)K[2*j+c]/=e;});
+  return {media,cono:ngCono(Math.max(1.01,N.halo.radio*L/N.anchos[0]*(media?.5:1))),n,K,borde:[b[0],b[1]*g,b[2]/g]};}
+/* celdas del grano: el lado largo del cuadro siempre trae las mismas. Si el cuadro tiene menos pixeles que celdas, cada pixel es el promedio de las suyas: un grano más parejo, no más grande */
+function ngCeldas(w,h){const c=CG_PARAM.negativo.grano.celdas,L=Math.max(w,h);return L<=c?{w,h,e:1,a:L/c}:{w:Math.min(w,Math.ceil(w*c/L)+1),h:Math.min(h,Math.ceil(h*c/L)+1),e:c/L,a:1};}
+const NG={
+/* 1 · cuánto halo emite cada punto, en .r (a media resolución promedia 2×2) */
+emite:NG_COD+NG_CV+`uniform sampler2D uL; uniform int uMedia; out vec4 o;
+float M(ivec2 q){ return ngCv(ngMed(ngCod(texelFetch(uL,min(q,textureSize(uL,0)-1),0).rgb))).r; }
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); if(uMedia==0) o=vec4(M(ip)); else { ivec2 q=ip*2; o=vec4(.25*(M(q)+M(q+ivec2(1,0))+M(q+ivec2(0,1))+M(q+1))); } }`,
-/* 2, 3, 5 y 6 · el desenfoque (una pasada por eje, pesos en uK) */
-gauss: `uniform sampler2D uT; uniform ivec2 uDir; uniform int uR; uniform float uK[19]; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy), z=textureSize(uT,0)-1; vec4 a=uK[0]*texelFetch(uT,ip,0);
-  for(int j=1;j<=uR;j++) a+=uK[j]*(texelFetch(uT,min(ip+uDir*j,z),0)+texelFetch(uT,max(ip-uDir*j,ivec2(0)),0)); o=a; }`,
-/* 4 · halo en código: rgb = e₁, a = entrada de la compuerta */
-suma: CG_COD + G_CUBIC + `uniform sampler2D uL,uH; uniform int uMedia; uniform vec3 uCgTi; uniform vec2 uCgFr; uniform vec4 uCgGa; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 e=cgCod(texelFetch(uL,ip,0).rgb); float h=uMedia==0?texelFetch(uH,ip,0).r:bicubic(uH,vec2(ip),vec2(.5)).r;
-  vec3 t=clamp((e-uCgFr.x)*uCgFr.y,0.,1.), e1=max(e+max(h,0.)*uCgTi*(1.-t*t*(3.-2.*t)),0.), g=log2(1.+cgDec(e1)*uCgGa.x); o=vec4(e1,(g.r+g.g+g.b)/3.); }`,
-/* solo a media resolución · e₁ a la mitad (promedio 2×2) */
-baja: `uniform sampler2D uT; out vec4 o; void main(){ ivec2 q=ivec2(gl_FragCoord.xy)*2, z=textureSize(uT,0)-1; o=.25*(texelFetch(uT,min(q,z),0)+texelFetch(uT,min(q+ivec2(1,0),z),0)+texelFetch(uT,min(q+ivec2(0,1),z),0)+texelFetch(uT,min(q+1,z),0)); }`,
-/* 7 · suavizado: compuerta de Sobel y mezcla hacia el desenfoque → L' */
-final: CG_COD + G_CUBIC + `uniform sampler2D uL,uE1,uB; uniform int uMedia,uEnt; uniform float uPaso; uniform vec4 uCgGa; out vec4 o;
-float d(ivec2 p){ return texelFetch(uE1,clamp(p,ivec2(0),textureSize(uE1,0)-1),0).a; }
-float D(vec2 q){ vec2 p=vec2(ivec2(gl_FragCoord.xy))+q*uPaso; if(uEnt==1) return d(ivec2(floor(p+.5))); p=clamp(p,vec2(0.),vec2(textureSize(uE1,0)-1)); ivec2 i=ivec2(floor(p)); vec2 f=p-vec2(i); return mix(mix(d(i),d(i+ivec2(1,0)),f.x),mix(d(i+ivec2(0,1)),d(i+1),f.x),f.y); }
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=texelFetch(uL,ip,0).rgb, e1=texelFetch(uE1,ip,0).rgb, B=uMedia==0?texelFetch(uB,ip,0).rgb:bicubic(uB,vec2(ip),vec2(.5)).rgb;
-  float a=D(vec2(-1.,-1.)), b=D(vec2(0.,-1.)), c=D(vec2(1.,-1.)), l=D(vec2(-1.,0.)), r=D(vec2(1.,0.)), e=D(vec2(-1.,1.)), f=D(vec2(0.,1.)), g=D(vec2(1.,1.));
-  float G=length(vec2((c-a)+2.*(r-l)+(g-e),(e-a)+2.*(f-b)+(g-c)))*.25, w=uCgGa.w*tanh(max(G-uCgGa.y,0.)*uCgGa.z);
-  o=vec4(L+cgDec(e1+w*(B-e1))-max(L,0.),1.); }`
-};
-/* grano: núcleo de 17 tomas y amplitud según el lado largo del cuadro (sin cambios desde la v4) */
-function cgGranoConfig(w,h){const G=CG_PARAM.grano.por_lado_largo,la=Object.keys(G).map(Number).sort((a,b)=>a-b),L=Math.max(w,h),ll=Math.log(L);let near=la[0];for(const q of la)if(Math.abs(Math.log(q/L))<Math.abs(Math.log(near/L)))near=q;
-  const lg=la.map(q=>Math.log(q)),sg=la.map(q=>G[q].sigma_gris_niveles);let sig=sg[0];if(ll>=lg[lg.length-1])sig=sg[sg.length-1];else for(let i=0;i<lg.length-1;i++)if(ll>=lg[i]&&ll<=lg[i+1])sig=sg[i]+(sg[i+1]-sg[i])*(ll-lg[i])/(lg[i+1]-lg[i]);
-  return {nucleo:G[near].nucleo_17,a:sig/5.85};}
-const CG_GRA={
-ruido: `uniform uint uSeed; out vec4 o;
+/* 2 y 3 · el cono: a lo ancho salen sus cuatro núcleos y a lo alto se juntan */
+cono:`uniform sampler2D uT; uniform int uAlto,uR; uniform vec4 uK4[20]; out vec4 o;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy),z=textureSize(uT,0)-1,d=ivec2(1-uAlto,uAlto); vec4 a=vec4(0.);
+  for(int j=0;j<=uR;j++){ vec4 t=texelFetch(uT,min(ip+d*j,z),0); if(j>0) t+=texelFetch(uT,max(ip-d*j,ivec2(0)),0); a+=uAlto==0?uK4[j]*t.r:vec4(dot(uK4[j],t)); } o=a; }`,
+/* 4 · el halo que recibe cada canal (rgb, en código) y el brillo del punto ya con él (a) */
+suma:NG_COD+NG_CV+NG_SUBE+`uniform sampler2D uL,uH; uniform int uMedia; uniform vec3 uTi; out vec4 o;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 c=ngCod(texelFetch(uL,ip,0).rgb); float h=uMedia==0?texelFetch(uH,ip,0).r:ngSube(uH,ip).r;
+  vec3 d=max(h-ngCv(ngMed(c)).r,0.)*uTi*vec3(ngCv(c.r).g,ngCv(c.g).g,ngCv(c.b).g); o=vec4(d,ngMed(c+d)); }`,
+/* 5 · rgb = la imagen con halo; a = cuánto borde hay */
+borde:NG_COD+`uniform sampler2D uL,uA; uniform int uMedia; uniform vec3 uBo; out vec4 o;
+vec3 e(ivec2 p){ p=min(p,textureSize(uL,0)-1); return ngCod(texelFetch(uL,p,0).rgb)+texelFetch(uA,p,0).rgb; }
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy),q=uMedia==0?ip:ip*2,z=textureSize(uA,0)-1; int n=3+uMedia; float v[16]; for(int k=0;k<n*n;k++) v[k]=texelFetch(uA,clamp(q+ivec2(k%n-1,k/n-1),ivec2(0),z),0).a;
+  vec4 a=vec4(0.); for(int j=0;j<=uMedia;j++) for(int i=0;i<=uMedia;i++){ int b=j*n+i,m=b+n,d=m+n; float S=length(vec2(v[b+2]-v[b]+2.*(v[m+2]-v[m])+v[d+2]-v[d],v[d]-v[b]+2.*(v[d+1]-v[b+1])+v[d+2]-v[b+2]));
+    a+=vec4(e(q+ivec2(i,j)),uBo.x*atan(max(S-uBo.z,0.)*uBo.y)); } o=uMedia==0?a:.25*a; }`,
+/* 6 y 7 · las dos gaussianas juntas: la de la imagen y la del mapa de bordes */
+gauss:`uniform sampler2D uT; uniform ivec2 uDir; uniform int uR; uniform vec2 uK2[20]; out vec4 o;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy),z=textureSize(uT,0)-1; vec4 a=uK2[0].xxxy*texelFetch(uT,ip,0);
+  for(int j=1;j<=uR;j++) a+=uK2[j].xxxy*(texelFetch(uT,min(ip+uDir*j,z),0)+texelFetch(uT,max(ip-uDir*j,ivec2(0)),0)); o=a; }`,
+/* 8 · la mezcla y de regreso a luz. Donde no hubo halo ni borde, sale la misma luz que entró */
+final:NG_COD+NG_CV+NG_SUBE+`uniform sampler2D uL,uA,uB; uniform int uMedia; uniform float uSu; out vec4 o;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=texelFetch(uL,ip,0).rgb,c=ngCod(L); vec4 A=texelFetch(uA,ip,0),B=uMedia==0?texelFetch(uB,ip,0):ngSube(uB,ip);
+  vec3 e=c+A.rgb; e+=uSu*ngCv(A.a).b*max(B.a,0.)*(B.rgb-e); o=vec4(L+ngLin(e)-ngLin(c),1.); }`,
+/* el grano: una celda por pixel de su textura, en código. Cada número al azar se vuelve grano por la tabla de su distribución */
+ruido:`uniform uint uSeed; uniform sampler2D uQ; uniform vec2 uMz; uniform float uAm; out vec4 o;
 uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
-void main(){ uvec2 p=uvec2(gl_FragCoord.xy); uint a=pcg(p.x+pcg(p.y+pcg(uSeed))); uint b=pcg(a^0x9e3779b9u);
-  float u1=(float(a>>8)+.5)/16777216., u2=(float(b>>8)+.5)/16777216.; o=vec4(sqrt(-2.*log(u1))*cos(6.2831853*u2),0.,0.,1.); }`,
-granoF: `uniform sampler2D uT; uniform ivec2 uDir; uniform float uK[17]; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 sz=textureSize(uT,0); float a=0.;
-  for(int j=-8;j<=8;j++) a+=uK[j+8]*texelFetch(uT,clamp(ip+uDir*j,ivec2(0),sz-1),0).r; o=vec4(a,0.,0.,1.); }`,
-granoFn: `uniform sampler2D uN,uEv; uniform float uA,uE0,uE1;
-float cgEv(float v){ float f=clamp(v/255.,0.,1.)*1023.; int i=min(int(f),1022); return mix(texelFetch(uEv,ivec2(i,0),0).r,texelFetch(uEv,ivec2(i+1,0),0).r,f-float(i)); }
-float cgvE(float E){ float f=clamp((E-uE0)/(uE1-uE0),0.,1.)*1023.; int i=min(int(f),1022); return mix(texelFetch(uEv,ivec2(i,1),0).r,texelFetch(uEv,ivec2(i+1,1),0).r,f-float(i)); }
-vec3 cgGrano(vec3 v,ivec2 ip){ float n=uA*texelFetch(uN,ip,0).r; v=clamp(v,0.,1.)*255.; return vec3(cgvE(cgEv(v.r)+n),cgvE(cgEv(v.g)+n),cgvE(cgEv(v.b)+n))/255.; }`
+float q(uint h,vec3 k){ float f=float(h>>8)/16777216.*float(textureSize(uQ,0).x-1); int i=int(f); return dot(k,mix(texelFetch(uQ,ivec2(i,0),0).rgb,texelFetch(uQ,ivec2(i+1,0),0).rgb,f-float(i))); }
+void main(){ uvec2 p=uvec2(gl_FragCoord.xy); uint a=pcg(p.x+pcg(p.y+pcg(uSeed))),b=pcg(a^0x9e3779b9u),c=pcg(b^0x85ebca6bu); float g=q(a,vec3(0.,1.,0.)); o=vec4(uAm*vec3(uMz.x*g+q(b,vec3(1.,0.,0.)),g,uMz.y*g+q(c,vec3(0.,0.,1.))),1.); }`
 };
+/* el grano sobre la luz, justo antes de la copia. uNe: celdas por pixel (1 = una por pixel; en 4K, cada pixel cae entre cuatro) */
+const NG_GRANO=NG_COD+`uniform sampler2D uN; uniform float uNe;
+vec3 ngN(ivec2 p){ return texelFetch(uN,min(max(p,ivec2(0)),textureSize(uN,0)-1),0).rgb; }
+vec3 ngGrano(vec3 L,ivec2 ip){ vec3 n; if(uNe>=1.) n=ngN(ip); else { vec2 p=(vec2(ip)+.5)*uNe-.5,f=floor(p),t=p-f; ivec2 i=ivec2(f); n=mix(mix(ngN(i),ngN(i+ivec2(1,0)),t.x),mix(ngN(i+ivec2(0,1)),ngN(i+1),t.x),t.y); }
+  vec3 c=ngCod(L); return max(L+ngLin(c+n)-ngLin(c),0.); }
+`;
 function cgxTabla(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Float32Array(u.buffer);}
-const fxListo=()=>!!(CG_PARAM&&CG_GRANO);
-function fxCargaDatos(d){CG_PARAM=d.param;CG_GRANO=d.grano;}
+let PEL_AV=false;const pelFalta=R=>{const q=(R&&R.pelicula)||{};return ngHay()||!q.halacion&&!q.grano?'':q.halacion&&q.grano?'halación y grano':q.halacion?'halación':'grano';};      // lo que pide la receta y todavía no tiene números aquí
+const fxListo=()=>!!CG_PARAM;                                 // los números del tono; los de la halación y el grano, ngHay()
+function fxCargaDatos(d){CG_PARAM=d.param;}
 /* ── Al ras ── la última mano a la orilla, sobre la suma de todo lo recortado. Cada máscara trae su orilla, y a veces una se queda uno o dos puntos corta y la de junto se pasa: queda una raya que lleva la luz de
    ninguna, y es lo primero que se nota al bajar un fondo. En la franja donde la suma cambia de golpe, cada punto toma la luz de los vecinos de su mismo color que ya están fuera de la franja. Donde los de su color no se
    ponen de acuerdo se queda como venía; y si el color medio de un lado es el mismo que el del otro (una hilera de azulejos partida por una junta), ahí no hay orilla y la luz pasa suave. Se hace en cada cuadro, así que también corrige lo que la máscara se atrasa entre lectura y lectura.
@@ -2153,18 +2168,18 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 a=vec3(0.); for(int j=0;j<8;j
 scov:`uniform sampler2D uT; uniform vec2 uSc; uniform float uX; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 mx=textureSize(uT,0)-1; vec2 f=(vec2(float(ip.x)+uX,float(ip.y))+.5)*uSc-.5; vec2 f0=floor(f),u=f-f0; ivec2 q=ivec2(f0);
   o=mix(mix(texelFetch(uT,clamp(q,ivec2(0),mx),0),texelFetch(uT,clamp(q+ivec2(1,0),ivec2(0),mx),0),u.x),mix(texelFetch(uT,clamp(q+ivec2(0,1),ivec2(0),mx),0),texelFetch(uT,clamp(q+ivec2(1,1),ivec2(0),mx),0),u.x),u.y); }`,
-scomp:G_CUBIC+G_COPIA+CG_GRA.granoFn+`uniform int uGrano; uniform sampler2D uWin,uBg; uniform vec2 uBsc; uniform float uBgk; uniform ivec4 uWr; uniform ivec2 uOsz; uniform int uRot,uMarco;
+scomp:G_CUBIC+G_COPIA+NG_GRANO+`uniform int uGrano; uniform sampler2D uWin,uBg; uniform vec2 uBsc; uniform float uBgk; uniform ivec4 uWr; uniform ivec2 uOsz; uniform int uRot,uMarco;
 uniform vec4 uRr; uniform float uPer,uDk,uTt; uniform vec4 uK[5]; uniform vec4 uCh[4]; uniform vec2 uCc[4]; uniform vec3 uWhite; out vec4 o;
 float Dw(float s){ s=mod(s,uPer); float d=0.; for(int j=0;j<5;j++) d+=sin(TP*uK[j].x*s/uPer+uK[j].y+TP*uK[j].w*uTt+uK[j].z)/(1.+.6*float(j)); return d*uDk; }
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); ivec2 d=ip-uWr.xy; bool inW=d.x>=0&&d.y>=0&&d.x<uWr.z&&d.y<uWr.w; vec3 lin;
   if(inW) lin=texelFetch(uWin,d2sI(d,uOsz,uRot),0).rgb; else lin=max(suave(uBg,vec2(ip),uBsc).rgb*uBgk,0.);
+  if(uGrano==1) lin=ngGrano(lin,ip);
   vec3 v=clamp(copia(aenc(lin)),0.,1.);
   if(uMarco==1&&!inW){ vec2 p=vec2(ip); float RX=uRr.x,RY=uRr.y,RW=uRr.z,RH=uRr.w;
     float dt=p.y-(RY-Dw(p.x-RX)),dr=(RX+RW+Dw(RW+p.y-RY))-p.x,db=(RY+RH+Dw(RW+RH+RX+RW-p.x))-p.y,dl=p.x-(RX-Dw(2.*RW+RH+RY+RH-p.y));
     float m=min(min(dt,dr),min(db,dl)); vec2 C=vec2(RX+RW*.5,RY+RH*.5);
     for(int k=0;k<4;k++){ if(distance(p,uCc[k])<12.){ vec2 a=uCh[k].xy,e=uCh[k].zw-a; float L=max(length(e),1e-4); float sd=(e.x*(p.y-a.y)-e.y*(p.x-a.x))/L; float sc=e.x*(C.y-a.y)-e.y*(C.x-a.x); m=min(m,sc<0.?-sd:sd); } }
     v=mix(v,uWhite,clamp(m+1.18,0.,1.)); }
-  if(uGrano==1) v=cgGrano(v,ip);
   o=vec4(v,1.); }`,
 packY:`uniform sampler2D uS; uniform ivec2 uSsz; uniform int uRot; uniform float uSeed; out vec4 o;
 float hsh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
@@ -2286,20 +2301,20 @@ rasD:`uniform sampler2D uA,uB; uniform float uIg; out vec4 o; void main(){ ivec2
 rasE:`uniform sampler2D uA,uB; out vec4 o; void main(){ ivec2 ip=ivec2(gl_FragCoord.xy),mx=textureSize(uA,0)-1; vec4 y=texelFetch(uB,ip,0); if(y.g<.004){ o=vec4(y.r,0.,0.,1.); return; } vec3 c=texelFetch(uA,ip,0).rgb; float n=0.,d=0.;
   for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){ ivec2 p=clamp(ip+ivec2(i,j),ivec2(0),mx); vec3 e=texelFetch(uA,p,0).rgb-c; vec4 v=texelFetch(uB,p,0); float k=exp(-200.*dot(e,e)-.2551*float(i*i+j*j))*(v.b*v.g+1.03-v.g); n+=k*v.r; d+=k; } o=vec4(mix(y.r,n/d,min(1.5*y.g,1.)),0.,0.,1.); }`
 });
-/* FX de película en el motor: los pases (cg_*), y comp partido en dos cuando hay halación o grano:
-   compL escribe L = tone(uIn + bloom + aire) en flotante; la halación da L'; compV hace lutTet(aenc(L')), la zona y el grano (en pantalla). */
-for(const k in CG_HAL)SH['cg_'+k]=CG_HAL[k];SH.cg_ruido=CG_GRA.ruido;SH.cg_granoF=CG_GRA.granoF;
-SH.cg_granoPrueba=CG_GRA.granoFn+`uniform float uV; out vec4 o; void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float v=uV<0.?float(ip.x)/float(textureSize(uN,0).x-1):uV; o=vec4(cgGrano(vec3(v),ip),1.); }`;
+/* la película en el motor: los pases (ng_*), y comp partido en dos cuando hay halación o grano:
+   compL escribe L = tone(uIn + bloom + aire) en flotante; la halación da L'; compV le pone el grano, hace la copia y mide la zona (sin grano, para que el mapa no tiemble). */
+for(const k in NG)SH['ng_'+k]=NG[k];
+SH.ng_prueba=NG_GRANO+`uniform float uV; out vec4 o; void main(){ o=vec4(ngGrano(vec3(uV),ivec2(gl_FragCoord.xy)),1.); }`;
 SH.compL=G_CUBIC+G_TONE+`uniform sampler2D uIn,uBloom,uSuma; uniform vec3 uFr; uniform int uUseBloom,uVX,uAirOn; uniform float uVXmin,uVXfe; uniform vec2 uQsz,uFsz; out vec4 o;
 void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 x=texelFetch(uIn,ip,0).rgb;
   if(uUseBloom>0){ float t=uVX==1?clamp((float(ip.x)-uVXmin)/uVXfe,0.,1.):1.; t=uVX==1?t*t*(3.-2.*t):1.; vec4 bb=suave(uBloom,vec2(ip),uQsz/uFsz); x=max(x+max(bb.rgb,0.)/max(bb.a,1e-3)-uFr*x*t,0.); }
   if(uAirOn==1) x+=max(suave(uSuma,vec2(ip),uQsz/uFsz).rgb,0.);
   o=vec4(tone(x),1.); }`;
-SH.compV=G_COPIA+CG_GRA.granoFn+`uniform sampler2D uLp,uZt; uniform int uGrano; out vec4 o;
-void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 v=copia(aenc(texelFetch(uLp,ip,0).rgb));
-  float Yd=dot(pow(clamp(v,0.,1.),vec3(2.4)),vec3(0.2126,0.7152,0.0722)); float u=pow(Yd,1./2.4)*2047.; float i0=min(floor(u),2046.);
+SH.compV=G_COPIA+NG_GRANO+`uniform sampler2D uLp,uZt; uniform int uGrano; out vec4 o;
+void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); vec3 L=texelFetch(uLp,ip,0).rgb,v=copia(aenc(uGrano==1?ngGrano(L,ip):L)),s=uGrano==1?lutTet(aenc(L)):v;
+  float Yd=dot(pow(clamp(s,0.,1.),vec3(2.4)),vec3(0.2126,0.7152,0.0722)); float u=pow(Yd,1./2.4)*2047.; float i0=min(floor(u),2046.);
   float z=mix(texelFetch(uZt,ivec2(int(i0),0),0).r,texelFetch(uZt,ivec2(int(i0)+1,0),0).r,u-i0);
-  if(uGrano==1) v=cgGrano(v,ip); o=vec4(v,z); }`;
+  o=vec4(v,z); }`;
 
 /* ───────────── El obturador ─────────────
    Una toma grabada a 1/500 o a 1/2000 se convierte en la que habría salido a 1/48. No se le pone un desenfoque: se abre el obturador. Del cuadro y sus dos vecinos se saca a dónde va cada punto, y luego, momento a momento de lo que faltó
@@ -3567,45 +3582,40 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float u=clamp(texelFetch(uU,ip,0).
       if(+a.cant>0){piramide(AE,mira3(AIRES.includes(a.tipo)?NUC[a.tipo]:NUC.aire,1),t4('bB'));suma(T.bB,ti.map(v=>v*a.cant),1);}
       if(+a.rayos>0){const f=R.luz.fuente||[F.mw/2,F.mh/2],V=[((f[0]+.5)*F.w/F.mw)/4-.5,((f[1]+.5)*F.h/F.mh)/4-.5],c=[1.109,1.109,1.109];raya(T.aE,N[0].a,V,.9/512,c,1);raya(N[0].a,N[0].b,V,.9/64,c,1);raya(N[0].b,N[0].a,V,.9/8,c,1);suma(N[0].a,ti.map(v=>v*a.rayos),0);}}}
   function opticaU(on){const o=on&&!!T.bloomF,z=on&&!!T.sumaOn,vx=veloX();i1('uUseBloom',o?1:0);tx('uBloom',o?T.bloom:T.q0);f3('uFr',o?T.bloomF:[0,0,0]);i1('uAirOn',z?1:0);tx('uSuma',z?T.sA:T.q0);i1('uVX',vx[0]);f1('uVXmin',vx[1]);f1('uVXfe',vx[2]);f2('uQsz',F.qw,F.qh);f2('uFsz',F.w,F.h);}
-  /* ── FX de película: halación y grano (el paquete de Ivan y su LEEME_TIFERET.md; los números y tablas, del archivo .tiferetfx en la mesa sola) ──
-     La halación va en lineal, justo antes de aenc y del LUT: L → x (puente) → máscaras → halo → x1 → objetivo B → difusión → L'.
-     El grano va al final, sobre los valores de pantalla, a la resolución de salida, con ruido nuevo en cada cuadro.
-     Juego de texturas por tamaño (X, A, M, S y, desde 4K, P y Q a media resolución). En la exportación, M y S son T.grade y T.out,
-     y L va en T.lin: ahí ya no hacen falta (así una toma 4K solo suma X, A, P y Q). */
-  let tEv=null,fxSeed=0;
-  const fxPel=()=>(R&&R.pelicula)||{},fxHalOn=()=>!!fxPel().halacion&&fxListo(),fxGrOn=()=>!!fxPel().grano&&fxListo();
-  function fxTablas(){if(tEv)return;const ev=cgxTabla(CG_GRANO.b64),b=new Float32Array(1024*2*4);for(let r=0;r<2;r++)for(let i=0;i<1024;i++)b[(r*1024+i)*4]=ev[r*1024+i];tEv=tex(1024,2,'f32',b);all.pop();}
+  /* ── La película: halación y grano, en el negativo ── L → (código del negativo) → qué emite → cono → halo → bordes → dos gaussianas → mezcla → L'. El grano va sobre L', justo antes de la copia, nuevo en cada cuadro.
+     Juego de texturas por tamaño (X, A, M, S y, desde 3024, P y Q a media resolución; G son las celdas del grano). En la exportación, M y S son T.grade y T.out, y L va en T.lin: ahí ya no hacen falta. */
+  let tCv=null,tQ=null,fxSeed=0;const ngC=new Map();
+  const fxPel=()=>(R&&R.pelicula)||{},fxHalOn=()=>!!fxPel().halacion&&ngHay(),fxGrOn=()=>!!fxPel().grano&&ngHay(),vale=(v,d)=>v==null||!isFinite(+v)?d:+v;
+  function fxTablas(){if(tCv)return;const N=CG_PARAM.negativo,pon=(b64,n)=>{const v=cgxTabla(b64),b=new Float32Array(4*n);for(let i=0;i<n;i++)for(let k=0;k<3;k++)b[4*i+k]=v[3*i+k];const t=tex(n,1,'f32',b);all.pop();return t;};tCv=pon(N.curvas.b64,N.curvas.n);tQ=pon(N.grano.b64,N.grano.n);}
   function fxPool(w,h,alias){const k='fx'+w+'x'+h,p=T[k]||(T[k]={}),g=(n,a,b)=>p[n]||(p[n]=tex(a||w,b||h,FW)),al=alias||{};      // se crean al pedirlas
-    return {get X(){return g('X');},get A(){return g('A');},get M(){return al.M||g('M');},get S(){return al.S||g('S');},P:()=>g('P',w>>1,h>>1),Q:()=>g('Q',w>>1,h>>1)};}
+    return {get X(){return g('X');},get A(){return g('A');},get M(){return al.M||g('M');},get S(){return al.S||g('S');},P:()=>g('P',w>>1,h>>1),Q:()=>g('Q',w>>1,h>>1),G:(a,b)=>g('G',a,b)};}
   const fv=(n,a)=>gl.uniform1fv(cur.l(n),new Float32Array(a)),uv=(o,...ks)=>{for(const k of ks){const v=o[k],l=cur.l(k);if(typeof v==='number')gl.uniform1f(l,v);else gl['uniform'+v.length+'fv'](l,v);}};
-  /* halación: L (tL, w×h) → L' (devuelve pool.M). Qué emite → desenfoque → halo en código → desenfoque → suavizado. Todo sobre L; desde 4K los desenfoques van a media resolución */
-  function fxHal(tL,w,h,pool,on){const pe=fxPel(),C=cgHalConfig(w,h),u=cgHalU(pe.halo_cant==null?1:+pe.halo_cant,on===false?0:pe.halo_suav==null?1:+pe.halo_suav),m=C.media?1:0,{A,M}=pool,H=m?pool.P():pool.X,N=m?pool.Q():pool.S,K=new Float32Array(19);K.set(C.K);
-    const g=(a,b,x,y)=>{use(P.cg_gauss,fb(b),b.w,b.h);tx('uT',a);i2('uDir',x,y);i1('uR',C.R);fv('uK',K);draw();};
-    use(P.cg_emite,fb(H),H.w,H.h);tx('uL',tL);i1('uMedia',m);uv(u,'uCgE','uCgLz');draw();g(H,N,1,0);g(N,H,0,1);
-    use(P.cg_suma,fb(A),w,h);tx('uL',tL);tx('uH',H);i1('uMedia',m);uv(u,'uCgE','uCgTi','uCgFr','uCgGa');draw();
-    if(m){use(P.cg_baja,fb(H),H.w,H.h);tx('uT',A);draw();g(H,N,1,0);}else g(A,N,1,0);g(N,H,0,1);
-    use(P.cg_final,fb(M),w,h);tx('uL',tL);tx('uE1',A);tx('uB',H);i1('uMedia',m);i1('uEnt',C.ent);f1('uPaso',C.paso);uv(u,'uCgE','uCgGa');draw();return M;}
-  /* grano: ruido blanco nuevo por cuadro y el filtro de 17 tomas por ejes, a la resolución de salida (usa X y A del juego) */
-  function fxRuido(w,h,pool,seed){fxTablas();const C=cgGranoConfig(w,h),{X,A}=pool;
-    use(P.cg_ruido,fb(X),w,h);gl.uniform1ui(cur.l('uSeed'),seed>>>0);draw();
-    use(P.cg_granoF,fb(A),w,h);tx('uT',X);i2('uDir',1,0);fv('uK',C.nucleo);draw();
-    use(P.cg_granoF,fb(X),w,h);tx('uT',A);i2('uDir',0,1);fv('uK',C.nucleo);draw();
-    return {n:X,a:C.a};}
-  function granoU(g){i1('uGrano',g?1:0);if(!g){tx('uN',tZt);tx('uEv',tZt);return;}       // sin grano no hace falta la tabla (ni el archivo)
-    fxTablas();tx('uN',g.n);tx('uEv',tEv);f1('uA',g.a);f1('uE0',CG_GRANO.E0);f1('uE1',CG_GRANO.E1);}
+  /* el lado largo de lo que va a salir de esta toma (la historia la reduce a su ventana) */
+  const ladoSale=()=>{if(F.exporting)return 0;const p=F.planes;if(R&&R.salida&&R.salida.formato==='historia'){const G=storyGeom(F.rot||0,F.w,F.h);return Math.max(G.ow,G.oh);}return p?Math.max(p.w,p.h):0;};
+  /* halación: L (tL, w×h) → L' (devuelve pool.M). Con on===false, solo el halo. sale: ver ngConf */
+  function fxHal(tL,w,h,pool,on,sale){fxTablas();const pe=fxPel(),N=CG_PARAM.negativo,k=[w,h,sale||0].join(),C=ngC.get(k)||ngC.set(k,ngConf(w,h,sale)).get(k),m=C.media,{A,M}=pool,H=m?pool.P():pool.X,Z=m?pool.Q():pool.S,cv=()=>{tx('uCv',tCv);f2('uCvN',(N.curvas.n-1)/N.curvas.max,N.curvas.n-1.001);};
+    const co=(a,b,y)=>{use(P.ng_cono,fb(b),b.w,b.h);tx('uT',a);i1('uAlto',y);i1('uR',C.cono.n);gl.uniform4fv(cur.l('uK4'),y?C.cono.W:C.cono.H);draw();},ga=(a,b,x,y)=>{use(P.ng_gauss,fb(b),b.w,b.h);tx('uT',a);i2('uDir',x,y);i1('uR',C.n);gl.uniform2fv(cur.l('uK2'),C.K);draw();};
+    use(P.ng_emite,fb(H),H.w,H.h);tx('uL',tL);i1('uMedia',m);cv();draw();co(H,Z,0);co(Z,H,1);
+    use(P.ng_suma,fb(A),w,h);tx('uL',tL);tx('uH',H);i1('uMedia',m);cv();f3('uTi',N.halo.tinte.map(t=>t*N.halo.cantidad*vale(pe.halo_cant,1)));draw();
+    use(P.ng_borde,fb(H),H.w,H.h);tx('uL',tL);tx('uA',A);i1('uMedia',m);f3('uBo',C.borde);draw();ga(H,Z,1,0);ga(Z,H,0,1);
+    use(P.ng_final,fb(M),w,h);tx('uL',tL);tx('uA',A);tx('uB',H);i1('uMedia',m);cv();f1('uSu',on===false?0:vale(pe.halo_suav,1));draw();return M;}
+  /* grano: las celdas de este cuadro, en código del negativo */
+  function fxRuido(w,h,pool,seed){fxTablas();const g=CG_PARAM.negativo.grano,c=ngCeldas(w,h),t=c.e<1?pool.G(c.w,c.h):pool.X;
+    use(P.ng_ruido,fb(t),t.w,t.h);gl.uniform1ui(cur.l('uSeed'),seed>>>0);tx('uQ',tQ);f2('uMz',g.mezcla[0],g.mezcla[1]);f1('uAm',c.a*vale(fxPel().grano_cant,1));draw();return {n:t,e:c.e};}
+  function granoU(g){i1('uGrano',g?1:0);tx('uN',g?g.n:tZt);f1('uNe',g?g.e:1);}                // sin grano no hace falta nada de eso
   const semilla=()=>F.exporting?fxSeed:((F.n|0)*2654435761+12345)>>>0;
   function comp(src,dst,plain){const {w,h,qw,qh}=F,hal=!plain&&fxHalOn(),gr=!plain&&fxGrOn(),fx=hal||gr;
     const tL=fx?(F.exporting?T.lin:(T.fxL||(T.fxL=tex(w,h,FW)))):dst;
     use(fx?P.compL:P.comp,fb(tL),w,h);tx('uIn',src);tx('uZt',tZt);opticaU(!plain);toneU(plain);
     draw();
     if(fx){const pool=fxPool(w,h,F.exporting?{M:T.grade,S:dst}:{S:dst});
-      const Lp=hal?fxHal(tL,w,h,pool,true):tL,g=gr?fxRuido(w,h,pool,semilla()):null;
+      const Lp=hal?fxHal(tL,w,h,pool,true,ladoSale()):tL,g=gr?fxRuido(w,h,pool,semilla()):null;
       use(P.compV,fb(dst),w,h);tx('uLp',Lp);tx('uZt',tZt);tx('uLut',tLut,gl.TEXTURE_3D);tx('uYf',tYes,gl.TEXTURE_3D);i1('uYes',yesEn()?1:0);granoU(g);draw();}
     if(dst.mip){gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.generateMipmap(gl.TEXTURE_2D);}}
-  /* pruebas con las escenas del paquete: L (w×h RGBA flotante) → L' por los mismos pases; y el grano sobre un gris (o una rampa si v < 0) */
-  function fxPrueba(w,h,datos,on){const tL=tex(w,h,'f32',datos),pool=fxPool(w,h),M=fxHal(tL,w,h,pool,on);gl.bindFramebuffer(gl.FRAMEBUFFER,fb(M));return readF(w,h);}
-  function granoPrueba(w,h,v,seed){const pool=fxPool(w,h),g=fxRuido(w,h,pool,seed);use(P.cg_granoPrueba,fb(pool.M),w,h);granoU(g);f1('uV',v);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(pool.M));return readF(w,h);}
-  /* ── El obturador en el motor ── va entre la luz y la óptica: sobre el cuadro ya estabilizado y con su D&B, y antes del bloom, la halación, la copia y el grano. El movimiento se saca una vez por cuadro;
+  /* pruebas: L (w×h RGBA flotante) → L' por los mismos pases; y el grano sobre un gris v */
+  function fxPrueba(w,h,datos,on,sale){const tL=tex(w,h,'f32',datos),pool=fxPool(w,h),M=fxHal(tL,w,h,pool,on,sale);gl.bindFramebuffer(gl.FRAMEBUFFER,fb(M));return readF(w,h);}
+  function granoPrueba(w,h,v,seed){const pool=fxPool(w,h),g=fxRuido(w,h,pool,seed);use(P.ng_prueba,fb(pool.M),w,h);granoU(g);f1('uV',v);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,fb(pool.M));return readF(w,h);}
+  /* ── El obturador en el motor ── va entre la luz y la óptica: sobre el cuadro ya estabilizado y con su D&B, y antes del bloom, la halación, el grano y la copia. El movimiento se saca una vez por cuadro;
      si solo cambia la luz, se vuelve a abrir con el mismo. Trabaja por turnos (hazTurnos): en la vista, el cuadro se enseña primero como se grabó, y en cuanto queda abierto toma su lugar.
      obC: {T, ta, suave, cine} o null; obV: de qué cuadro son los vecinos que están en obA y obC; obG: cuántas veces se ha pintado la luz; obJ: el trabajo que va; obL: a qué corresponde lo que está en obX */
   let OB=null,CA=null,HO=null,TU=null,obMal=false,obC=null,obCk='',obV=null,obN=0,obK=-1,obUm=1,obQ=false,obTu='',obG=0,obGt=0,obJ=null,obL=null,obMs=0,obHe=0;const obR={},obTp=()=>(TOPE?TOPE.n:2.3)+(+(R&&R.bloom||{}).desde||0),
@@ -3794,7 +3804,7 @@ void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); float u=clamp(texelFetch(uU,ip,0).
   function debug(name){const t=name==='grade'?obSale():T[name==='luz'?'grade':name];gl.bindFramebuffer(gl.FRAMEBUFFER,fb(t));return {w:t.w,h:t.h,a:readF(t.w,t.h)};}
   function debugPoly(k){gl.bindFramebuffer(gl.FRAMEBUFFER,polyFb[k]);const a=new Float32Array(F.mw*F.mh*4);gl.readPixels(0,0,F.mw,F.mh,gl.RGBA,gl.FLOAT,a);return {w:F.mw,h:F.mh,a};}
   const zonesRaw=()=>({a:readOut(0,0,F.w,F.h),w:F.w,h:F.h});
-  return {gl,F32,HI,NP,PELO,PELO2,vidrio,setCopia(){yesPon(gl,bYes);yesTex(gl,tYes);dirty.comp=true;return YES?yesRevisa(gl,tYes):0;},readLin,zones,setTope,warpCm:()=>WARP?Array.from(WARP.cm):null,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),corre,luzVa,luzOlvida,suelta,luzMB:()=>LZ.mb,setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,mapaEn,zonesRaw,setMaps,ponMapa,setFlujo,setColores,ocMapa(id,oc){if(MAPS[id]){MAPS[id].oc=oc;slots=[];dirty.mask=true;luzOlvida();}},get colores(){return CL_;},get flujo(){return FL;},hasMap:id=>!!MAPS[id],hasCorte:id=>!!CO[id],setCortes,ponCorte,setNormal,setPiel,ponPiel,pielPuede,hasPiel:id=>!!RO[id],ponDuda,quitaDuda,hasDuda:id=>DU[id]?DU[id].d:null,setFino,get fino(){return FF;},mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu){obV=null;fillPlanes();}},setObt,setVecinos,setSuma,obtVec:()=>!!obV&&obV.fr===F,obtListo:()=>obVa()&&!dirty.mask&&!dirty.grade&&obL.k===obLlave(),obtFalta,obtTurno,obtRespira,obtYa,obtSucio:()=>dirty.mask||dirty.grade,obtLuzT:()=>obGt,obtDonde,obtPrepara,obtInfo,obtDebug,obtTU:()=>TU,readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp:ponWarp,get warp(){return WARP;},setStory,beginExport,exportFrame,sacaPorTurnos,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'||k==='mask')luzOlvida();if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,mini,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,fxPrueba,granoPrueba,fxReset(){if(tEv)gl.deleteTexture(tEv.t);tEv=null;for(const k in dirty)if(k!=='before')dirty[k]=true;},get frame(){return F;},lost:()=>gl.isContextLost(),perdio:()=>gl.getError()===37442};
+  return {gl,F32,HI,NP,PELO,PELO2,vidrio,setCopia(){yesPon(gl,bYes);yesTex(gl,tYes);dirty.comp=true;return YES?yesRevisa(gl,tYes):0;},readLin,zones,setTope,warpCm:()=>WARP?Array.from(WARP.cm):null,maxTex:gl.getParameter(gl.MAX_TEXTURE_SIZE),corre,luzVa,luzOlvida,suelta,luzMB:()=>LZ.mb,setMaskSel(i){i=i==null?-1:i;if(i!==mkSel){mkSel=i;mkDirty=true;}},setLut,setFrame,swapFrame,mapaEn,zonesRaw,setMaps,ponMapa,setFlujo,setColores,ocMapa(id,oc){if(MAPS[id]){MAPS[id].oc=oc;slots=[];dirty.mask=true;luzOlvida();}},get colores(){return CL_;},get flujo(){return FL;},hasMap:id=>!!MAPS[id],hasCorte:id=>!!CO[id],setCortes,ponCorte,setNormal,setPiel,ponPiel,pielPuede,hasPiel:id=>!!RO[id],ponDuda,quitaDuda,hasDuda:id=>DU[id]?DU[id].d:null,setFino,get fino(){return FF;},mapaRaw,meanLin:()=>F&&T.lin?meanLin():null,depthInput,freeDP,refill(){if(F&&F.gpu){obV=null;fillPlanes();}},setObt,setVecinos,setSuma,obtVec:()=>!!obV&&obV.fr===F,obtListo:()=>obVa()&&!dirty.mask&&!dirty.grade&&obL.k===obLlave(),obtFalta,obtTurno,obtRespira,obtYa,obtSucio:()=>dirty.mask||dirty.grade,obtLuzT:()=>obGt,obtDonde,obtPrepara,obtInfo,obtDebug,obtTU:()=>TU,readGuide(){gl.bindFramebuffer(gl.FRAMEBUFFER,fb(T.guide));return readF(F.mw,F.mh);},setWarp:ponWarp,get warp(){return WARP;},setStory,beginExport,exportFrame,sacaPorTurnos,blitExport,packRead,setRecipe(r){R=r;},dirty(k){if(k==='all'||k==='mask')luzOlvida();if(k==='all'){for(const q in dirty)if(q!=='before')dirty[q]=true;}else if(k&&k!=='view')dirty[k]=true;},render,blit,mini,hist,probe,exportImage,debug,debugPoly,stalePolys,refreshPolys,fxPrueba,granoPrueba,fxReset(){for(const t of [tCv,tQ])if(t)gl.deleteTexture(t.t);tCv=tQ=null;ngC.clear();for(const k in dirty)if(k!=='before')dirty[k]=true;},get frame(){return F;},lost:()=>gl.isContextLost(),perdio:()=>gl.getError()===37442};
 }
 
 /* ───────────── estado de la mesa ───────────── */
@@ -4207,7 +4217,7 @@ async function openTake(t,n,rec){if(t.offline){pedirEnlace(t);return;}const z=++
     if(MONTA!==z){if(S.take!==t){t.aMedias=false;tomaSuelta(t);}return;}t.aMedias=IDB.fallas!==fa0;await loadMaps(t);}catch(e){mal=e;}
   if(MONTA!==z)return;S.view={zoom:1,cx:dispSize()[0]/2,cy:dispSize()[1]/2};
   /* el último paso es, letra por letra, lo guardado. Se compara eso y no la receta ya puesta: norm acomoda sus renglones en otro orden, y con Tikún (lectura, duda, orillas) nunca salían iguales */
-  const g=store.get(t.id),P=t._pasos;t._pasos=null;applyRec(rec||g||S.base||BLANK());if(P&&g&&!rec&&P[2]===(S.proy&&S.proy.id)&&P[0][P[0].length-1]===JSON.stringify(g)){S.hist=P[0];S.fut=P[1];asienta();histBtns();}if(mal)throw mal;headTxt();pjSync();aviso(null);if(yaNoEsta(S.rec))setTimeout(()=>{const x=S.take===t&&yaNoEsta(S.rec);if(x)toast(x);},4000);setModo();resize();programarMini();
+  const g=store.get(t.id),P=t._pasos;t._pasos=null;applyRec(rec||g||S.base||BLANK());if(P&&g&&!rec&&P[2]===(S.proy&&S.proy.id)&&P[0][P[0].length-1]===JSON.stringify(g)){S.hist=P[0];S.fut=P[1];asienta();histBtns();}if(mal)throw mal;headTxt();pjSync();aviso(null);if(yaNoEsta(S.rec))setTimeout(()=>{const x=S.take===t&&yaNoEsta(S.rec);if(x)toast(x);},4000);else if(fxListo()&&!PEL_AV&&pelFalta(S.rec))setTimeout(()=>{if(S.take===t&&!PEL_AV&&pelFalta(S.rec)){PEL_AV=true;toast('La halación y el grano son nuevos: carga su archivo en Película.');}},2500);setModo();resize();programarMini();
 }
 function buildSheet(){const box=$('#cuadros');box.replaceChildren();$('#enlazar-f').hidden=!(CARPETA_OK&&S.takes.some(q=>q.offline));$('#hoja-t').textContent=S.proy?S.proy.nombre:'Tomas';for(const m of S.takes){const th=el('div',{class:'th'});if(m.mini)th.style.backgroundImage='url("'+encodeURI(m.mini)+'")';
     box.append(el('button',{class:'cu','aria-current':S.take&&S.take.id===m.id?'true':null,onclick:()=>{closeSheet();openTake(m).catch(fail);}},th,el('b',{text:m.nombre}),
@@ -4217,7 +4227,7 @@ function closeSheet(v){if($('#hoja').hidden)return;cierraModal('#hoja',typeof v=
 const enlazadas=new Map();
 function addTake(t){const i=S.takes.findIndex(q=>q.id===t.id);if(i>=0){if(!t._pasos)t._pasos=S.takes[i]._pasos;S.takes[i]=t;}else S.takes.push(t);if(t.src==='prores'&&t.raw)enlazadas.set(t.id,t);}
 /* ───────────── ayuda: lo que antes iba escrito en los paneles, y la versión ───────────── */
-const VERSION='1.20',VERSION_FECHA='30 de diciembre de 2026';
+const VERSION='1.21',VERSION_FECHA='1 de enero de 2027';
 function ayudaTxt(){return [
   ['inicio','Empezar',['Tiferet trabaja por proyectos, como DaVinci: el proyecto guarda las recetas, los trims y dónde ibas, y tus tomas se quedan en tu almacenamiento. Al abrir un proyecto, enlaza otra vez sus tomas desde Archivos: si están en una carpeta, elige la carpeta y se enlazan todas de una vez; se reconocen por el nombre. «Abrir una carpeta» (en Tomas) abre todas las tomas de una carpeta. El Saturno de arriba abre tus proyectos.',
     'Abre una toma ProRes o una foto desde el nombre de la toma, arriba. Se lee aquí mismo, sin subirla a ningún lado, y se interpreta como Apple Log. En el iPhone elígela desde Archivos: desde Fotos, iOS puede convertirla.',
@@ -4232,7 +4242,7 @@ function ayudaTxt(){return [
     'Al mover la imagen, cada pixel se vuelve a armar con Lanczos, para que el detalle fino no se ablande.',
     '«Fija, como en tripié» deja toda la toma quieta respecto a un cuadro. Las capas se quedan donde las pusiste sobre la imagen estabilizada.']],
   ['obt','Obturador',['Una toma grabada con el obturador rápido (1/500, 1/2000) se ve cortada al moverse. Aquí se vuelve a abrir hasta donde quieras: 180° son 1/48 a 24 cuadros. Tiferet lee a qué velocidad se grabó la toma y agrega solo lo que le falta, así que una de 1/500 y una de 1/2000 quedan igual, y a una de 1/48 no le agrega nada. Si la toma no trae el dato, se escoge.',
-    'Con el cuadro de antes y el de después saca a dónde va cada punto, y junta la luz que habría pasado por cada lugar mientras el obturador seguía abierto. Va después de estabilizar y de la luz de las zonas, y antes de la óptica, la película y el grano.',
+    'Con el cuadro de antes y el de después saca a dónde va cada punto, y junta la luz que habría pasado por cada lugar mientras el obturador seguía abierto. Va después de estabilizar y de la luz de las zonas, y antes de la óptica y la película.',
     '«Abre y cierra suave»: una cámara abre y cierra de golpe. Aquí puede entrar y salir poco a poco, y el movimiento se siente más fluido.',
     'Una toma de más de 24 cuadros por segundo puede salir a 24 a velocidad normal: cada cuadro se arma en su momento exacto con los de la toma, y el audio queda en su lugar (las de 59.94 salen a 23.976). También puede salir como se grabó o en cámara lenta. Entre más cuadros trae la toma, más exacto sale el movimiento.']],
   ['luz','Luz',['Exposición sube o baja toda la luz de la escena, en lineal. No hay curva: la curva la da la copia.',
@@ -4264,9 +4274,9 @@ function ayudaTxt(){return [
     '«Solo de un lado de la línea»: arrastra la línea sobre la imagen; solo se abre la luz del lado de la línea punteada.',
     'Atmósfera: con el mapa de profundidad, el aire se espesa con la distancia; a lo lejos sube el negro y baja el contraste, en el color promedio de la luz de la toma, como la perspectiva aérea medida en Digger (1–6 % de la luz media al fondo). «Azul de la distancia»: el aire dispersa más el azul, por eso las montañas de lejos se ven azules.',
     'Aire de la fuente: la luz que pasa del umbral se esparce en el aire, tibia como el sol de la tarde, y entre las ramas abre rayos hacia la fuente. «Bruma», «Neblina» y «Niebla» la esparcen como el aire de verdad, de más delgado a más espeso: un brillo alrededor de la fuente y un velo que llega a todo el cuadro. Se suma como luz, en lineal y antes de la copia. La luz tibia alrededor sube el rojo y baja el azul cerca de la fuente y se apaga con la distancia. Con el sol en cuadro, el resplandor del lente sube los negros: se mide cuadro por cuadro y se quita.']],
-  ['pelicula','Película',['La película va en el orden en que pasa: la halación en el negativo (en lineal), luego la copia y al final el grano, sobre la copia.',
+  ['pelicula','Película',['La película va en el orden en que pasa: la halación y el grano en el negativo, y luego la copia, que les da su contraste y su color.',
     'Copia: Yesod, del negativo a la copia, calculada con fórmulas en cada pixel: los degradados salen más suaves que con un LUT. Encima lleva un ajuste fino, dos mallas suaves y sin esquinas, que la pega a su LUT. Es el único lugar donde está la curva. Mientras la toma se reproduce usa la tabla de la misma fórmula, para no perder cuadros; la diferencia no se ve. También puedes usar un LUT .cube 3D que espere Apple Log (Rec.2020).',
-    'Halación y grano: con los números de tu archivo de película'+(SOLA?' (.tiferetfx), que se carga una vez y se queda en el aparato':', ya puestos en esta mesa')+'. La halación va en lineal, justo antes de la copia: un halo rojo que solo se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y el suavizado del detalle fino, que toca los bordes con contraste y casi no las texturas suaves. El grano va al final, sobre la imagen ya copiada, con ruido nuevo en cada cuadro. «Halo» y «Suavidad» parten de ×1, su medida original, y en 0 se apagan. Todo se mide con el lado largo del cuadro, así que se ve igual en la vista, en la historia y en la toma completa.']],
+    'Halación y grano: con los números de tu archivo de película'+(SOLA?' (.tiferetfx), que se carga una vez y se queda en el aparato':', ya puestos en esta mesa')+'. Los dos trabajan en el código logarítmico del negativo, justo antes de la copia. La halación es un halo rojo que se derrama de lo claro a lo oscuro (en un campo parejo no pone nada) y un suavizado que solo toca los bordes con contraste: una textura suave casi no cambia. El grano es de color, porque el rojo y el azul llevan parte del mismo grano que el verde y parte propia, y es nuevo en cada cuadro. «Halo», «Suavidad» y «Cantidad» parten de ×1, su medida original, y en 0 se apagan. Todo se mide con el lado largo del cuadro. El grano se ve completo en lo que sale de la mesa; en la vista, que tiene menos pixeles, se ve más parejo.']],
   ['salida','Salida',['Historia 9:16: tu toma en 4:3 dentro de 9:16, con el marco blanco detrás y el fondo desenfocado. Toma completa: la toma etalonada con su encuadre original, a resolución completa. Sale el trim, que se jala de sus orillas en la tira de los cuadros (en la computadora también con I, O y Alt + X). La pantalla se queda encendida mientras termina. Si cambias de app, se pausa y sigue al regresar; al acabar te dice cuánto tardó cada cuadro.',
     'H.264, para ver y publicar: un MP4 de 8 bits. Lo que ahí ya no cabe, como una toma 4K de 4:3, sale en HEVC.',
     'La marca de color le dice a cada programa cómo leer el video con copia. Sale la 709, la de siempre. Algunos aparatos la enseñan más clara que la mesa: «Medir este aparato», en Proyectos, lo revisa y deja escoger la marca sRGB.',
@@ -4830,24 +4840,29 @@ function panelBloom(){const R=S.rec,b=R.bloom,d=R.difusion,z=R.destello,p=el('di
     el('p',{class:'nota',text:!tp?'Un foco o el sol brillan mucho más de lo que la cámara alcanza a guardar. Esto les regresa esa fuerza, solo para la luz que se abre.':tp.quema?'En esta toma la cámara se quema a '+(tp.n+2.47).toFixed(1)+' stops sobre el gris medio. A lo que llegó ahí, esto le regresa la fuerza que no se alcanzó a guardar, solo para la luz que se abre: entre más chica la fuente, más; un cielo o una ventana grande no cambian.':
       'En esta toma nada llegó al tope de la cámara, así que no hay fuerza que regresar'+(z.on?': los destellos salen de lo más brillante, con la luz que de verdad tiene.':'.')})):null;
   p.append(grpAtmos(),grpAire(),g,f,h);if(q)p.append(q);return p;}
-/* La película, en el orden en que pasa: la halación (en el negativo, en lineal), la copia (el LUT) y el grano (sobre la copia, al final) */
-function panelPelicula(){const p=el('div',{class:'pane'}),pe=()=>S.rec.pelicula||{},pon=(k,v)=>{(S.rec.pelicula||(S.rec.pelicula={}))[k]=v;};
-  if(fxListo())p.append(el('div',{class:'grp'},sw('Halación',()=>!!pe().halacion,v=>pon('halacion',v),'comp'),el('p',{class:'nota',text:'Un halo rojo que se derrama de lo claro a lo oscuro y el suavizado del detalle fino, en lineal, justo antes de la copia.'}),
-    pe().halacion?slider({label:'Halo',min:0,max:2,step:0.01,def:1,zero:1,ticks:8,fmt:fX,get:()=>pe().halo_cant==null?1:+pe().halo_cant,set:v=>pon('halo_cant',v),lvl:'comp'}):null,pe().halacion?slider({label:'Suavidad',min:0,max:1.5,step:0.01,def:1,zero:1,ticks:6,fmt:fX,get:()=>pe().halo_suav==null?1:+pe().halo_suav,set:v=>pon('halo_suav',v),lvl:'comp'}):null));
+/* La película, en el orden en que pasa: la halación y el grano (en el negativo) y la copia */
+function panelPelicula(){const p=el('div',{class:'pane'}),pe=()=>S.rec.pelicula||{},pon=(k,v)=>{(S.rec.pelicula||(S.rec.pelicula={}))[k]=v;},
+    por=(label,k,max,ticks)=>slider({label,min:0,max,step:0.01,def:1,zero:1,ticks,fmt:fX,get:()=>pe()[k]==null?1:+pe()[k],set:v=>pon(k,v),lvl:'comp'});
+  if(ngHay())p.append(el('div',{class:'grp'},sw('Halación',()=>!!pe().halacion,v=>pon('halacion',v),'comp'),el('p',{class:'nota',text:'En el negativo: un halo rojo que se derrama de lo claro a lo oscuro, y los bordes con contraste un poco más suaves.'}),
+      pe().halacion?por('Halo','halo_cant',2,8):null,pe().halacion?por('Suavidad','halo_suav',1.5,6):null),
+    el('div',{class:'grp'},sw('Grano',()=>!!pe().grano,v=>pon('grano',v),'comp'),el('p',{class:'nota',text:'También en el negativo, así que la copia le da su contraste. De color y nuevo en cada cuadro.'}),pe().grano?por('Cantidad','grano_cant',2,8):null));
+  else p.append(el('div',{class:'grp'},el('h3',{text:'Halación y grano'}),el('p',{class:'nota',text:fxListo()?'Son nuevos: ahora van en el negativo. Sus números vienen en tu archivo de película nuevo (.tiferetfx); se carga una vez y se queda en este aparato.':'Necesitan su archivo de película (.tiferetfx). Se carga una vez y se queda en este aparato.'}),
+    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},fxListo()?'Cargar el archivo nuevo':'Cargar el archivo de película'))));
   {const f=copiaF(),lut=(t,c)=>el('button',{class:c||'btn',onclick:()=>$('#filel').click()},t);p.append(el('div',{class:'grp'},el('h3',{text:'Copia'}),
     el('p',{class:'nota',text:f?(YES.f?'Yesod: la copia calculada con fórmulas, con su ajuste fino.':'Yesod: la copia calculada con fórmulas. Estos números son de antes del ajuste fino: carga tu archivo de película nuevo para tenerlo.'):YES?(S.lut?S.lut.nombre:'')+', en lugar de Yesod.':(S.lut?S.lut.nombre+'. ':'')+'Yesod, la copia en fórmulas, viene en tu archivo de película (.tiferetfx): al cargarlo ya no hace falta el LUT.'}),
     el('div',{class:'fila'},f?lut('Usar un LUT (.cube)'):YES?el('button',{class:'btn pri',onclick:()=>volverAYesod()},'Volver a Yesod'):el('button',{class:'btn pri',onclick:()=>$('#filefx').click()},'Cargar Yesod'),f?null:lut('Cargar otro LUT (.cube)'))));}
-  if(fxListo()){p.append(el('div',{class:'grp'},sw('Grano',()=>!!pe().grano,v=>pon('grano',v),'comp'),el('p',{class:'nota',text:'Sobre la imagen ya copiada, nuevo en cada cuadro.'})),
-      el('div',{class:'grp'},el('p',{class:'nota',text:(CG_PARAM.version||'FX de película')+(S.fx&&S.fx.nombre?' · '+S.fx.nombre:'')}),SOLA?el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar otro archivo de película')):null));}
-  else p.append(el('div',{class:'grp'},el('h3',{text:'Halación y grano'}),el('p',{class:'nota',text:'Necesitan su archivo de película (.tiferetfx). Se carga una vez y se queda en este aparato.'}),
-    el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar el archivo de película'))));
+  if(fxListo())p.append(el('div',{class:'grp'},el('p',{class:'nota',text:(CG_PARAM.version||'Archivo de película')+(ngHay()&&CG_PARAM.negativo.version?' · '+CG_PARAM.negativo.version:'')+(S.fx&&S.fx.nombre?' · '+S.fx.nombre:'')}),SOLA?el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar otro archivo de película')):null));
   return p;}
 /* el archivo de película (.tiferetfx): JSON con los números del paquete y sus tablas; se valida y se guarda en el aparato */
-function fxValida(d){const b64=(x,n)=>typeof x==='string'&&Math.floor(x.replace(/=+$/,'').length*3/4)===n,q=d&&d.param;
-  return !!(d&&d.formato==='tiferet-fx'&&q&&q.tono&&q.tono.sat&&q.tono.as&&q.halacion&&q.halacion.suavizado&&q.grano&&q.grano.por_lado_largo&&d.grano&&b64(d.grano.b64,2048*4)&&isFinite(d.grano.E0)&&isFinite(d.grano.E1));}
-async function cargarFx(file){try{const d=JSON.parse(await file.text()),fx=fxValida(d),co=d&&d.formato==='tiferet-copia'?d:d&&d.copia?{formato:'tiferet-copia',version:d.copia.version,copia:d.copia}:null;if(!fx&&!(co&&yesLee(co)))throw new Error('no');
-    if(fx){fxCargaDatos(d);S.fx={nombre:file.name};await IDB.put('mapas','fx:actual',{nombre:file.name,datos:co?Object.assign({},d,{copia:undefined}):d});if(E){E.fxReset();touch('comp');}}
-    const y=co?await copiaPon(file.name,co):false;if(S.rec)buildPanel();toast(fx&&y?'Película cargada: tono, halación, grano y Yesod':y?'La copia es Yesod, en fórmulas':'Archivo de película cargado: '+(d.param.version||file.name));}
+function fxValida(d){const b64=(x,n)=>typeof x==='string'&&Math.floor(x.replace(/=+$/,'').length*3/4)===n,nu=(a,k)=>Array.isArray(a)&&a.length===k&&a.every(x=>typeof x==='number'&&isFinite(x)),q=d&&d.param,n=q&&q.negativo;
+  return !!(d&&d.formato==='tiferet-fx'&&q&&q.tono&&q.tono.sat&&q.tono.as&&(!n||nu(n.anchos,2)&&n.anchos[1]>n.anchos[0]&&n.curvas&&n.curvas.max>0&&b64(n.curvas.b64,12*n.curvas.n)&&n.halo&&n.halo.radio>0&&isFinite(n.halo.cantidad)&&nu(n.halo.tinte,3)&&n.borde&&nu(n.borde.curva,3)&&nu(n.borde.sigma,2)&&n.suave&&nu(n.suave.sigma,2)&&
+    n.grano&&n.grano.celdas>0&&nu(n.grano.mezcla,2)&&b64(n.grano.b64,12*n.grano.n)));}
+/* un archivo que solo trae la halación y el grano se suma al que ya está: no toca el tono ni la copia */
+async function cargarFx(file){try{const d=JSON.parse(await file.text()),suma=!!(d&&d.formato==='tiferet-fx'&&d.param&&d.param.negativo&&!d.param.tono);if(suma){if(!CG_PARAM){toast('Ese archivo trae solo la halación y el grano: carga primero tu archivo de película.');return;}d.param=Object.assign({},CG_PARAM,d.param);}
+    else if(d&&d.formato==='tiferet-fx'&&d.param&&!d.param.negativo&&ngHay())d.param=Object.assign({},d.param,{negativo:CG_PARAM.negativo});       // y uno de antes no se los quita
+    const nom=suma&&S.fx&&S.fx.nombre||file.name,fx=fxValida(d),co=d&&d.formato==='tiferet-copia'?d:d&&d.copia?{formato:'tiferet-copia',version:d.copia.version,copia:d.copia}:null;if(!fx&&!(co&&yesLee(co)))throw new Error('no');
+    if(fx){fxCargaDatos(d);S.fx={nombre:nom};await IDB.put('mapas','fx:actual',{nombre:nom,datos:co?Object.assign({},d,{copia:undefined}):d});if(E){E.fxReset();touch('comp');}}
+    const y=co?await copiaPon(file.name,co):false;if(S.rec)buildPanel();toast(suma?'Halación y grano nuevos: cargados':fx&&!ngHay()?'Cargado, pero es un archivo de antes: la halación y el grano piden el nuevo':fx&&y?'Película cargada: tono, halación, grano y Yesod':y?'La copia es Yesod, en fórmulas':'Archivo de película cargado: '+(d.param.version||file.name));}
   catch(e){console.warn('película',e);toast('Ese archivo no es un archivo de película de Tiferet (.tiferetfx).');}}
 function recipeOut(){const t=S.take,f=S.fr;return Object.assign({v:1,cuadro:t.id,toma:t.toma||null,n:S.n,cuadros:t.N||1,tam:[f.mw,f.mh]},clone(S.rec));}
 /* el color de una receta puesto en otra: lo de cada toma (sus capas, de dónde viene su luz, lo que cambia en el tiempo) se queda */
@@ -5131,7 +5146,7 @@ function panelSalida(){const R=S.rec,t=S.take,H=R.historia,sa=R.salida,p=el('div
     sw('Marco blanco con movimiento',()=>H.marco!==false,v=>H.marco=v,'story')));
   const a=el('div',{class:'grp','data-k':'s-a'},el('h3',{text:'Archivo'}));if(SOLA)a.append(segDe('Códec',[['h264','H.264'],['prores','ProRes']],pro?'prores':'h264',k=>sa.codec=k,busy));
   if(pro){a.append(segDe('Calidad de ProRes',[['proxy','Proxy'],['lt','LT'],['std','422'],['hq','HQ']],prTipo(sa),k=>sa.pro=k,busy));if(!his)a.append(segDe('Color',[['copia','Con la copia'],['log','Apple Log']],sa.color==='log'?'log':'copia',k=>sa.color=k,busy));
-    a.append(el('p',{class:'nota',text:'10 bits 4:2:2'+(pr?', hasta unos '+fMB(proPesa(t,sa,cine?{n:Math.ceil(rg.n/cine.r-1e-6)}:rg)):'')+'. '+(!his&&sa.color==='log'?'Lleva todo menos la copia y el grano, en Apple Log y Rec.2020: en Resolve va tu LUT encima.':'La imagen como la ves, con la copia'+((R.pelicula||{}).grano?' y el grano':'')+'.')}));}
+    a.append(el('p',{class:'nota',text:'10 bits 4:2:2'+(pr?', hasta unos '+fMB(proPesa(t,sa,cine?{n:Math.ceil(rg.n/cine.r-1e-6)}:rg)):'')+'. '+(!his&&sa.color==='log'?'Lleva todo menos la copia y el grano, en Apple Log y Rec.2020: en Resolve va tu LUT encima.':'La imagen como la ves, con la copia'+((R.pelicula||{}).grano&&ngHay()?' y el grano':'')+'.')}));}
   else a.append(el('p',{class:'nota',text:SOLA?'MP4 de 8 bits, para ver y publicar.':'MP4 en H.264. El ProRes sale desde Tiferet instalada en tu teléfono: aquí Claude no deja guardar .mov.'}));
   const pA=a;
   const g=el('div',{class:'grp','data-k':'s-t'},el('h3',{text:'Lo que sale'}),el('p',{class:'nota',text:'Del cuadro '+rg.ini+' al '+rg.fin+': '+(cine?Math.ceil(rg.n/cine.r-1e-6):rg.n)+' cuadros, '+(rg.n/rg.fps).toFixed(1)+' s a '+(cine?+cine.fps.toFixed(3):rg.fps)+' cuadros por segundo.'+(R.obturador&&R.obturador.on&&OBT_PAUSA.v?' Sale sin motion blur: está en pausa (en Estabilizar).':'')}));
@@ -5139,7 +5154,8 @@ function panelSalida(){const R=S.rec,t=S.take,H=R.historia,sa=R.salida,p=el('div
   const r=el('div',{class:'grp','data-k':'s-r'},el('p',{class:'nota',text:(rg.n/rg.fps).toFixed(1)+' s · '+(pro?'ProRes '+({proxy:'Proxy',lt:'LT',std:'422',hq:'HQ'}[prTipo(sa)]||''):'H.264')+(his?' · 1080 × 1920':'')+(rg.n<t.N?' · del '+rg.ini+' al '+rg.fin:'')}));
   if(!pr){r.append(el('p',{text:'Esta toma de muestra solo trae 3 cuadros. Para renderizar, abre tu toma ProRes desde el nombre de la toma, arriba.'}));if(S.dl)r.append(el('div',{class:'fila'},el('button',{class:'btn',onclick:saveImage},guardarTxt())));}
   else if(busy)r.append(lote?el('p',{text:'Toma '+L.i+' de '+L.n+(L.nom?': '+L.nom:'')}):null,el('div',{class:'prog'},el('i',{id:'rp-bar'})),el('p',{id:'rp-txt',text:S.render?S.render.msg:'Abriendo la toma'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>{if(lote)pararTodo();else if(S.render)S.render.stop=true;}},'Detener')));
-  else{const ot=ocupada();r.append(el('div',{class:'fila'},el('button',{class:'btn pri',disabled:ot,onclick:renderSalida},his?'Sacar la historia':'Sacar la toma'),S.dl?el('button',{class:'btn',disabled:ot,onclick:saveImage},guardarTxt()):null));if(ot)r.append(el('p',{class:'nota',text:S.propBusy||(S.cola&&S.cola.activa)?'Tikún está trabajando: se puede renderizar cuando termine.':'Algo está trabajando en esta toma: se puede renderizar cuando termine.'}));}
+  else{const ot=ocupada(),fp=pelFalta(R);if(fp)r.append(el('p',{class:'nota aviso-ia',text:'Esta toma pide '+fp+', pero falta cargar su archivo de película: así saldría sin eso.'}),el('div',{class:'fila'},el('button',{class:'btn',onclick:()=>$('#filefx').click()},'Cargar el archivo')));
+    r.append(el('div',{class:'fila'},el('button',{class:'btn pri',disabled:ot,onclick:renderSalida},his?'Sacar la historia':'Sacar la toma'),S.dl?el('button',{class:'btn',disabled:ot,onclick:saveImage},guardarTxt()):null));if(ot)r.append(el('p',{class:'nota',text:S.propBusy||(S.cola&&S.cola.activa)?'Tikún está trabajando: se puede renderizar cuando termine.':'Algo está trabajando en esta toma: se puede renderizar cuando termine.'}));}
   if(S.video&&!busy){const f=filaVideo(S.video,{largo:true});f.id='rp-res';r.append(f);}
   if(!S.dl&&(S.video||!pr)&&!busy)r.append(el('p',{class:'nota',text:'Esta vista no deja guardar archivos. Ábrela desde la app de Claude o el navegador para guardar el video.'}));
   p.insertBefore(r,p.children[1]||null);p.append(pA,g);
@@ -9417,7 +9433,7 @@ const dlLocal={async save({filename,data}){const blob=data instanceof Blob?data:
         if(lee||blob.size>GRANDE){const x=new Error('grande');x.code='grande';throw x;}}}
     const u=URL.createObjectURL(blob),a=el('a',{href:u,download:filename});D.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);}};
 $('#pend').addEventListener('click',async()=>{const f=S.pend,b=$('#pend');if(!f)return;try{await navigator.share({files:[f]});S.pend=null;b.hidden=true;if(S.pendV&&S.pendV.name===f.name)videoGuardado(S.pendV);}catch(e){if(!e||e.name!=='AbortError'){toast('No se pudo abrir la hoja de compartir');}}});
-window.__mesa={NUEVA,nuevaBusca,OBT_PAUSA,OBT_NIV,OBT_CUIDA,OBT_COS,TU_V,obtGuarda,obtArma,obtConf,obtSale,obtSuma,obtPartes,obtCorte,obtMini,obtVista,obtCine,obtMomentos,obtPedazos,obtCuadro,obtVecinos,obtPlanos,obtTa,obtLee,obtPide,obtNorm,REV,revToca,revFalta,revFirma,revTrabaja,revJunta,revAviso,revVe,RIEGO,riega,lejosDe,riegoCon,colorCapa,colorPrendida,COLOR_N,FALTA,planoFalta,colorATodas,colorAtras,cosasKey,rasKey,dudaLimpia,corteLimpia,MOTOR,motorDe,iaInit,gpuMal,grafSinMem,grafMal,iaMemo,iaMejor,hayGPU,MED_VER,seCorta,corteAbre,corteRunner,cortaToma,iaMemTope,IA_TOPE,IA_MEM,iaRunner,abreCaras,peloJunta,ATRAS,atrasDeToma,atrasTodo,atrasLee,atrasMide,atrasLuego,dudaTrabaja,loadMaps,recorteEn,profEn,loseta,dudaCortes,dudaProf,PLANO,planoEs,planoDel,planoMarca,planoPide,planoHuecos,planoLee,planoFirme,planoCierra,planoFirma,planoColor,planoOjos,planoLente,planoLentes,planoVidrio,planoPrende,planoCaras,navVieja,navPorPedir,navAfina,NAV,NAVS,NAVMS,navVer,navAbre,navSuelta,navFalta,navIds,navDe,navFuente,navTrabaja,PIEL,pielBaldosa,pielJunta,pielCree,pielAbre,pielQuien,pielId,pielToma,pielReceta,pielRos,pielPon,pielFalta,pielZona,pielDe,pielesDe,pielRestore,pielKey,pielM,abrePiel,pielEntrada,PIELW,caminoDe,gfFps,rosKey,formaDe,dudaPuestas,dudaFalta,dudaPon,DUD,vaTermina,MIRA,miraRed,miraLee,miraDecide,protagonistaDe,P7,TIE,TIL,tieClaves,tieEnergia,tiePesos,tieFrena,tieVista,tieFirma,tieElige,tieLecturas,tieLlena,tieSuave,tieToma,tieCurva,tieEv,tieRostro,tiempo7,claveVel,conClaves,luzVe,luzPone,luzK,evEn,rideAt,PULE,HUERF,huerfano,loAjeno,CARA,CANTO,caraDe,caraAbre,caraToma,caraCanto,caraLee,caraBajo,caraDuena,caraVivos,caraFalta,caraProf8,profdKey,vaNombre,vaElige,vaSuelta,LAMP,lampHaz,lampSuperficies,lampLecturas,lampCamino,lampEn,lampLee,lampSigue,lampRevisa,lampDeja,lampDeMesa,lampAMesa,lampEspera,lamparas,distKey,normKey,dejoDe,movioDe,movioTexto,DUDA,DUD,DUDAW,dudaD,dudaM,dudaIds,dudaFalta,dudaLista,dudaPide,dudaDe,dudaAlto,profEn,profdKey,dudaBase,dudaCortes,recorteEn,loseta,profAncla,maxR,blurR,campoLuz,mapaCaida,caeDe,CAE,P7,correDice,CORRE_:()=>CORRE||{k:0},startPlay,stopPlay,DEC_VIVOS,planesOf,OPT,GRAF,grafDice,iaRunner,iaMarca,iaRevisa,iaCaidaTxt,COSAS,PROF,cosasM,profM,ortM,linCuadro,da3Size,carasEn,enTodas,vaTermina,orillasCapa,vaTrabaja,vaMasc,siluetaSirve,siluetas,reporteTexto,repMide,repLimpio,REP,mideTodo,pruebaMarca,cartaVideo,cartaDice,marcaColor,lenteDe,camDe,gfLoad,gfOpts,gfMuda,grpEstab,marcaPon,marcaMide,enEscogida,sinZonas,vaZona,vaDice,iaMejor,mideAparato,hayGPU,iaHilosMax,iaHilos,corteRunner,finoListo,flujoDeFino,aGuardado,aDerecho,areaR,etamInput,cortaToma,cortaReceta,porCortar,seCorta,clasesDe,acuerdo,CORTE,corteOlvida,cortesDe,recortaTodo,rideAt:typeof rideAt==='function'?rideAt:null,blancoCuadro,blancoPuntos,blancoDice,balanceAuto,ponPuntos,aPuntos,plGain,rasMeta_:rasMeta,get YES(){return YES;},set YES(v){YES=v;},yesCPU,yesLee,yesHornea,copiaF,yesEn,copiaPon,copiaLista,copiaCambia,volverAYesod,VA_:VA,topeDe,topeDeToma,usaTope,ARIA,ariaSigue,ariaPartes,ariaCierra,ariaInstancia,ariaElipses,ariaRostros,ariaSuelta,ariaHilo,ariaLibre,remiendaTramo,rasMeta,rasCuadro,flujoListo,semejaLista,VA,vaToca,vaLuz,vaFin,vaCadena,vaOrillas,vaInstancia,dispSize,d2c,vaRej,vaC,S,rostrosDeToma,rostroEn,rostroACapa,unePersonas,protagonistas,suavePista,sigueCara,flujoDeCuadros,grisV,FLU,intencion,corteD,partesRestore,rasMeta,rasCuadro,correPintor,partesDeToma,PCA_ESC,zonaParche,vistaPlana,conFilo,wmemMB,iaPasos,DEC_VIVOS,fxListo,cargarFx,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,flujoEntre,flujoDeCuadros,suaveMov,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,tikunVarias,faltanT,igualarTomas,sacarTodas,renderPro,renderSalida,prArma,maskSize,store,OPT,PR_TIPO,prTope,openMov,audioTramo,movPedazo,enPartes,salidaQuedo,salidaLimpia,proPesa,abrirVarias,cosasListas,pararTodo,resorte,resPos,RES,mvFoto,filaDe,MI,miniHaz,tamVa,tamAhora,pil,openAnade,closeAnade,buildAnade,openSheet,closeSheet,vaColor,vistaVa,buildPanel,undo,redo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
+window.__mesa={NUEVA,nuevaBusca,OBT_PAUSA,OBT_NIV,OBT_CUIDA,OBT_COS,TU_V,obtGuarda,obtArma,obtConf,obtSale,obtSuma,obtPartes,obtCorte,obtMini,obtVista,obtCine,obtMomentos,obtPedazos,obtCuadro,obtVecinos,obtPlanos,obtTa,obtLee,obtPide,obtNorm,REV,revToca,revFalta,revFirma,revTrabaja,revJunta,revAviso,revVe,RIEGO,riega,lejosDe,riegoCon,colorCapa,colorPrendida,COLOR_N,FALTA,planoFalta,colorATodas,colorAtras,cosasKey,rasKey,dudaLimpia,corteLimpia,MOTOR,motorDe,iaInit,gpuMal,grafSinMem,grafMal,iaMemo,iaMejor,hayGPU,MED_VER,seCorta,corteAbre,corteRunner,cortaToma,iaMemTope,IA_TOPE,IA_MEM,iaRunner,abreCaras,peloJunta,ATRAS,atrasDeToma,atrasTodo,atrasLee,atrasMide,atrasLuego,dudaTrabaja,loadMaps,recorteEn,profEn,loseta,dudaCortes,dudaProf,PLANO,planoEs,planoDel,planoMarca,planoPide,planoHuecos,planoLee,planoFirme,planoCierra,planoFirma,planoColor,planoOjos,planoLente,planoLentes,planoVidrio,planoPrende,planoCaras,navVieja,navPorPedir,navAfina,NAV,NAVS,NAVMS,navVer,navAbre,navSuelta,navFalta,navIds,navDe,navFuente,navTrabaja,PIEL,pielBaldosa,pielJunta,pielCree,pielAbre,pielQuien,pielId,pielToma,pielReceta,pielRos,pielPon,pielFalta,pielZona,pielDe,pielesDe,pielRestore,pielKey,pielM,abrePiel,pielEntrada,PIELW,caminoDe,gfFps,rosKey,formaDe,dudaPuestas,dudaFalta,dudaPon,DUD,vaTermina,MIRA,miraRed,miraLee,miraDecide,protagonistaDe,P7,TIE,TIL,tieClaves,tieEnergia,tiePesos,tieFrena,tieVista,tieFirma,tieElige,tieLecturas,tieLlena,tieSuave,tieToma,tieCurva,tieEv,tieRostro,tiempo7,claveVel,conClaves,luzVe,luzPone,luzK,evEn,rideAt,PULE,HUERF,huerfano,loAjeno,CARA,CANTO,caraDe,caraAbre,caraToma,caraCanto,caraLee,caraBajo,caraDuena,caraVivos,caraFalta,caraProf8,profdKey,vaNombre,vaElige,vaSuelta,LAMP,lampHaz,lampSuperficies,lampLecturas,lampCamino,lampEn,lampLee,lampSigue,lampRevisa,lampDeja,lampDeMesa,lampAMesa,lampEspera,lamparas,distKey,normKey,dejoDe,movioDe,movioTexto,DUDA,DUD,DUDAW,dudaD,dudaM,dudaIds,dudaFalta,dudaLista,dudaPide,dudaDe,dudaAlto,profEn,profdKey,dudaBase,dudaCortes,recorteEn,loseta,profAncla,maxR,blurR,campoLuz,mapaCaida,caeDe,CAE,P7,correDice,CORRE_:()=>CORRE||{k:0},startPlay,stopPlay,DEC_VIVOS,planesOf,OPT,GRAF,grafDice,iaRunner,iaMarca,iaRevisa,iaCaidaTxt,COSAS,PROF,cosasM,profM,ortM,linCuadro,da3Size,carasEn,enTodas,vaTermina,orillasCapa,vaTrabaja,vaMasc,siluetaSirve,siluetas,reporteTexto,repMide,repLimpio,REP,mideTodo,pruebaMarca,cartaVideo,cartaDice,marcaColor,lenteDe,camDe,gfLoad,gfOpts,gfMuda,grpEstab,marcaPon,marcaMide,enEscogida,sinZonas,vaZona,vaDice,iaMejor,mideAparato,hayGPU,iaHilosMax,iaHilos,corteRunner,finoListo,flujoDeFino,aGuardado,aDerecho,areaR,etamInput,cortaToma,cortaReceta,porCortar,seCorta,clasesDe,acuerdo,CORTE,corteOlvida,cortesDe,recortaTodo,rideAt:typeof rideAt==='function'?rideAt:null,blancoCuadro,blancoPuntos,blancoDice,balanceAuto,ponPuntos,aPuntos,plGain,rasMeta_:rasMeta,get YES(){return YES;},set YES(v){YES=v;},yesCPU,yesLee,yesHornea,copiaF,yesEn,copiaPon,copiaLista,copiaCambia,volverAYesod,VA_:VA,topeDe,topeDeToma,usaTope,ARIA,ariaSigue,ariaPartes,ariaCierra,ariaInstancia,ariaElipses,ariaRostros,ariaSuelta,ariaHilo,ariaLibre,remiendaTramo,rasMeta,rasCuadro,flujoListo,semejaLista,VA,vaToca,vaLuz,vaFin,vaCadena,vaOrillas,vaInstancia,dispSize,d2c,vaRej,vaC,S,rostrosDeToma,rostroEn,rostroACapa,unePersonas,protagonistas,suavePista,sigueCara,flujoDeCuadros,grisV,FLU,intencion,corteD,partesRestore,rasMeta,rasCuadro,correPintor,partesDeToma,PCA_ESC,zonaParche,vistaPlana,conFilo,wmemMB,iaPasos,DEC_VIVOS,fxListo,ngHay,pelFalta,get CG_PARAM(){return CG_PARAM;},cargarFx,ondaVal,ONDA_NX,ONDA_NZ,get E(){return E;},get LUT(){return LUT;},Z,norm,BLANK,lin2alog,viewCPU,parseCube,cargarLut,iaLista,iaBajarTodo,SOLA,setVista,setTrim,proponerAqui,detectaCaras,capaDeMapa,buildFrame,seguir,seguirVarias,startPlay,stopPlay,flujoEntre,flujoDeCuadros,suaveMov,kfAt,estabW,warpAt,estabKey,analizarMovimiento,calcularProfundidad,da3Restore,calcularCosas,planRejilla,planMapa,planear,solCompacto,yStats,planExtras,juntarExtras,seguidorFuente,sigueAt,fuenteAt,guideOf:f=>guideOf(f),totalGain,zRom,irA,medirCuadro,revisarToma,cuadrosMuestra,leerCuadro,juntarPlan,commit,tikunVarias,faltanT,igualarTomas,sacarTodas,renderPro,renderSalida,prArma,maskSize,store,OPT,PR_TIPO,prTope,openMov,audioTramo,movPedazo,enPartes,salidaQuedo,salidaLimpia,proPesa,abrirVarias,cosasListas,pararTodo,resorte,resPos,RES,mvFoto,filaDe,MI,miniHaz,tamVa,tamAhora,pil,openAnade,closeAnade,buildAnade,openSheet,closeSheet,vaColor,vistaVa,buildPanel,undo,redo,asentar,cajaEstab,zonaElipse,elipseD,cosasRestore,tieneCosas,COSA_N,IDB,etamStart,etamTap,etamTapU,etamSeguir,etamClose,selRestore,buscarCaras,hmap,gfHomog,gfOpts,renderSalida,storyParams,storyView,recAt,muxMP4,planesOf,rango,applyRec,recipeOut,touch,fillPoly,autoSource,openTake,gotoFrame,setTab,insumos,encargo,capasDe,aplicarPropuesta,viewRec,openMov,yuvToImg,aviso,vacio,pedirLut,proys,pjData,abrirProyecto,nuevoProyecto,openProys,closeProys,openAyuda,closeAyuda,VERSION,cerrarToma,exportarProyecto,importarProyecto,miniDe,pickNeutral,ready:()=>S.ready};
 const HOT=window.claude&&window.claude.hot;
 try{if(HOT&&HOT.snapshot)HOT.snapshot(()=>({id:S.take?S.take.id:null,n:S.n,rec:S.rec&&S.take&&S.take.src==='png'?clone(S.rec):null,tab:S.tab}));}catch(e){}
 if(HOT&&HOT.ready)HOT.ready(boot);else boot((HOT&&HOT.data)||{});
